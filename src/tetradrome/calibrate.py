@@ -123,7 +123,7 @@ def _work_rates(machine, worker, pool) -> dict:
 
         for benchmark in _engines():
             benchmark(run)
-    return {kind: fit(list(points.values())) for kind, points in fastest.items()}
+    return {kind: fit_model(list(points.values())) for kind, points in fastest.items()}
 
 
 def _samples() -> dict:
@@ -188,8 +188,9 @@ def _sibling_factors(machine, rates) -> list:
         return []
     factors = []
     for kind, (cost, run, inputs, deps) in sorted(_samples().items()):
-        fixed, per_unit = rates[kind]
-        repeats = min(max(1, math.ceil(_SHARED_SECONDS / max(fixed + cost * per_unit, 1e-9))),
+        fixed, per_unit, exponent = rates[kind]
+        predicted = fixed + per_unit * cost ** exponent
+        repeats = min(max(1, math.ceil(_SHARED_SECONDS / max(predicted, 1e-9))),
                       _SHARED_REPEATS_MOST)
         alone = _seconds_on(pair[:1], run, inputs, deps, repeats)
         shared = _seconds_on(pair, run, inputs, deps, repeats)
@@ -245,7 +246,8 @@ def measure(machine) -> dict:
                 for placement in placements}
     return {
         "rates": [{"kind": kind, "device": "cpu", "seconds_fixed": rates[kind][0],
-                   "seconds_per_unit": rates[kind][1]} for kind in sorted(rates)],
+                   "seconds_per_unit": rates[kind][1], "seconds_exponent": rates[kind][2]}
+                  for kind in sorted(rates)],
         "sibling": _sibling_factors(machine, rates),
         "overheads": [{"placement": placement.name, "seconds": seconds,
                        "scheduler_seconds": handover[placement]}

@@ -29,6 +29,7 @@ class Calibration:
         self.alpha = alpha
         self._rate: dict = {}        # (kind, device) -> seconds per cost unit
         self._flat: dict = {}        # (kind, device) -> seconds a job takes whatever its cost
+        self._exponent: dict = {}    # (kind, device) -> cost exponent, 1 where time is linear
         self._overhead: dict = {}    # placement -> dispatch seconds
         self._handover: dict = {}    # placement -> the scheduler's own seconds per job handed over
         self._sibling: dict = {}     # kind -> time per unit sharing a core, over time alone
@@ -49,6 +50,7 @@ class Calibration:
             key = (entry["kind"], entry["device"])
             self._rate[key] = float(entry["seconds_per_unit"])
             self._flat[key] = float(entry["seconds_fixed"])
+            self._exponent[key] = float(entry.get("seconds_exponent", 1.0))
             self._fixed.add(("rate", key))
         for entry in figures["overheads"]:
             placement = Placement[entry["placement"]]
@@ -65,7 +67,8 @@ class Calibration:
         rate = self.rate(placement, kind)
         if rate is None:
             return None
-        return self._flat.get((kind, _device(placement)), 0.0) + cost * rate
+        key = (kind, _device(placement))
+        return self._flat.get(key, 0.0) + rate * cost ** self._exponent.get(key, 1.0)
 
     def observe(self, cost: float, placement, seconds: float, kind: str = "") -> None:
         """Fold a completed job's measured run time into the rate for its kind and device."""

@@ -204,3 +204,20 @@ def test_fit_model_finds_a_superlinear_exponent():
     points = [(cost, 0.5 * cost ** 1.5) for cost in (1, 4, 9, 16, 25)]
     fixed, per_unit, exponent = calibrate.fit_model(points)
     assert abs(exponent - 1.5) < 0.02 and fixed == 0.0 and abs(per_unit - 0.5) < 0.02
+
+
+def test_predicted_time_uses_the_cost_exponent():
+    cal = Calibration()
+    cal.fix({"sibling": [], "overheads": [],
+             "rates": [{"kind": "p", "device": "cpu", "seconds_fixed": 0.0,
+                        "seconds_per_unit": 0.5, "seconds_exponent": 1.5}]})
+    assert cal.predicted_time(4, Placement.CPU_PINNED, "p") == 0.5 * 4 ** 1.5
+
+
+def test_predicted_time_without_an_exponent_is_linear():
+    # figures from before the exponent existed read as linear, unchanged.
+    cal = Calibration()
+    cal.fix({"sibling": [], "overheads": [],
+             "rates": [{"kind": "k", "device": "cpu", "seconds_fixed": 0.1,
+                        "seconds_per_unit": 0.5}]})
+    assert cal.predicted_time(10, Placement.CPU_PINNED, "k") == 0.1 + 0.5 * 10
