@@ -78,3 +78,34 @@ def d_invariants(grid, slope) -> dict:
         index_text, value_text = line.split(":", 1)
         values[int(index_text)] = Fraction(value_text.strip())
     return values
+
+
+def tau(grid) -> int:
+    """yhf's Ozsvath-Szabo tau of the grid's knot."""
+    return int(_run_grid(grid, ["tau", "knot"]).strip())
+
+
+class YuiHfkValidator:
+    """yui-hfk as a validator of tau, from the native grid (small grids only; n! generators)."""
+
+    name = "yui_hfk"
+    covered_invariants = {"ozsvath_szabo_tau"}
+
+    def is_available(self) -> bool:
+        return is_available()
+
+    def version_info(self) -> dict:
+        return version_info()
+
+    def known_value(self, knot, invariant: str):
+        from math import factorial
+
+        from ..engines.floer.grid_store import knot_grid
+        from ..engines.floer.tmodified import _MAX_STATES
+
+        if invariant not in self.covered_invariants or not knot.pd_code:
+            return None
+        grid = knot_grid(knot.pd_code).grid
+        if factorial(grid.n) > _MAX_STATES:
+            return None
+        return tau(grid)

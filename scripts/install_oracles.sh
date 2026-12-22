@@ -34,6 +34,7 @@ JAVAKH_REPO="https://github.com/geometer/JavaKh-v2.git"
 KHTPP_REPO="https://github.com/cbz20/khtpp.git"
 KHOHO_REPO="https://github.com/AShumakovitch/KhoHo.git"
 KNOTKIT_REPO="https://github.com/cseed/knotkit.git"
+YUIHFK_REPO="https://github.com/taketo1024/yui-hfk.git"
 
 # Right-handed trefoil.
 TREFOIL_PD='PD[X[1,4,2,5],X[3,6,4,1],X[5,2,6,3]]'
@@ -52,9 +53,10 @@ STATUS_JAVAKH="not attempted";  VERSION_JAVAKH="-"
 STATUS_KHTPP="not attempted";   VERSION_KHTPP="-"
 STATUS_KNOTKIT="not attempted"; VERSION_KNOTKIT="-"
 STATUS_KHOHO="not attempted";   VERSION_KHOHO="-"
+STATUS_YUIHFK="not attempted";  VERSION_YUIHFK="-"
 STATUS_SAGE="not attempted";    VERSION_SAGE="-"
 
-ACT_PIP=0; ACT_KNOTJOB=0; ACT_JAVAKH=0; ACT_KHTPP=0; ACT_KNOTKIT=0; ACT_KHOHO=0
+ACT_PIP=0; ACT_KNOTJOB=0; ACT_JAVAKH=0; ACT_KHTPP=0; ACT_KNOTKIT=0; ACT_KHOHO=0; ACT_YUIHFK=0
 ACTED=0                    # any oracle installed/built/updated this run (drives the closing verdict)
 
 log() { printf '\n== %s\n' "$*"; }
@@ -142,6 +144,9 @@ preflight() {
     ${KNOTJOB_URL}
     https://github.com/geometer/JavaKh-v2
     https://codeload.github.com/cbz20/khtpp/tar.gz/refs/heads/main
+    https://sh.rustup.rs
+    https://static.rust-lang.org/dist/channel-rust-stable.toml
+    https://index.crates.io/config.json
   "
   local blocked=0 url rc
   for url in ${urls}; do
@@ -543,6 +548,77 @@ smoke_khoho() {
   STATUS_KHOHO="built + smoke PASS"
 }
 
+install_rust() {
+  log "Rust toolchain (rustup) for the cargo oracles"
+  # Edition 2024 and the yui crates need rustc >= 1.89, newer than any apt cargo, so rustup owns
+  # the toolchain. It lives under ORACLE_HOME, not a user's home, so a fresh box is reproducible.
+  export RUSTUP_HOME="${RUSTUP_HOME:-${ORACLE_HOME}/rustup}"
+  export CARGO_HOME="${CARGO_HOME:-${ORACLE_HOME}/cargo}"
+  CARGO="${CARGO_HOME}/bin/cargo"
+  RUST_CHANGED=0
+  ${SUDO} mkdir -p "${ORACLE_HOME}"
+  if [ ! -x "${CARGO}" ]; then
+    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+      | ${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" CARGO_HOME="${CARGO_HOME}" sh -s -- \
+          -y --no-modify-path --profile minimal --default-toolchain stable >/dev/null
+    RUST_CHANGED=1
+    info "rustup installed into ${CARGO_HOME}"
+  else
+    local before after
+    before="$(${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" "${CARGO_HOME}/bin/rustc" --version 2>/dev/null || echo none)"
+    ${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" CARGO_HOME="${CARGO_HOME}" "${CARGO_HOME}/bin/rustup" update stable >/dev/null 2>&1 || true
+    after="$(${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" "${CARGO_HOME}/bin/rustc" --version 2>/dev/null || echo none)"
+    [ "${before}" != "${after}" ] && RUST_CHANGED=1
+  fi
+  [ -x "${CARGO}" ] || die "cargo not present after rustup install."
+  RUSTC_VERSION="$(${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" "${CARGO_HOME}/bin/rustc" --version 2>/dev/null | awk '{print $2}')"
+  info "rustc ${RUSTC_VERSION}"
+}
+
+install_yuihfk() {
+  log "yui-hfk (yhf: tau, Upsilon, surgery d-invariants)"
+  local dir="${ORACLE_HOME}/yui-hfk"
+  ${SUDO} mkdir -p "${ORACLE_HOME}"
+  clone_or_pull "${YUIHFK_REPO}" "${dir}"          # sets SRC_CHANGED
+  if [ "${SRC_CHANGED}" = "0" ] && [ "${RUST_CHANGED}" = "0" ] \
+     && [ -x "${dir}/target/release/yhf" ] && [ -x "${BIN_DIR}/yhf" ]; then
+    STATUS_YUIHFK="up to date"
+    info "up to date; skipping build"
+  else
+    quiet_build "yui-hfk build" \
+      '( cd "${dir}" && ${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" CARGO_HOME="${CARGO_HOME}" "${CARGO}" build --release )'
+    [ -x "${dir}/target/release/yhf" ] || die "yui-hfk build produced no yhf binary."
+    ${SUDO} tee "${BIN_DIR}/yhf" >/dev/null <<EOF
+#!/usr/bin/env bash
+exec "${dir}/target/release/yhf" "\$@"
+EOF
+    ${SUDO} chmod +x "${BIN_DIR}/yhf"
+    command -v yhf >/dev/null || die "yhf wrapper not on PATH (${BIN_DIR})."
+    STATUS_YUIHFK="built/updated"; ACT_YUIHFK=1; ACTED=1
+    info "wrapper at ${BIN_DIR}/yhf"
+  fi
+  VERSION_YUIHFK="git:$(git_version "${dir}") rustc:${RUSTC_VERSION}"
+}
+
+smoke_yuihfk() {
+  log "yui-hfk smoke (trefoil tau from a native 5x5 grid)"
+  local data out
+  data="$(mktemp -d)"
+  mkdir -p "${data}/grid_diagrams"
+  # Right-handed trefoil as [O, X] on a 5x5 grid; tau = 1.
+  printf '%s\n' '[[2,1,0,4,3],[4,3,2,1,0]]' > "${data}/grid_diagrams/trefoil.json"
+  if ! out="$(YUI_DATA_DIR="${data}" timeout 120 yhf tau trefoil 2>&1)"; then
+    printf '%s\n' "${out}" >&2; rm -rf "${data}"; die "yui-hfk smoke: invocation failed."
+  fi
+  rm -rf "${data}"
+  if printf '%s' "${out}" | grep -qx '1'; then
+    info "tau(trefoil) = 1 (PASS)"
+  else
+    printf '%s\n' "${out}" >&2; die "yui-hfk smoke FAILED: tau(trefoil) != 1 (got: ${out})."
+  fi
+  STATUS_YUIHFK="built + smoke PASS"
+}
+
 check_sage() {
   if [ "${INSTALL_SAGE}" = "1" ]; then
     log "SageMath smoke"
@@ -569,6 +645,7 @@ summary() {
   printf '   %-9s %-30s %s\n' "khtpp"   "${VERSION_KHTPP}"   "${STATUS_KHTPP}"
   printf '   %-9s %-30s %s\n' "knotkit" "${VERSION_KNOTKIT}" "${STATUS_KNOTKIT}"
   printf '   %-9s %-30s %s\n' "khoho"   "${VERSION_KHOHO}"   "${STATUS_KHOHO}"
+  printf '   %-9s %-30s %s\n' "yui-hfk" "${VERSION_YUIHFK}"  "${STATUS_YUIHFK}"
   printf '   %-9s %-30s %s\n' "sage"    "${VERSION_SAGE}"    "${STATUS_SAGE}"
   printf '\n   ORACLE_HOME=%s   BIN_DIR=%s\n' "${ORACLE_HOME}" "${BIN_DIR}"
   info "Verify what the adapter sees:  PYTHONPATH=. ${PY} -c \"from scripts.comparison import adapters; [print(o.key, o.available()) for o in adapters.ORACLES]\""
@@ -609,6 +686,7 @@ check_mode() {
   check_source khtpp   "${ORACLE_HOME}/khtpp"   "${ORACLE_HOME}/khtpp/kht++"           "${BIN_DIR}/khtpp"  || missing=$((missing + 1))
   check_source knotkit "${ORACLE_HOME}/knotkit" "${ORACLE_HOME}/knotkit/kk"            "${BIN_DIR}/kk"     || missing=$((missing + 1))
   check_source khoho   "${ORACLE_HOME}/khoho"   "${ORACLE_HOME}/khoho/print_ranks.so"  "${BIN_DIR}/khoho"  || missing=$((missing + 1))
+  check_source yui-hfk "${ORACLE_HOME}/yui-hfk" "${ORACLE_HOME}/yui-hfk/target/release/yhf" "${BIN_DIR}/yhf" || missing=$((missing + 1))
   if command -v sage >/dev/null 2>&1; then
     printf '   %-9s %-22s %s\n' "sage" "$(sage --version 2>/dev/null | head -1 | sed 's/^SageMath version //; s/,.*//')" "present"
   else
@@ -650,6 +728,8 @@ main() {
   install_khtpp
   install_knotkit
   install_khoho
+  install_rust            # rustup toolchain for the cargo oracles (sets RUST_CHANGED)
+  install_yuihfk          # rebuilds on an upstream or toolchain change, or a missing binary
 
   want_smoke "${ACT_PIP}"     && smoke_pip_oracles || info "pip oracles unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_KNOTJOB}" && smoke_knotjob     || info "knotjob unchanged; smoke skipped (VERIFY=1 to force)"
@@ -657,6 +737,7 @@ main() {
   want_smoke "${ACT_KHTPP}"   && smoke_khtpp       || info "khtpp unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_KNOTKIT}" && smoke_knotkit     || info "knotkit unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_KHOHO}"   && smoke_khoho       || info "khoho unchanged; smoke skipped (VERIFY=1 to force)"
+  want_smoke "${ACT_YUIHFK}"  && smoke_yuihfk      || info "yui-hfk unchanged; smoke skipped (VERIFY=1 to force)"
   check_sage
   summary
   verdict

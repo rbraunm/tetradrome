@@ -13,6 +13,7 @@ from .knotjob_adapter import KnotJobValidator
 from .knotkit_adapter import KnotkitValidator
 from .regina_adapter import ReginaValidator
 from .sage_adapter import SageValidator
+from .yui_hfk_adapter import YuiHfkValidator
 
 
 class Validator(Protocol):
@@ -43,7 +44,7 @@ def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any
 
 _WIRED: tuple[Validator, ...] = (
     HFKValidator(), ReginaValidator(), KnotJobValidator(), SageValidator(), KhocaValidator(),
-    KnotkitValidator(), JavaKhValidator(),
+    KnotkitValidator(), JavaKhValidator(), YuiHfkValidator(),
 )
 
 # Oracles known to compute an invariant and left out of strict, which runs every wired one. Delete an
