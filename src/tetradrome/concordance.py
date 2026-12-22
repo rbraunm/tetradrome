@@ -16,10 +16,7 @@ from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram
 from .diagrams.reduction import reduced
 from .errors import TetradromeError
-from .diagrams.morse import morse_diagram
-from .engines.bordered.knot import knot_complex
 from .fourmanifolds.branched_double_covers import d_invariants, goeritz_forms, is_alternating
-from .fourmanifolds.surgery import nu_plus
 
 _USED = ("alexander_polynomial", "arf_invariant", "signature", "signature_function", "rasmussen_s",
          "ozsvath_szabo_tau", "nu", "epsilon")
@@ -118,13 +115,6 @@ def obstruction_profile(knot: NormalizedDiagram, validate: str = "strict") -> Ob
         entry("epsilon", "smooth", epsilon, epsilon != 0, int(epsilon != 0),
               "a slice knot has epsilon 0 (Hom)", "epsilon"),
     )
-    complex_ = knot_complex(morse_diagram(knot.pd_code))
-    nu_plus_knot = nu_plus(complex_.local_h_invariants())
-    nu_plus_mirror = nu_plus(complex_.dual().local_h_invariants())
-    nu_plus_bound = max(nu_plus_knot, nu_plus_mirror)
-    obstructions += (
-        entry("nu_plus", "smooth", (nu_plus_knot, nu_plus_mirror), nu_plus_bound > 0, nu_plus_bound,
-              "nu+(K) <= g_4 and nu+(-K) <= g_4 (Hom-Wu, Rasmussen)"),)
     diagram = reduced(knot.pd_code)
     if is_alternating(diagram):
         cover = d_invariants(diagram)
