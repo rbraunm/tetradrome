@@ -41,7 +41,8 @@ def test_non_symmetric_rejected():
 from tetradrome.diagrams.build import from_name, from_pd
 from tetradrome.fourmanifolds.rbg import surgered_knot_pd
 from tetradrome.invariants import seifert
-from tetradrome.invariants.jones import jones_polynomial
+from tetradrome.invariants.jones import jones_by_scan
+from tetradrome.diagrams.morse import morse_diagram
 from tetradrome.diagrams.reduction import reduced
 
 # Two special RBG links (Manolescu-Piccirillo style), each as a B-flat strand diagram: the cup,
@@ -59,7 +60,7 @@ _EXAMPLE_B = dict(
 
 
 def _jones_up_to_mirror(pd):
-    low, coeffs = jones_polynomial(pd)
+    low, coeffs = jones_by_scan(morse_diagram(reduced(pd)))
     high = low + len(coeffs) - 1
     return min((low, coeffs), (-high, tuple(reversed(coeffs))))
 
@@ -133,3 +134,24 @@ def test_k_b_is_the_same_function_on_the_g_flat_diagram():
         pd = surgered_knot_pd(_PAIR_FLAT_G["below"], _PAIR_FLAT_G["above"], _PAIR_FLAT_G["low"],
                               _PAIR_FLAT_G["high"], _PAIR_FLAT_G["removed"], r)
         assert _fingerprint(pd) == _fingerprint(from_pd(expected).pd_code)
+
+
+# A special RBG link (found by random search) whose K_G is the Conway knot 11n_34: B flat, l = 0,
+# r = -1. Surgering R by -1 and B by 0 carries G to the Conway knot. Jones places K_G in the
+# Conway/Kinoshita-Terasaka mutant class (the two share every polynomial); the Seifert genus, 3 for
+# the Conway knot and 2 for Kinoshita-Terasaka, tells them apart and is a knot Floer computation,
+# not a diagram property, so it is checked on the engine rather than here. K_B, the trace sibling
+# with the Conway knot's 0-surgery, needs the dual surgery and is not built here.
+_CONWAY_RBG = dict(
+    below=[("cup", 1, "G"), ("cup", 0, "G"), ("x", 3, -1), ("x", 2, 1), ("x", 0, 1),
+           ("x", 1, -1), ("x", 1, -1)],
+    above=[("x", 1, 1), ("x", 3, -1), ("x", 2, 1), ("x", 0, -1), ("x", 3, -1), ("x", 2, 1),
+           ("x", 1, 1), ("x", 1, 1), ("cap", 0), ("cap", 1)],
+    low=2, high=4, removed=3,
+)
+
+
+def test_k_g_of_the_conway_rbg_link_is_in_the_conway_mutant_class():
+    pd = surgered_knot_pd(_CONWAY_RBG["below"], _CONWAY_RBG["above"], _CONWAY_RBG["low"],
+                          _CONWAY_RBG["high"], _CONWAY_RBG["removed"], -1)
+    assert _jones_up_to_mirror(pd) == _jones_up_to_mirror(from_name("11n_34").pd_code)
