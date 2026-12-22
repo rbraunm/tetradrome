@@ -5,9 +5,18 @@ smooth 4-dimensional topology -- the Khovanov, Lee, and knot Floer homologies, t
 Rasmussen *s*-invariant, tau, epsilon, nu, and the classical and concordance invariants --
 for knots, links, and braids, on one normalized, fully-provenanced surface.
 
-The rules and interfaces are in `SPEC.md`; engine design is in
-`roadmap/design/homology-engine.md` and `roadmap/design/scheduler.md`. Those govern on any
-conflict with this file. There are no decision records: a rule is stated once, where it is used.
+The rules and interfaces are in `SPEC.md`; how the engines and the scheduler work is in
+`docs/engines.md` and `docs/scheduler.md`. Those govern on any conflict with this file. There are
+no decision records: a rule is stated once, where it is used.
+
+## Tracking
+Plans, open items, research notes and questions for the owner live in the owner's Jira project TET
+and nowhere else: no roadmap, worklist, "planned" or "open" section, or TODO in this repository. Documents and docstrings say what is true now.
+
+## Comments
+A comment records a reason the code cannot show and that someone would break the code without
+knowing. No narrative, no history, no phase or issue numbers, no restating the code. A docstring is
+one line, or absent.
 
 ## Core principles (these are the project, not preferences)
 - **Native compute path.** Tetradrome computes each invariant with its own code. Existing tools (Spherogram/SnapPy, `knot_floer_homology`, KnotJob/Khoca, KnotInfo, SageMath) are opt-in validators and gold-master checks ONLY -- never a runtime dependency of a computation. Do not add an orchestration path that calls them to produce an answer.
@@ -37,10 +46,10 @@ chain, the fewer versions can silently move a result.
 The core is built to be accelerated (JIT, multi-core/NUMA, optional GPU) WITHOUT changing
 its answers.
 - Every acceleration tier MUST reproduce the reference result exactly -- bit-for-bit, validated independently per tier. A faster tier that disagrees is broken, not "approximate". `d^2 = 0` checks on native complexes hold regardless of tier.
-- Where a job runs is the scheduler's decision, made from measured speed and the memory each device reports (`roadmap/design/scheduler.md`). Never a hardcoded cutoff: the right answer differs by card.
+- Where a job runs is the scheduler's decision, made from measured speed and the memory each device reports (`docs/scheduler.md`). Never a hardcoded cutoff: the right answer differs by card.
 
 Per-tier agreement traps to guard against:
-- JIT (Numba) reducer: today's only Numba tier is the F2 packed reducer, which is mod 2 (XOR over uint64 words) and so immune to integer overflow -- this trap does not apply to it. It applies to a FUTURE multimodular Q reducer: Numba compiles to fixed-width ints and wraps silently on overflow, where the pure-Python reference uses arbitrary precision. When that Q reducer is added, ensure intermediate products (a*b before reduction) cannot overflow int64 under the chosen moduli, and that its agreement tests include inputs large enough to expose overflow -- not just small cases.
+- JIT (Numba) reducers: Numba compiles to fixed-width integers and wraps silently on overflow, where the pure-Python reference is exact. The F2 reducers only XOR words, so this does not touch them; any kernel that multiplies must bound its products and be tested on inputs large enough to overflow.
 - GPU dense kernel: arithmetic is exact (GF(2)/integer, no float), so any disagreement is from reduction order or races -- not rounding. A backend named explicitly (`packed-gpu`) runs on the device or fails. `auto` gives each reduction job a GPU path and a CPU path: the planner drops a path the machine cannot serve (no device, or more VRAM than the largest device has) and chooses among the rest by measured speed. GPU agreement is validated on large inputs with a positive device-execution check (the kernel must allocate the device matrix), and agreement tests must cover both paths of an `auto` job.
 
 ## No silent fallbacks
@@ -58,8 +67,8 @@ the oracle" check, no CI speed gate. The generator stays neutral and just measur
 
 The warning is Claude's job, in conversation, not the code's. When tetradrome trails an oracle
 on math we compute, SAY SO -- frame it as a target to aim for, with the likely reason (compiled
-C/Java vs portable Python, or the n! grid vs the bordered-algebra algorithm of Szabo's calculator) and the roadmap lever
-that would close it (e.g. a bordered-algebra Floer engine). It is a target, NEVER a critical failure: trailing a
+C/Java vs portable Python, or the n! grid vs the bordered-algebra algorithm of Szabo's calculator) and what
+would close it, with its TET issue. It is a target, NEVER a critical failure: trailing a
 compiled oracle while staying native, auditable, and portable is the expected, accepted trade. An
 oracle's speed on math we have NOT implemented is also a target -- record it as the bar a future
 engine aims at.

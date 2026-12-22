@@ -24,8 +24,30 @@ A result with no validation path is a bug.
 | Which validators are wired, and which computed oracles exist but are not | `src/tetradrome/backends/registry.py` |
 | What each oracle computes | `backend_matrix.md` |
 | Provisioning the oracles | `scripts/install_oracles.sh` |
-| Internal checks: `d^2 = 0`, `raw == reduced`, tier `==` reference, scheduled `==` serial | `roadmap/design/homology-engine.md` section 4 |
+| Internal checks: `d^2 = 0`, `raw == reduced`, tier `==` reference, scheduled `==` serial | `engines.md`, Faithfulness |
 | Claim strength: computation, obstruction, theorem reference | `conventions.md` |
+
+## What is validated, and by what
+
+| Claim | Evidence |
+|---|---|
+| Determinant, signature, Alexander | the Seifert matrix of a braid word; KnotInfo across the tables, including the knots with trivial Alexander polynomial, and off-table torus knots; Regina, SageMath |
+| Jones | KnotInfo through 11 crossings; Regina, SageMath |
+| Khovanov over F2 | KnotInfo's ranks by universal coefficients, up to the documented mirror, on 8 knots; KnotJob, SageMath, Khoca |
+| Khovanov over ℚ | KnotInfo's free ranks; the signed complex reduced mod 2 gives the F2 answer; KnotJob, SageMath, Khoca |
+| Lee homology | dimension 2 for a knot (Lee's theorem), checked on every calculation |
+| Rasmussen *s* | KnotInfo at s = 0, ±2, ±4, ±6; KnotJob, knotkit |
+| HFK-hat and three-genus, bordered engine | KnotInfo on all 2,977 knots through 12 crossings; the grid engine |
+| HFK-hat, three-genus and τ, grid engine | KnotInfo on the 185 roster knots of grid number at most 10; `knot_floer_homology` |
+| The complex over F2[U, V]/(UV), and τ, ν, ε from it | `knot_floer_homology` on all 2,977 knots through 12 crossings; KnotInfo for τ and ε |
+| Grids built from a diagram | HFK-hat and τ equal KnotInfo's; graded Euler characteristic (1 − t)^(n−1) Δ(t) |
+| d² = 0 | every native complex, at every grading |
+| Exact reductions | the cancelled complex has the raw one's homology, over F2 and ℚ |
+| Reduction tiers, scheduled calculations | equal to the pure-Python reference |
+
+The roster is the KnotInfo knots with HFK, τ and three-genus all tabulated: 13 of grid number at
+most 8, 41 at most 9, 185 at most 10. The default tests cover the first group and
+`pytest --heavy` the rest.
 
 ## Limits of the evidence
 

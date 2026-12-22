@@ -4,7 +4,7 @@ Tetradrome is a Python workbench that computes the invariants of smooth 4-dimens
 topology natively, validates every result against independent tools, and records how each
 result was produced.
 
-Engine design is in `roadmap/design/homology-engine.md` and `roadmap/design/scheduler.md`.
+How the engines work is in `docs/engines.md` and `docs/scheduler.md`.
 
 ## 1. Scope
 
@@ -14,23 +14,13 @@ knot / link / braid input
   -> native invariant engine, run as scheduler jobs
   -> validation against computed oracles and KnotInfo
   -> result with provenance
-  -> report with a stated claim strength
 ```
 
-| | Implemented | Planned |
-|---|---|---|
-| Inputs | KnotInfo name, PD code, braid word | DT code, Gauss code, links, surgery / Kirby descriptions |
-| Invariants | determinant, signature, Alexander, Jones, Khovanov over F2 and ℚ, Rasmussen *s*, HFK-hat, three-genus, τ | the rest of section 7; `roadmap/design/coverage-map.md` |
-| Outputs | `InvariantResult` (section 5) | reports, the content-hashed roster export, concordance and trace surfaces (section 8) |
-
-Where the plans are:
-
-| Plan | Document |
+| | |
 |---|---|
-| Engine phases, their state and open work | `roadmap/design/homology-engine.md` section 7 |
-| KnotInfo columns: computed, planned, out of reach | `roadmap/design/coverage-map.md` |
-| 4-dimensional constructions | `roadmap/design/four-manifold-objectives.md` |
-| Status of every correctness claim | `roadmap/claim-ledger.md` |
+| Inputs | KnotInfo name, PD code, braid word |
+| Invariants | the names marked native in section 7 |
+| Outputs | `InvariantResult` (section 5) |
 
 ## 2. Principles
 
@@ -40,10 +30,10 @@ Where the plans are:
 2. **Faithful.** The raw computation is the reference and is always runnable. Only exact,
    answer-preserving reductions may optimize it. No heuristics: no truncated gradings, no
    assumption of thinness or alternation, no probabilistic rank, no early-termination guess
-   (`roadmap/design/homology-engine.md` section 4).
+   (`docs/engines.md`, Faithfulness).
 3. **Agreement.** Every reduction tier and every scheduled form returns the identical answer
-   as its reference (`roadmap/design/homology-engine.md` section 4).
-4. **One way to run.** Every calculation is a scheduler job (`roadmap/design/scheduler.md`).
+   as its reference (`docs/engines.md`, Faithfulness).
+4. **One way to run.** Every calculation is a scheduler job (`docs/scheduler.md`).
 5. **Validated by default.** `strict` requires a computed oracle wherever one exists, and any
    oracle that runs and disagrees raises (section 6).
 6. **Provenance.** No bare values. Every result records its method, the versions that can
@@ -51,7 +41,7 @@ Where the plans are:
    never dropped for size. Dependencies are updated, not pinned: the run records the version
    it used.
 7. **Fail loud.** No silent fallback, default or coercion. A calculation that will not fit is
-   refused before it starts (`roadmap/design/homology-engine.md` section 5).
+   refused before it starts (`docs/engines.md`, Memory gate).
 8. **General objects.** The scope is the toolset of smooth 4-dimensional topology, not a knot
    calculator. Knots are validated first, but no representation may assume a single
    component. Links and manifold inputs are built when an invariant needs them.
@@ -80,7 +70,7 @@ src/tetradrome/
                   Seifert structure of a PD
   invariants/     compute() (dispatch, scheduling, validation, provenance); the result schema;
                   the Seifert-form engine; Jones
-  engines/        front ends, one per theory: cube.py, khovanov/, floer/
+  engines/        front ends, one per theory: cube.py, khovanov/, floer/, bordered/
   algebra/        shared graded-complex back end and its reduction tiers
   scheduler/      runs every calculation as jobs
   backends/       validators only: knotinfo_backend.py, registry.py, one adapter per oracle
@@ -89,8 +79,8 @@ scripts/          install_oracles.sh, provision_runner.py, comparison/ (generate
                   benchmarks
 tools/            ct_exec.py, generate_benchmarks.py
 tests/            pytest; --heavy widens the validation rosters
-roadmap/          design/, research/, claim-ledger.md
-docs/             conventions, validation, backend_matrix, existing_tools, conway_notes, outreach
+docs/             engines, scheduler, conventions, validation, how the bordered papers were read,
+                  backend_matrix, existing_tools, conway_notes
 ```
 
 - Everything downstream of `diagrams/` consumes a `NormalizedDiagram`, never a tool's object.
@@ -100,7 +90,6 @@ docs/             conventions, validation, backend_matrix, existing_tools, conwa
   library only. The scheduled Floer path needs numpy for its block kernels, uses Numba when
   it is installed, and raises `BackendUnavailable` without numpy; its serial pure-Python
   oracles need neither. `database_knotinfo` supplies the tabulated diagrams and answers.
-- Planned packages: `concordance`, `traces`, `catalog`, `export`, `reports` (section 8).
 
 ## 5. Result schema
 
@@ -157,9 +146,6 @@ class InvariantResult:
 | `khovanov_homology`, `rational_khovanov_homology` | `{(i, j): dimension}` |
 | `knot_floer_homology` | `{(Maslov, Alexander): rank}` |
 
-Planned: a reported result also carries `claim`, `strength`
-(`"computation" | "obstruction" | "theorem_reference"`) and `limitations`.
-
 ## 6. Validators
 
 `src/tetradrome/backends/registry.py`.
@@ -204,8 +190,8 @@ agreeing raises `UnvalidatedResult` instead of being returned.
 ## 7. Canonical names
 
 This table is the list of canonical names, beside the KnotInfo column and the
-`knot_floer_homology` key for each. A name is canonical when `compute()` accepts it or the
-table reserves it for an engine not yet built; `tests/test_canonical_names.py` pins the Native
+`knot_floer_homology` key for each. `compute()` accepts the native ones; the others are reserved,
+so that a name is settled once; `tests/test_canonical_names.py` pins the Native
 column against `compute()`.
 
 - Names are `lower_snake_case`, use the term the literature uses, and take the attributed form
@@ -241,8 +227,6 @@ column against `compute()`.
 
 ## 8. Public API
 
-Implemented:
-
 ```python
 import tetradrome as td
 
@@ -258,95 +242,7 @@ engine on any knot. `"bordered"` raises for an invariant it does not compute, an
 `"auto"` raises for a non-Floer invariant.
 
 Errors, all subclasses of `TetradromeError`: `UnknownKnot`, `BackendUnavailable`,
-`UnvalidatedResult`. Planned: `ConventionMismatch`, `ExportHashMismatch`.
-
-Planned, not implemented:
-
-```python
-knots.from_dt(dt); knots.from_gauss(code); knots.normalize(knot); knots.mirror(knot)
-
-invariants.list()
-invariants.compute_all(knot, *, validate="strict") -> dict[str, InvariantResult]
-
-concordance.obstruction_profile(knot) -> ObstructionProfile
-concordance.slice_status(knot) -> SlicenessVerdict
-
-traces.trace(knot, framing=0) -> KnotTrace
-traces.same_trace(a, b, framing=0) -> bool
-traces.siblings(knot) -> list[TraceSibling]
-traces.slice_certificate(knot) -> Optional[SliceCertificate]
-
-catalog.names(); catalog.get(name)
-
-export.build(names=None, *, validate="strict") -> RosterExport
-export.save(roster, path); export.load(path) -> RosterExport   # verifies content_hash
-
-validators.available(); validators.capabilities(); validators.require(name)
-```
-
-```python
-class ObstructionOutcome:
-    name: str                     # "fox_milnor" | "signature" | "arf_invariant"
-                                  #   | "rasmussen_s" | "ozsvath_szabo_tau"
-    obstructs: bool               # False: it vanishes
-    value: Any
-    provenance: Provenance
-
-class ObstructionProfile:
-    knot: str
-    outcomes: dict[str, ObstructionOutcome]
-    all_vanish: bool
-
-class SlicenessVerdict:
-    knot: str
-    smoothly_slice: Optional[bool]
-    topologically_slice: Optional[bool]
-    smooth_four_genus: Optional[int]
-    topological_four_genus: Optional[int]
-    obstruction_profile: ObstructionProfile
-    certificate: Optional[SliceCertificate]
-
-class KnotTrace:
-    knot: str
-    framing: int                  # 0: the 0-trace X_0(K)
-    boundary: str                 # the n-surgery S^3_n(K)
-    description: str              # Kirby / RBG handle description
-
-class TraceSibling:
-    a: str
-    b: str                        # diffeomorphic traces: X(a) = X(b)
-    framing: int
-    source: str                   # construction or reference
-
-class SliceCertificate:
-    knot: str
-    via: str                      # "direct" | "trace_sibling" | "topological"
-    sibling: Optional[str]        # K' with the shared trace, when via == "trace_sibling"
-    witness: dict                 # e.g. {"rasmussen_s(K')": 2}
-    references: list[str]
-
-class RosterEntry:
-    knot: NormalizedDiagram
-    invariants: dict[str, InvariantResult]    # keyed by canonical name
-    sliceness: SlicenessVerdict
-    trace_siblings: list[TraceSibling]
-
-class RosterExport:
-    version: str
-    content_hash: str
-    built_at: str
-    backend_versions: dict
-    validation_summary: dict
-    entries: dict[str, RosterEntry]           # keyed by canonical id
-```
-
-**The consumption contract.** A downstream consumer depends on one artifact: a `RosterExport`
-built offline by `export.build(..., validate="strict")`, saved and content-hashed. Reading it
-touches no tool. Every value in it carries its `Provenance` and `ValidationStatus`, so a
-consumer can require validation and refuse to proceed without it.
-
-**Reports.** Planned. A report states, for each result, the schema of section 5 plus the
-claim, its strength and its limitations. No number appears without its validation context.
+`UnvalidatedResult`.
 
 ## 9. Licensing
 

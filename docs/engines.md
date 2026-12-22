@@ -1,13 +1,11 @@
-# Homology engines
+# Engines
 
 The engines behind the homological invariants: Khovanov, Lee, Rasmussen *s*, and knot Floer.
 
 How calculations run is in [scheduler.md](scheduler.md). The project's rules are in
-`SPEC.md` section 2.
+`SPEC.md` section 2, and the conventions every engine follows are in [conventions.md](conventions.md).
 
-Code comments cite this document by section and phase number, so those numbers stay fixed.
-
-## 1. Scope
+## Scope
 
 | Invariant | Engine | Back end | State |
 |---|---|---|---|
@@ -18,11 +16,10 @@ Code comments cite this document by section and phase number, so those numbers s
 | HFK-hat, three-genus, τ | grid homology | shared F2 reducer | done to grid number 10 |
 | HFK-hat, three-genus | bordered algebras (`engines/bordered/`) | shared F2 reducer | done; equals KnotInfo on every knot through 12 crossings |
 | the complex over F2[U, V]/(UV), τ, ν, ε | curved bordered matching algebras (`engines/bordered/`) | its own F2 linear algebra | done; τ and ε equal KnotInfo, τ, ν and ε equal Szabó's program, on every knot through 12 crossings |
-| Υ | the full knot Floer complex | — | planned (Phase 7) |
 
 Every invariant marked done is in `compute()` and runs as scheduler jobs.
 
-## 2. Layering
+## Layering
 
 ```text
 FRONT ENDS (one per theory)
@@ -47,17 +44,17 @@ FRONT ENDS (one per theory)
 - **The Seifert-form engine** is outside this: a 2g×2g dense integer matrix.
 - **The bordered engine** (`engines/bordered/`) is Ozsváth and Szabó's bordered-algebra
   algorithm for HFK-hat (arXiv:1603.06559), the family Szabó's calculator implements. It does
-  not pay n!. It is a class (A) route (section 6): a separate fast path that must agree with the
+  not pay n!. It is a class (A) route ("Speedups" below): a separate fast path that must agree with the
   grid reference. It reads a Morse presentation (`diagrams/morse.py`) from the top down. The
   global maximum is a type D structure over the algebra B(m, k, S); each slab below it is a DA
   bimodule, box-tensored on and cancelled to a smaller homotopy-equivalent structure. The global
   minimum is the terminal module, whose pairing is the complex reduced for HFK-hat. How the
-  paper's misprints and gaps were read: `../research/bordered-algebras.md`. Over the curved
+  paper's misprints and gaps were read: [bordered-algebras.md](bordered-algebras.md). Over the curved
   matching algebras of arXiv:1707.00597 (in the curved form of its section 13 and
   arXiv:1912.01657) the same walk gives the knot Floer complex over F2[U, V]/(UV), and from it τ,
   ν and ε (`knot_complex.py`); how that paper was read:
-  `../research/bordered-matching-algebras.md`. The UV = 0 complex is not the full complex, so Υ
-  needs more.
+  [bordered-matching-algebras.md](bordered-matching-algebras.md). The UV = 0 complex is not the
+  full complex: Υ cannot be read from it.
 
 ```text
 src/tetradrome/
@@ -74,10 +71,11 @@ src/tetradrome/
     floer/                grid.py, gradings.py, differential.py, generation.py, homology.py
                           (HFK-hat, genus), tau.py, scheduling.py (job graphs), roster.py,
                           the compiled block kernels (*_jit.py) and prewarm.py;
-                          grid_construction.py, grid_moves.py, grid_store.py (section 9)
+                          grid_construction.py, grid_moves.py, grid_store.py
     bordered/             algebra.py B(m, k, S); type_d.py; local_crossing.py, crossing.py,
                           maximum.py, minimum.py, rotation.py (the bimodules); tensor.py (box
-                          product); cancellation.py; terminal.py; knot.py (hfk_hat)
+                          product); cancellation.py; terminal.py; curved_minimum.py,
+                          knot_complex.py (tau, nu, epsilon); knot.py (the walk)
   algebra/
     complex.py            F2 graded complex (CSC columns)
     reduce_reference.py   set-based F2 reducer: rank, kernel, homology -- the reference
@@ -99,10 +97,10 @@ generators and change only the Frobenius maps.
 The scheduled Floer path grades states and builds differentials with block kernels
 (`gradings_jit.py`, `differential_jit.py`). They need numpy, are compiled by Numba when it is
 installed, and are tested against the pure-Python definitions in `gradings.py` and
-`differential.py`. Without numpy the scheduled path raises; the serial oracles of section 4
-need neither library.
+`differential.py`. Without numpy the scheduled path raises; the serial references named
+under "Faithfulness" need neither library.
 
-## 3. Reduction tiers
+## Reduction tiers
 
 Every tier returns the identical answer as the reference. A tier that is asked for and is not
 available raises.
@@ -125,15 +123,11 @@ use it where Numba is installed and the reference otherwise.
 - **ℚ.** `compute()` uses exact `Fraction` reduction (`rational_reduce.py`).
 - **`multimodular.py`** takes the rank over ℚ as the largest rank mod three large primes. A
   bad prime can only lower a rank, so the result is the rank unless every prime is bad. That
-  is a probabilistic rank, which section 4 bans from the core, so no calculation uses it.
-  It is tested equal to the exact reducer and kept as the starting point for an exact
-  multimodular reducer.
+  is a probabilistic rank, which the core may not use, so no calculation uses it.
 - **GPU.** `gpu.py` detects the device and derives the VRAM budget from the card. The
   threshold below which the CPU wins is an explicit knob, never a hidden default
   (`memory.route_backend`, used by `scripts/bench_reducers.py`). The dense kernel is correct
-  and slower than `bitint` at every size measured (section 6). A kernel that stays on the
-  device (bit-packed columns, no host sync per column) is built only when there is a
-  calculation the CPU tiers cannot finish, and must equal the reference like every tier.
+  and slower than `bitint` at every size measured.
 - **Choosing a tier in a run.** A reduction job declares a CPU path for the named tier, and
   under `backend="auto"` a GPU path as well when a CUDA reducer is present. The scheduler
   chooses between them ([scheduler.md](scheduler.md)).
@@ -141,7 +135,7 @@ use it where Numba is installed and the reference otherwise.
   homology needs only the rank of each boundary map, each computable alone. The scheduler runs
   each rank as its own job.
 
-## 4. Faithfulness
+## Faithfulness
 
 No lossy shortcut, heuristic or probabilistic rank in the core.
 
@@ -158,7 +152,7 @@ How it is enforced:
    `grading_histogram_reference`, `tau_reference`.
 5. `d² = 0` is checked on every native complex.
 
-## 5. Memory gate
+## Memory gate
 
 A calculation that will not fit is refused with the number before it starts.
 
@@ -176,7 +170,7 @@ A calculation that will not fit is refused with the number before it starts.
 - **No shrinking the mathematics to fit.** An exact reduction may be used to make a
   calculation fit only as the caller's explicit choice.
 
-## 6. Performance
+## Performance
 
 Times are data, never a gate.
 
@@ -188,7 +182,7 @@ Times are data, never a gate.
 | Grid Floer, grid number 11 (39.9 million states) | does not fit: over 200 GiB |
 | Bordered HFK-hat, one process per knot, container under other load | median 0.75 s at 10 crossings, 1.9 s at 11, 3.0 s at 12; slowest 116 s (12a_40, 14 strands wide). The 18 alternating 8-crossing knots: 0.40 s median against the grid engine's 16.7 s on all CPUs. 8_19 to 8_21 and 9_43, 9_44: the grid engine is faster |
 
-Szabó's calculator runs a different algorithm (section 2), so its times are not a
+Szabó's calculator runs the bordered-algebra algorithm, so its times are not a
 constant-factor target for the grid engine. `BENCHMARKS.md` records both.
 
 **Speedups.** Making a reference faster by exact means is in scope: its speed sets how large
@@ -204,63 +198,7 @@ before it is built:
 | (A) | a different algorithm, such as bordered or tangle Floer | a separate fast path that must agree with the brute reference; never the reference itself |
 | (C) | a smaller input: diagram simplification | allowed; the reference must still run on the input as given |
 
-Effort goes to the engine that limits the target at hand: what can be reached in 4-dimensional
-topology is the intersection of what each required invariant can reach.
-
-Candidates, each with its class, are in
-[`../research/engine-acceleration-catalog.md`](../research/engine-acceleration-catalog.md).
-
-## 7. Phases
-
-A phase is validated before the next builds on it. A reduction or a tier is added only after
-the reference it must agree with.
-
-| Phase | Delivers | State | Open |
-|---|---|---|---|
-| 0. Jones | Kauffman bracket over the cube skeleton (states, smoothings, circles) | done; validated against KnotInfo through 11 crossings | |
-| 1. Back end | `GradedComplex` over F2; the set-based reference reducer (rank, kernel, homology) with the `d² = 0` check; the exact ℚ lane | done | |
-| 2. Khovanov over F2 | unreduced cube complex: enhanced states, gradings, differential; size from the diagram | done; validated against KnotInfo's mod-2 ranks | |
-| 3. Lee and *s* | signed Khovanov over ℚ; the Lee deformation; *s* from the quantum filtration; exact `Fraction` arithmetic | done; validated against KnotInfo for s = 0, ±2, ±4, ±6 | KnotInfo has s = 2τ on every row, so a check that tells s from 2τ needs an off-table knot such as 14n19265 (`docs/validation.md`). A calculation is one job; its build and per-grading reductions are not split |
-| 4. Exact reductions | Gaussian cancellation over F2 and ℚ (`reduce_gaussian.py`), verified `raw == reduced` | done, as a reference: it rescans for a pivot at each step | It cancels after the full cube is built. Cancelling while building (Bar-Natan scanning) is not implemented |
-| 5. Reduction tiers | `bitint`, numpy words, Numba, the dense GPU kernel; the tier registry; GPU detection; size and cost prediction | done; every tier equals the reference, GPU and Numba confirmed on hardware | On-device GPU kernel and `multimodular.py` (section 3) |
-| 6. Grid Floer | grid model, gradings, bigraded and filtered differentials, HFK-hat, three-genus, τ; in `compute()` for any knot, its grid built from its crossing diagram or braid (section 9); validated by `knot_floer_homology` and KnotInfo | done to grid number 10. Default tests cover the 13 roster knots of grid number ≤ 8; `pytest --heavy` covers the 185 of grid number ≤ 10 | Grid number 11. τ's rank and level search are two long single jobs on the set-based reducer. No test sends an oversized grid through the gate (the refusal is tested with synthetic jobs) |
-| 7. Filtered complex as an artifact | (a) the bigraded grid complex with its bifiltered differential as a serializable object: generators with (Maslov, Alexander), arrows with their O- and X-crossing counts. (b) Reduction over F2, by filtered change of basis, to the simplified CFK (staircase ⊕ boxes). (c) ε, ν and Υ(t) read from the reduced model | planned | Oracles: ε and ν against KnotInfo and `knot_floer_homology`; the reduced complex against `knot_floer_homology` (`complex=True`); Υ against torus-knot closed forms. KnotInfo has no Υ column and Szabó's calculator does not output Υ; `yui-hfk` is a candidate oracle. Same grid-number bound as Phase 6 |
-| 8. Compact grid representation | generators named by lexicographic rank; slice results as columnar arrays; complexes stored CSC | built in the scheduled path. `grid_complexes` keeps permutation tuples as the readable oracle | Grid number 11 still does not fit. An on-disk form of the complex, decided with Phase 7 (a) |
-| 9. Reduced Khovanov | the basepoint-reduced complex: the subcomplex of enhanced states that label the basepoint circle *x*. A front-end change in `engines/khovanov/gradings.py::enhanced_generators`; the back end is untouched. F2 first | planned | Pin the *q*-shift against KnotInfo's `khovanov_reduced_mod2_vector`. Self-check: the result is the same at two basepoints. Wire a computed oracle: Khoca already returns the reduced theory, knotkit has `kk kh -r`, kht++ covers knots with a braid word (`../research/khtpp.md`, `../research/knotkit.md`). The canonical name follows `SPEC.md` section 7 |
-| 10. Engine choice and the bordered engine | (a) The Ozsváth–Szabó bordered-algebra algorithm (section 2) as a second Floer engine, written from the papers: it does not pay n!, gives the ranks, τ, ε, ν, genus, fibredness and the L-space test for knots, and gives the UV = 0 quotient of the knot Floer complex, not the whole complex. (b) An engine choice on `compute()`: by default the scheduler takes the bordered engine wherever it can answer (a knot, and an invariant the quotient complex determines) and the grid engine otherwise; a caller may name `grid` for any knot; naming `bordered` for a link or an invariant that needs the whole complex raises. (c) The engine that ran, and whether it was chosen or named, in the provenance | (a) done: HFK-hat and genus (arXiv:1603.06559), and the UV = 0 complex with τ, ν and ε (arXiv:1707.00597), checked through 12 crossings. (b) and (c): done (`compute(..., engine=...)`, `Provenance.engine_choice`) | Next: put τ (default bordered, grid by name), `nu` and `epsilon` into `compute()` from one `knot_complex` job, with Szabó's program as their computed oracle and KnotInfo for ε only (its ν column is inconsistent: `../research/bordered-matching-algebras.md`); then regenerate `BENCHMARKS.md`. Open for the owner: whether "auto" picks the bordered engine always or the engine measured faster per knot (8_19: grid about 80 ms, bordered about 310 ms). The bordered engine must reproduce the grid engine's ranks exactly (section 6, class (A)) on every knot both reach. The grid engine stays the reference |
-
-The Floer roster is the KnotInfo knots with HFK, τ and three-genus all tabulated (2,977),
-filtered by grid number: 13 at ≤ 8, 41 at ≤ 9, 185 at ≤ 10. `floer_roster` derives it from the
-installed table.
-
-## 8. Conventions
-
-| Convention | Value | How it is pinned |
-|---|---|---|
-| Jones variable | `jones.py` uses KnotInfo's *t*; relative to the Khovanov *q*, t = q⁻² | reproduces KnotInfo's Jones polynomial, chirality included |
-| Khovanov gradings | i = \|s\| − n₋, j = (#₊ − #₋) + \|s\| + n₊ − 2n₋, where \|s\| counts 1-smoothings | graded Euler characteristic of the cube = (q + q⁻¹) · V(q⁻²) |
-| Khovanov chirality | the native value is the Khovanov homology of the given PD. KnotInfo tabulates the opposite chirality from its own PD, so the KnotInfo oracle is mirrored, (i, j) → (−i, −j), in `backends/knotinfo_backend.py` | F2 and ℚ tables against KnotInfo |
-| Khovanov over F2 from KnotInfo | derived from the stored integral vector by universal coefficients | |
-| Lee complex | one complex graded by i and filtered by q; Lee homology has dimension 2 for a knot | checked on every calculation |
-| Rasmussen *s* | s of the given diagram: s_min + 1, with s_max = s_min + 2 checked. Compared against −(KnotInfo's `rasmussen_invariant`) | s(mirror) = −s |
-| Grid markers | KnotInfo's `grid_notation` does not label O and X. They are recovered by tracing the knot through the markers and 2-colouring the cycle, then the rows are reversed to reach KnotInfo's chirality. The engine's tests and roster read these grids; `compute()` builds its own (section 9) | HFK-hat and τ equal KnotInfo's values with no mirror and no sign change |
-| Built grids | rows are the open book's pages in their order around the binding axis: the segments behind it from lowest to highest, then those in front from highest to lowest; columns are the vertical segments left to right; in each row the marker the trace enters at is O | HFK-hat and τ equal KnotInfo's values, from PD codes and from braid words |
-| Braid closure | the braid runs upward; `+j` crosses the strand at position j over the one at j + 1 | the closure's Jones polynomial equals KnotInfo's for every knot through 9 crossings |
-| Floer gradings | (Maslov, Alexander); A = (M_O − M_X − (n − 1)) / 2; back-end degree = −Maslov | graded Euler characteristic = (1 − t)^(n−1) · Δ_K(t) |
-| HFK-hat from grid homology | grid homology = HFK-hat ⊗ V^(n−1), V = F2 in (0, 0) ⊕ F2 in (−1, −1) | the division is checked by rebuilding the product |
-| Three-genus | the top Alexander grading where HFK-hat is nonzero | |
-| τ | the least Alexander level i at which H₀(F_i) → H₀(total) is nonzero, in the complex whose differential counts rectangles avoiding only O | dim H₀ = 1 is checked; the mirror negates τ |
-| Floer oracles | compared raw: KnotInfo's HFK, τ and genus columns share its PD chirality, and so does `knot_floer_homology` fed that PD | |
-
-Code comments call the KnotInfo comparisons of Phases 2 and 3 "Phase 2c" and "Phase 3c".
-
-"Reduced" has four unrelated senses here. In Phase 9 and `coverage-map.md` it is the
-basepoint-reduced theory. In section 4 and Phase 4, `raw == reduced` is the
-Gaussian-cancelled complex. In Phase 7 and `four-manifold-objectives.md`, the reduced
-filtered complex is the simplified CFK. In section 9, a reduced diagram has no kinks and no
-nugatory crossings.
-
-## 9. Grids from crossing diagrams
+## Grids from crossing diagrams
 
 `compute()` builds every Floer calculation's grid from the knot's PD code, or from its braid's
 closure (`diagrams/braid_closure.py`). KnotInfo's `grid_notation` is not an input.

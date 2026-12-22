@@ -25,8 +25,8 @@ braid word. In a braid word `+j` means strand j crosses over strand j+1.
 
 - F2 is the unmarked coefficient field; every other ring is named
   (`SPEC.md` section 7).
-- The native grading and chirality conventions, and how each compares with KnotInfo,
-  are pinned in `roadmap/design/homology-engine.md` section 8.
+- The native grading and chirality conventions, and how each compares with KnotInfo, are
+  under "Engine conventions" below.
 - Each validator's convention against the native value (direct, mirrored, negated) is
   fixed in its adapter under `src/tetradrome/backends/` and verified by test, not
   assumed. Two conventions are never reconciled silently: a mismatch raises.
@@ -35,7 +35,56 @@ braid word. In a braid word `+j` means strand j crosses over strand j+1.
 
 Oracle values are strings and may be blank or carry a sentinel (KnotInfo `""` or
 `"does not exist"`). These are read as missing, never as a default. A blank read as
-`0` is a wrong answer, not a missing one (`roadmap/research/knotinfo.md`).
+`0` is a wrong answer, not a missing one.
+
+- `link_list()` mixes one descriptor row in with the knots (its `category` is the literal
+  `"Category"`), and every column has an `_anon` twin with chirality removed. Neither is read.
+- On every KnotInfo row s = 2τ, and its ν column is not used: it lists ν = τ on the 467
+  alternating knots through 12 crossings with ε = −1, where ν = τ + 1
+  ([bordered-matching-algebras.md](bordered-matching-algebras.md)).
+
+## Oracle conventions
+
+Each oracle is fed the knot's own PD (kht++: KnotInfo's braid word). A PD copied from another
+source can be the mirror and inverts every sign. Checked on chiral knots; the adapters apply
+these.
+
+| Oracle | Against the native value |
+|---|---|
+| `knot_floer_homology` | equal |
+| Regina | equal; its Jones exponents are doubled |
+| SageMath 9.5 | signature negated, Jones in t⁻¹, everything else equal. Its PD convention is clockwise. From 10.1 it is anticlockwise, so an upgrade mirrors every chiral result: run `scripts/verify_sage_conventions.py` |
+| KnotJob, knotkit | *s* negated; Khovanov mirrored, (i, j) → (−i, −j) |
+| JavaKh, KhoHo | Khovanov mirrored |
+| Khoca | quantum grading negated, (i, j) → (i, −j). This is not the mirror |
+| kht++ | a positive braid generator is `x`, a negative one `y`; its reduced F2 theory tensored with (q + q⁻¹) equals the native unreduced one. A `C_n` summand printed at (h, q) also has a generator at (h + 1, q + 2n) |
+| KnotInfo | Khovanov mirrored, *s* negated, everything else equal |
+
+F2 Khovanov derived from an oracle's integral groups by universal coefficients is derived first and
+mirrored second: mirroring integral homology also moves torsion by one degree.
+
+"Reduced" has four senses here: the basepoint-reduced Khovanov theory; a Gaussian-cancelled
+complex (`raw == reduced`); the simplified knot Floer complex; and a diagram with no kinks and
+no nugatory crossings.
+
+## Engine conventions
+
+| Convention | Value | How it is pinned |
+|---|---|---|
+| Jones variable | `jones.py` uses KnotInfo's *t*; relative to the Khovanov *q*, t = q⁻² | reproduces KnotInfo's Jones polynomial, chirality included |
+| Khovanov gradings | i = \|s\| − n₋, j = (#₊ − #₋) + \|s\| + n₊ − 2n₋, where \|s\| counts 1-smoothings | graded Euler characteristic of the cube = (q + q⁻¹) · V(q⁻²) |
+| Khovanov chirality | the native value is the Khovanov homology of the given PD. KnotInfo tabulates the opposite chirality from its own PD, so the KnotInfo oracle is mirrored, (i, j) → (−i, −j), in `backends/knotinfo_backend.py` | F2 and ℚ tables against KnotInfo |
+| Khovanov over F2 from KnotInfo | derived from the stored integral vector by universal coefficients | |
+| Lee complex | one complex graded by i and filtered by q; Lee homology has dimension 2 for a knot | checked on every calculation |
+| Rasmussen *s* | s of the given diagram: s_min + 1, with s_max = s_min + 2 checked. Compared against −(KnotInfo's `rasmussen_invariant`) | s(mirror) = −s |
+| Grid markers | KnotInfo's `grid_notation` does not label O and X. They are recovered by tracing the knot through the markers and 2-colouring the cycle, then the rows are reversed to reach KnotInfo's chirality. The engine's tests and roster read these grids; `compute()` builds its own ([engines.md](engines.md)) | HFK-hat and τ equal KnotInfo's values with no mirror and no sign change |
+| Built grids | rows are the open book's pages in their order around the binding axis: the segments behind it from lowest to highest, then those in front from highest to lowest; columns are the vertical segments left to right; in each row the marker the trace enters at is O | HFK-hat and τ equal KnotInfo's values, from PD codes and from braid words |
+| Braid closure | the braid runs upward; `+j` crosses the strand at position j over the one at j + 1 | the closure's Jones polynomial equals KnotInfo's for every knot through 9 crossings |
+| Floer gradings | (Maslov, Alexander); A = (M_O − M_X − (n − 1)) / 2; back-end degree = −Maslov | graded Euler characteristic = (1 − t)^(n−1) · Δ_K(t) |
+| HFK-hat from grid homology | grid homology = HFK-hat ⊗ V^(n−1), V = F2 in (0, 0) ⊕ F2 in (−1, −1) | the division is checked by rebuilding the product |
+| Three-genus | the top Alexander grading where HFK-hat is nonzero | |
+| τ | the least Alexander level i at which H₀(F_i) → H₀(total) is nonzero, in the complex whose differential counts rectangles avoiding only O | dim H₀ = 1 is checked; the mirror negates τ |
+| Floer oracles | compared raw: KnotInfo's HFK, τ and genus columns share its PD chirality, and so does `knot_floer_homology` fed that PD | |
 
 ## Claim strength
 

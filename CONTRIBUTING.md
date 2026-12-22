@@ -33,11 +33,10 @@ writes.
 **As soon as something becomes testable, wire it into the generator.**
 
 - **Implemented an invariant natively?** Point its `spec.py` entry's `tetra` field at the
-  real caller and set its status to `done`.
+  real caller, or add the entry.
 - **Made an oracle available?** Give it a real `run` in `adapters.py` in place of the
-  probe-only stub.
-- **Adding an invariant the project aims at but does not compute?** Add a status-only row,
-  so the oracle's time stands as the target.
+  probe-only stub. An invariant that only an oracle computes gets a row too, so its time stands
+  as the target.
 
 To regenerate: `python scripts/comparison/generate.py` on any host measures the oracles
 installed there and reports the rest as "absent (this run)". The full artifact comes from a

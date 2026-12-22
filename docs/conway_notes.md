@@ -1,7 +1,7 @@
 # Conway Notes
 
-The mathematics behind the Conway workflow reproducer, drafted from the literature, with
-the parts that need expert review listed. It makes no new claim.
+The mathematics of the motivating example, drafted from the literature and not yet reviewed by a
+topologist. It makes no new claim.
 
 ## The knot
 
@@ -38,10 +38,6 @@ Piccirillo's argument:
 Reference: Lisa Piccirillo, "The Conway knot is not slice," Annals of Mathematics
 191(2), 2020 (arXiv:1808.02923).
 
-In the planned public schema (SPEC 8) the Conway entry has an `obstruction_profile`
-with `all_vanish = True`, and its `SliceCertificate` has `via = "trace_sibling"`,
-`sibling = K'`, and a `witness` recording `rasmussen_s(K')`.
-
 ## Later results
 
 The Conway knot has infinite order in the smooth concordance group. Two proofs:
@@ -55,23 +51,8 @@ The Conway knot has infinite order in the smooth concordance group. Two proofs:
 
 KnotInfo records `smooth_concordance_order` = `infty` for `11n_34`.
 
-## What the reproducer does and does not establish
+## What computation can and cannot establish
 
-**Does:** normalize the inputs; compute the relevant invariants (`rasmussen_s`,
-`ozsvath_szabo_tau`, ...) for the Conway knot, the Kinoshita-Terasaka knot, and --
-given a checked encoding of `K'` -- for `K'`; validate them against the computed
-oracles and KnotInfo; and re-derive the nonzero-`s` witness with full provenance.
-
-**Does not:** re-prove that `K'` shares a trace with the Conway knot. That
-trace-equivalence is geometric input (Piccirillo's RBG-link construction), not
-something the invariant pipeline establishes. The reproducer reports it as a
-`theorem_reference`.
-
-## Needs review
-
-- The precise statement and hypotheses of the trace embedding lemma (0-trace vs
-  general framing).
-- A checked encoding of `K'` (PD / DT).
-- The RBG-link construction used to build trace siblings.
-- Confirmation that the obstruction wording above matches how a topologist would
-  state it.
+Tetradrome can compute the invariants of the Conway knot and, given a diagram, of `K'`, and check
+them against independent tools. It does not show that `K'` shares a trace with the Conway knot:
+that is Piccirillo's construction, cited as a theorem and not computed.

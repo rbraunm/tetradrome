@@ -28,9 +28,8 @@ The motivating example is the Conway knot, whose smooth sliceness Lisa Piccirill
 |---|---|
 | Computed and validated | determinant, signature, Alexander polynomial, Jones polynomial, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, τ |
 | Limits | HFK-hat and three-genus run on the bordered engine by default, through 12 crossings checked against KnotInfo; τ runs on the grid engine, where grid number 10 is the largest that has fit in memory |
-| Planned | ε, ν, Υ; reduced Khovanov; reports; the Conway reproducer; links and 4-manifold constructions |
 
-Detail: `roadmap/claim-ledger.md` (every claim and its evidence) and `roadmap/design/homology-engine.md` section 7 (phases and open work). Interfaces may still change.
+Every claim and its evidence: `docs/validation.md`. Interfaces may still change.
 
 [BENCHMARKS.md](BENCHMARKS.md) is generated: per invariant, Tetradrome against the existing calculators and KnotInfo, with validation status and measured times.
 
@@ -46,7 +45,8 @@ input: name / PD code / braid word
 | Topic | Where |
 |---|---|
 | Scope, principles, result schema, validator contract, canonical names, public API | `SPEC.md` |
-| Engines, and how calculations run | `roadmap/design/homology-engine.md`, `roadmap/design/scheduler.md` |
+| Engines, and how calculations run | `docs/engines.md`, `docs/scheduler.md` |
+| How the bordered-algebra papers were read | `docs/bordered-algebras.md`, `docs/bordered-matching-algebras.md` |
 | Conventions and validation | `docs/conventions.md`, `docs/validation.md` |
 | What each oracle computes | `docs/backend_matrix.md` |
 
@@ -124,7 +124,7 @@ Ways to help:
 - **Native engines** — the Khovanov / Lee and knot Floer work and the exact-algebra back end.
 - **Docs and examples.**
 
-Open an issue or a discussion describing what you'd like to work on, or send a pull request. The best first contributions are small and come with the check that demonstrates them. Engineering rules are in `CONTRIBUTING.md`.
+Planned work is kept in the maintainer's own tracker, not in this repository: open an issue to ask what is next or to say what you would like to work on, or send a pull request. The best first contributions are small and come with the check that demonstrates them. Engineering rules are in `CONTRIBUTING.md`.
 
 Sustained, high-quality contribution earns maintainer status, including review and merge rights.
 

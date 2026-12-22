@@ -81,15 +81,8 @@ While jobs run, a worker's private memory is sampled; the ledger charges the lar
 and measured, and logs a job that exceeds its declaration. A kind the benchmark does not cover is
 learned while jobs run, for the life of the process.
 
-Open:
-
-- A fixed part and one rate per kind. A kind whose time per unit changes with its size is still
-  predicted roughly.
-- GPU rates are not benchmarked; there has been no GPU host to build that on.
-- A benchmark taken while the machine is busy stores skewed figures (the shared-core factors come
-  out near 1) until the code changes or `python -m tetradrome.calibrate` is run on a quiet machine.
-- Two processes that both find no figures both run the benchmark, and slow each other's.
-- On Windows the benchmark takes minutes, because every worker there is a spawned process.
+Take the benchmark on a quiet machine: one taken under load stores skewed figures (the shared-core
+factors come out near 1). On Windows it takes minutes, because every worker there is a new process.
 
 ## The planner
 
@@ -213,15 +206,3 @@ worker alone, 15 µs per state for a generation slice and 1.7 µs for a histogra
   node is also busy, and node 1 runs generation slower than node 0 (19 – 24 against 15 µs). The
   host runs other guests on these sockets and scales its clock (1.2 to 3.6 GHz), so both may be
   the host rather than the work.
-
-## Open
-
-- The scheduler's own time is about 0.8 ms per job. A knot of grid number 8 is about 150 jobs, so
-  most of its 240 ms is that. Grouping a grading's small boundary maps into one job would cut it.
-- A Khovanov, Lee or Rasmussen calculation is one job; its build and per-grading reductions are
-  not split.
-- τ's rank and level search are one job each, on the compiled sparse reducer.
-- Oracle validation calls run in the caller.
-- `compute()` takes one knot; only the Floer engine has many-knot entry points.
-- A Floer calculation's grid is built in the caller before its graph is scheduled
-  (`homology-engine.md` section 9).
