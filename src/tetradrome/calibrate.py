@@ -66,6 +66,40 @@ def fit(points) -> tuple:
     return 0.0, sum(seconds for _, seconds in points) / sum(cost for cost, _ in points)
 
 
+def fit_model(points) -> tuple:
+    """``(fixed, per_unit, exponent)`` of least relative error over ``(cost, seconds)`` pairs.
+
+    Chooses between the linear model ``fixed + per_unit * cost`` and a power law
+    ``per_unit * cost ** exponent``. A kind that scales linearly keeps exponent 1, so its prediction
+    is unchanged; a kind that speeds up or slows down with size gets the exponent that fits it best.
+    """
+    fixed, per_unit = fit(points)
+
+    def relative_error(predict) -> float:
+        return sum(((predict(cost) - seconds) / seconds) ** 2
+                   for cost, seconds in points if seconds > 0)
+
+    best = (fixed, per_unit, 1.0)
+    best_error = relative_error(lambda cost: fixed + per_unit * cost)
+    usable = [(cost, seconds) for cost, seconds in points if cost > 0 and seconds > 0]
+    if len(usable) >= 2:
+        count = len(usable)
+        log_cost = [math.log(cost) for cost, _ in usable]
+        log_seconds = [math.log(seconds) for _, seconds in usable]
+        mean_x = sum(log_cost) / count
+        mean_y = sum(log_seconds) / count
+        spread = sum((x - mean_x) ** 2 for x in log_cost)
+        if spread > 1e-12:
+            exponent = sum((x - mean_x) * (y - mean_y)
+                           for x, y in zip(log_cost, log_seconds)) / spread
+            scale = math.exp(mean_y - exponent * mean_x)
+            if exponent > 0 and scale > 0:
+                power_error = relative_error(lambda cost: scale * cost ** exponent)
+                if power_error < best_error:
+                    best = (0.0, scale, exponent)
+    return best
+
+
 def _work_rates(machine, worker, pool) -> dict:
     """``(fixed, per_unit)`` seconds of every kind, from each job's fastest time."""
     fastest: dict = defaultdict(dict)

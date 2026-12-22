@@ -192,3 +192,15 @@ def test_the_measuring_lock_serializes_two_holders(tmp_path):
     second.join()
     kinds = [kind for kind, _, _ in sorted(events, key=lambda event: event[2])]
     assert kinds == ["enter", "exit", "enter", "exit"]   # the critical sections do not overlap
+
+
+def test_fit_model_keeps_a_linear_kind_linear():
+    points = [(cost, 0.1 + 0.5 * cost) for cost in (1, 5, 10, 20)]
+    fixed, per_unit, exponent = calibrate.fit_model(points)
+    assert exponent == 1.0 and round(per_unit, 6) == 0.5 and round(fixed, 6) == 0.1
+
+
+def test_fit_model_finds_a_superlinear_exponent():
+    points = [(cost, 0.5 * cost ** 1.5) for cost in (1, 4, 9, 16, 25)]
+    fixed, per_unit, exponent = calibrate.fit_model(points)
+    assert abs(exponent - 1.5) < 0.02 and fixed == 0.0 and abs(per_unit - 0.5) < 0.02
