@@ -67,6 +67,7 @@ src/tetradrome/
   knots.py        public input surface
   bounds.py       braid index, arc index and Thurston-Bennequin number, between bounds
   errors.py       public error types
+  fourmanifolds/  intersection forms; the branched double cover of an alternating knot
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites;
                   Seifert structure of a PD

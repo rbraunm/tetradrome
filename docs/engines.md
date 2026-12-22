@@ -84,6 +84,9 @@ FRONT ENDS (one per theory)
 
 ```text
 src/tetradrome/
+  fourmanifolds/
+    forms.py              integral symmetric forms: signature, embeddings, nearest point
+    branched_double_covers.py  Goeritz forms and the double cover's d-invariants
   diagrams/
     reduction.py          kinks and nugatory crossings removed; canonical labelling
     sweeping.py, morse.py a narrow Morse presentation

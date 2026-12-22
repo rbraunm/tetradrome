@@ -95,6 +95,9 @@ no nugatory crossings.
 
 The signature function is σ(ω) of (1 − ω)V + (1 − ω̄)Vᵀ, so σ(−1) is the signature.
 
+| Goeritz form | the reduced Laplacian of one checkerboard graph; positive definite for a reduced alternating diagram; minus it bounds the branched double cover | determinant and signature; the d-invariant at the spin structure is minus the signature over 4 |
+| Branched-cover d-invariants | from the Goeritz form by the Ozsvath-Szabo plumbing formula; the mirror image negates them | the trefoil's lens space L(3,1): 1/2, -1/6, -1/6 |
+
 ## Claim strength
 
 A reported claim states its strength: `computation` (a number was produced),

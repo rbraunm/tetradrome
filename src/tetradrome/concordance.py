@@ -14,9 +14,11 @@ from . import invariants
 from .algebra.factoring import factored
 from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram
+from .diagrams.reduction import reduced
 from .errors import TetradromeError
+from .fourmanifolds.branched_double_covers import d_invariants, goeritz_forms, is_alternating
 
-_USED = ("alexander_polynomial", "arf_invariant", "signature_function", "rasmussen_s",
+_USED = ("alexander_polynomial", "arf_invariant", "signature", "signature_function", "rasmussen_s",
          "ozsvath_szabo_tau", "nu", "epsilon")
 
 
@@ -30,7 +32,8 @@ class Obstruction:
     obstructs: bool
     four_genus_at_least: int  # in the same category
     theorem: str  # what a slice knot satisfies, and whose result that is
-    results: tuple = field(repr=False)  # the InvariantResults it is read from
+    # The InvariantResults it is read from; empty for one read from the diagram.
+    results: tuple = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,22 @@ def obstruction_profile(knot: NormalizedDiagram, validate: str = "strict") -> Ob
         entry("epsilon", "smooth", epsilon, epsilon != 0, int(epsilon != 0),
               "a slice knot has epsilon 0 (Hom)", "epsilon"),
     )
+    diagram = reduced(knot.pd_code)
+    if is_alternating(diagram):
+        cover = d_invariants(diagram)
+        if 4 * cover.at_spin_structure != -value["signature"]:
+            raise TetradromeError(f"{knot.shown_as}: the double cover's d-invariant at its spin "
+                                  f"structure is {cover.at_spin_structure}, not minus a quarter of "
+                                  f"the signature.")
+        extends = cover.vanishing_metabolizer() is not None
+        embeds = all(form.embedding(form.rank) is not None for form in goeritz_forms(diagram))
+        obstructions += (
+            entry("d_invariants", "smooth", extends, not extends, int(not extends),
+                  "d vanishes on a subgroup of square-root order in H_1 of a slice knot's double "
+                  "branched cover (Ozsvath-Szabo)"),
+            entry("goeritz_lattice", "smooth", embeds, not embeds, int(not embeds),
+                  "both Goeritz lattices of a slice alternating knot embed in Z^n of the same rank "
+                  "(Donaldson)"))
     profile = ObstructionProfile(
         results["rasmussen_s"].knot, obstructions,
         _tabulated(knot, "topological_four_genus"), _tabulated(knot, "smooth_four_genus"))
