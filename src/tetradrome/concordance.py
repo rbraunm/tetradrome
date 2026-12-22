@@ -115,6 +115,19 @@ def obstruction_profile(knot: NormalizedDiagram, validate: str = "strict") -> Ob
         entry("epsilon", "smooth", epsilon, epsilon != 0, int(epsilon != 0),
               "a slice knot has epsilon 0 (Hom)", "epsilon"),
     )
+    try:
+        from .diagrams.morse import morse_diagram
+        from .engines.bordered.knot import knot_complex
+        from .fourmanifolds.surgery import nu_plus
+        complex_ = knot_complex(morse_diagram(knot.pd_code))
+        here, mirror = (nu_plus(complex_.local_h_invariants()),
+                        nu_plus(complex_.dual().local_h_invariants()))
+        bound = max(here, mirror)
+        obstructions += (
+            entry("nu_plus", "smooth", (here, mirror), bound > 0, bound,
+                  "nu+(K) <= g_4 and nu+(-K) <= g_4 (Hom-Wu, Rasmussen)"),)
+    except TetradromeError:
+        pass  # the UV=0 complex does not determine V_s for this knot; skip the nu+ bound
     diagram = reduced(knot.pd_code)
     if is_alternating(diagram):
         cover = d_invariants(diagram)
