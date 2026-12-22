@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+
+import pytest
+
+from tetradrome import bounds, knots
+from tetradrome.backends import knotinfo_backend as ki
+from tetradrome.errors import TetradromeError
+
+NAMES = [row["name"] for row in ki.rows()[1:2977:60]]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_bounds_hold_knotinfo_s_values(name):
+    """A bound on the wrong side of a tabulated value raises."""
+    knot = knots.from_name(name)
+    for quantity in (bounds.braid_index, bounds.arc_index, bounds.thurston_bennequin):
+        assert quantity(knot, validate="off").tabulated is not None
+
+
+@pytest.mark.parametrize("name,found,tabulated", [
+    ("3_1", (2, 5, 1), (2, 5, 1)), ("4_1", (3, 6, -3), (3, 6, -3)),
+    ("8_19", (3, 6, 5), (3, 7, 5)), ("10_139", (3, 9, 7), (3, 9, 7))])
+def test_values(name, found, tabulated):
+    """The arc index of 8_19 is one more than Kauffman's polynomial shows."""
+    knot = knots.from_name(name)
+    braid, arc, legendrian = (quantity(knot, validate="off") for quantity in (
+        bounds.braid_index, bounds.arc_index, bounds.thurston_bennequin))
+    assert (braid.least, arc.least, legendrian.greatest) == found
+    assert (braid.tabulated, arc.tabulated, legendrian.tabulated) == tabulated
+
+
+def test_a_knot_and_its_mirror_have_different_thurston_bennequin_numbers():
+    left = knots.mirror(knots.from_name("3_1"))
+    assert bounds.thurston_bennequin(left, validate="off").greatest == -6
+    assert bounds.thurston_bennequin(left, validate="off").tabulated is None
+
+
+def test_the_homfly_bound_is_not_the_braid_index():
+    """9_42 is the first knot on which it falls short."""
+    found = bounds.braid_index(knots.from_name("9_42"), validate="off")
+    assert (found.least, found.tabulated) == (3, 4)
+    assert not found.settled
+
+
+def test_an_alternating_knot_s_arc_index_is_settled():
+    found = bounds.arc_index(knots.from_name("7_6"), validate="off")
+    assert found.settled and found.least == found.tabulated == 9
+
+
+def test_a_bound_past_the_tabulated_value_raises():
+    knot = knots.from_name("3_1")
+    with pytest.raises(TetradromeError, match="at least 4 and at most 3"):
+        bounds._bounded(knot, "n", [bounds.Bound(4, "a")], [bounds.Bound(3, "b")], None)
+    with pytest.raises(TetradromeError, match="and 2 in KnotInfo"):
+        bounds._bounded(knot, "n", [bounds.Bound(3, "a")], [], 2)

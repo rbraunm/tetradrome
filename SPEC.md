@@ -65,6 +65,7 @@ knot / link / braid input
 ```text
 src/tetradrome/
   knots.py        public input surface
+  bounds.py       braid index, arc index and Thurston-Bennequin number, between bounds
   errors.py       public error types
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites;

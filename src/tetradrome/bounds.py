@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""Numbers of a knot that no calculation here gives, held between bounds that one does."""
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field
+
+from . import invariants
+from .backends import knotinfo_backend
+from .diagrams import NormalizedDiagram, OrientedDiagram
+from .diagrams.reduction import reduced
+from .errors import TetradromeError
+
+
+@dataclass(frozen=True)
+class Bound:
+    value: int
+    theorem: str  # the inequality, and whose it is
+    results: tuple = field(default=(), repr=False, compare=False)  # the InvariantResults it is from
+
+
+@dataclass(frozen=True)
+class Bounded:
+    """A number at least every bound in ``below`` and at most every one in ``above``."""
+
+    knot: str
+    quantity: str
+    below: tuple[Bound, ...]
+    above: tuple[Bound, ...]
+    # KnotInfo's value: shown beside the bounds, never as one.
+    tabulated: int | None
+
+    @property
+    def least(self) -> int | None:
+        return max((bound.value for bound in self.below), default=None)
+
+    @property
+    def greatest(self) -> int | None:
+        return min((bound.value for bound in self.above), default=None)
+
+    @property
+    def settled(self) -> bool:
+        return self.least is not None and self.least == self.greatest
+
+
+def _bounded(knot, quantity, below, above, tabulated) -> Bounded:
+    found = Bounded(knot.shown_as, quantity, tuple(below), tuple(above), tabulated)
+    least, greatest = found.least, found.greatest
+    if least is not None and greatest is not None and least > greatest:
+        raise TetradromeError(f"{found.knot}: {quantity} is at least {least} and at most {greatest}.")
+    if tabulated is not None and ((least is not None and least > tabulated)
+                                  or (greatest is not None and greatest < tabulated)):
+        raise TetradromeError(f"{found.knot}: {quantity} is between {least} and {greatest} by these "
+                              f"bounds and {tabulated} in KnotInfo.")
+    return found
+
+
+def _column(knot: NormalizedDiagram, name: str) -> str | None:
+    if knot.identity is None:
+        return None
+    return str(knotinfo_backend.lookup(knot.identity).get(name) or "").strip() or None
+
+
+def _integer(raw: str | None) -> int | None:
+    value = None if raw is None else ast.literal_eval(raw)
+    return value if isinstance(value, int) else None
+
+
+def braid_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    homfly = invariants.compute(knot, "homfly_polynomial", validate=validate)
+    powers = [v for v, _ in homfly.value]
+    diagram = reduced(knot.pd_code)
+    circles = OrientedDiagram.from_pd(diagram).seifert_circles if diagram else 1
+    return _bounded(
+        knot, "braid index",
+        [Bound((max(powers) - min(powers)) // 2 + 1,
+               "the v-breadth of HOMFLY is at most 2 (b - 1) (Morton, Franks-Williams)", (homfly,))],
+        [Bound(circles, "b is at most the Seifert circles of a diagram (Yamada)")],
+        _integer(_column(knot, "braid_index")))
+
+
+def thurston_bennequin(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The greatest Thurston-Bennequin number of a Legendrian representative."""
+    results = invariants.compute_all(
+        knot, ["homfly_polynomial", "kauffman_polynomial", "integral_khovanov_homology"],
+        validate=validate)
+    homfly, kauffman, khovanov = results.values()
+    raw = _column(knot, "thurston_bennequin_number")
+    # KnotInfo lists the knot's number and its mirror image's, as [1][-6].
+    listed = re.fullmatch(r"\[(-?\d+)\]\[(-?\d+)\]", raw) if raw else None
+    return _bounded(
+        knot, "maximal Thurston-Bennequin number", [],
+        [Bound(min(v for v, _ in homfly.value) - 1,
+               "tb is less than the least v-degree of HOMFLY (Franks-Williams, Morton)", (homfly,)),
+         Bound(-max(a for a, _ in kauffman.value) - 1,
+               "tb is less than minus the greatest a-degree of Kauffman's F (Rudolph, Tabachnikov)",
+               (kauffman,)),
+         Bound(min(j - i for i, j in khovanov.value),
+               "tb is at most the least j - i that carries Khovanov homology (Ng)", (khovanov,))],
+        int(listed.group(1)) if listed else None)
+
+
+def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    kauffman = invariants.compute(knot, "kauffman_polynomial", validate=validate)
+    powers = [a for a, _ in kauffman.value]
+    crossings = len(reduced(knot.pd_code))
+    return _bounded(
+        knot, "arc index",
+        [Bound(max(powers) - min(powers) + 2,
+               "the a-breadth of Kauffman's F is at most the arc index less 2 (Morton-Beltrami)",
+               (kauffman,))],
+        [Bound(crossings + 2, "the arc index is at most the crossings of a diagram and 2 "
+                              "(Bae-Park)")],
+        _integer(_column(knot, "arc_index")))
