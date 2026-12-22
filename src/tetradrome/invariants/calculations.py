@@ -11,13 +11,14 @@ from typing import Any
 
 from ..backends import knotinfo_backend
 from ..diagrams import NormalizedDiagram, build
+from ..diagrams.braiding import braid_from_pd
 from ..diagrams.morse import morse_diagram
 from ..diagrams.reduction import reduced
 from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
-from ..errors import UnknownKnot
 from ..scheduler import ComputePath, Job, JobGraph, Placement
 from . import jones, seifert
+from .signature_function import signature_function
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,9 @@ _SEIFERT = {
     "determinant": seifert.determinant,
     "signature": seifert.signature,
     "alexander_polynomial": seifert.alexander_polynomial,
+    "conway_polynomial": seifert.conway_polynomial,
+    "arf_invariant": seifert.arf_invariant,
+    "signature_function": signature_function,
 }
 _CUBE = {
     "jones_polynomial": (jones.jones_polynomial, "kauffman_bracket", "not_applicable"),
@@ -102,8 +106,9 @@ _BORDERED_UNIT_BYTES = {bordered.hfk_hat: 6 * 1024, bordered.complex_invariants:
 
 
 def _seifert_run(inputs, deps):
-    invariant, braid = inputs
-    return _SEIFERT[invariant](seifert.seifert_matrix_from_braid(braid))
+    invariant, pd_code, braid = inputs
+    word = braid_from_pd(pd_code) if braid is None else braid
+    return _SEIFERT[invariant](seifert.nonsingular(seifert.seifert_matrix_from_braid(word)))
 
 
 def _cube_run(inputs, deps):
@@ -126,10 +131,10 @@ def _job(name: str, run, inputs, cost: float, working_bytes: int) -> Job:
     )
 
 
-def _seifert_job(invariant: str, braid) -> Job:
-    strands = max((abs(generator) for generator in braid), default=0) + 1
-    size = len(braid) + strands  # the Seifert matrix is at most this wide
-    return _job(invariant, _seifert_run, (invariant, tuple(braid)),
+def _seifert_job(invariant: str, knot: NormalizedDiagram) -> Job:
+    # Braiding a diagram about doubles its crossings, and the Seifert matrix is no wider.
+    size = len(knot.braid) if knot.braid is not None else 2 * len(knot.pd_code)
+    return _job(invariant, _seifert_run, (invariant, knot.pd_code, knot.braid),
                 cost=float(size ** 3), working_bytes=size * size * _SEIFERT_ENTRY_BYTES)
 
 
@@ -152,9 +157,8 @@ _BENCHMARK_KNOT = "6_2"
 def benchmark(run) -> None:
     """Every Seifert, cube and bordered calculation on one knot, for ``tetradrome.calibrate``."""
     knot = build.from_name(_BENCHMARK_KNOT)
-    braid = knotinfo_backend.braid_word(knot.identity)
     morse = morse_diagram(reduced(knot.pd_code))
-    jobs = [_seifert_job(invariant, braid) for invariant in _SEIFERT]
+    jobs = [_seifert_job(invariant, knot) for invariant in _SEIFERT]
     jobs += [_cube_job(invariant, knot.pd_code) for invariant in _CUBE]
     jobs += [_bordered_job(compute, morse) for compute in _BORDERED_UNIT_BYTES]
     for job in jobs:
@@ -183,15 +187,8 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     diagram_input = "braid_word" if knot.source_notation == "braid_word" else "pd_code"
 
     if invariant in _SEIFERT:
-        if knot.braid is not None:
-            braid, inputs = knot.braid, "braid_word"
-        elif knot.identity is not None:
-            braid, inputs = knotinfo_backend.braid_word(knot.identity), "knotinfo:braid_notation"
-        else:
-            raise UnknownKnot(
-                f"{invariant} needs a braid word (from_braid) or a KnotInfo identity.")
-        return Plan(invariant, "seifert_form_from_braid", inputs,
-                    job=_seifert_job(invariant, braid), read=_itself)
+        return Plan(invariant, "seifert_form_from_braid", diagram_input,
+                    job=_seifert_job(invariant, knot), read=_itself)
 
     if invariant in _CUBE:
         _, method, d_squared = _CUBE[invariant]

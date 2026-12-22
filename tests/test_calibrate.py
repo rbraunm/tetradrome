@@ -18,14 +18,17 @@ _KINDS = [
     "floer.tau_rank",
     "floer.tau_slice",
     "invariant.alexander_polynomial",
+    "invariant.arf_invariant",
     "invariant.bordered_complex_invariants",
     "invariant.bordered_hfk_hat",
+    "invariant.conway_polynomial",
     "invariant.determinant",
     "invariant.jones_polynomial",
     "invariant.khovanov_homology",
     "invariant.rasmussen_s",
     "invariant.rational_khovanov_homology",
     "invariant.signature",
+    "invariant.signature_function",
 ]
 
 

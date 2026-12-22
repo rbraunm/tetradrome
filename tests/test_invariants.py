@@ -4,7 +4,6 @@
 import pytest
 
 from tetradrome import invariants, knots
-from tetradrome.errors import UnknownKnot
 
 CASES = [
     ("3_1", 3, -2),
@@ -72,8 +71,8 @@ def test_unsupported_invariant_raises():
         invariants.compute(k, "homfly_polynomial")
 
 
-def test_offtable_knot_without_identity_raises():
-    k = knots.from_name("4_1")
-    raw = knots.from_pd(k.pd_code)
-    with pytest.raises(UnknownKnot):
-        invariants.compute(raw, "determinant")
+def test_an_unnamed_diagram_is_checked_by_the_computed_oracle():
+    result = invariants.compute(knots.from_pd(knots.from_name("4_1").pd_code), "determinant")
+    assert result.value == 5
+    assert result.validation.verdict("regina") == "pass"
+    assert result.validation.verdict("knotinfo") == "not_run"

@@ -4,7 +4,6 @@
 import pytest
 
 from tetradrome import invariants, knots
-from tetradrome.errors import UnknownKnot
 
 
 def torus(p, q):
@@ -50,11 +49,12 @@ def test_an_offtable_braid_is_checked_by_a_computed_oracle():
     assert out.knot == "(braid word)"
 
 
-def test_compute_needs_braid_or_identity():
-    pd_code = knots.from_name("3_1").pd_code
-    k = knots.from_pd(pd_code)
-    with pytest.raises(UnknownKnot):
-        invariants.compute(k, "determinant", validate="off")
+def test_a_pd_code_and_a_braid_of_one_knot_agree():
+    drawn = knots.from_pd(knots.from_name("8_20").pd_code)
+    braided = knots.from_braid([1, 1, 1, -2, -1, -1, -1, -2])
+    for invariant in ("determinant", "alexander_polynomial", "conway_polynomial"):
+        values = {invariants.compute(k, invariant).value for k in (drawn, braided)}
+        assert len(values) == 1
 
 
 @pytest.mark.parametrize("n", [15, 17, 21, 25])

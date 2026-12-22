@@ -106,7 +106,7 @@ class Provenance:
                                   # | "bordered_hfk_genus" | "bordered_hfk_fibered"
                                   # | "bordered_complex_tau" | "bordered_complex_nu"
                                   # | "bordered_complex_epsilon" | "bordered_complex_l_space"
-    inputs: str                   # "braid_word" | "knotinfo:braid_notation" | "pd_code"
+    inputs: str                   # "braid_word" | "pd_code"
     library_versions: tuple[tuple[str, str], ...]   # (name, version); the interpreter, then each
                                                     # computational library the caller declares
     presentation: GridSource | MorseSource | None   # Floer results: what the engine ran on. The
@@ -146,6 +146,9 @@ class InvariantResult:
 | `determinant`, `signature`, `rasmussen_s`, `ozsvath_szabo_tau`, `nu`, `epsilon`, `three_genus` | `int` |
 | `fibered`, `l_space_knot` | `bool` |
 | `alexander_polynomial` | tuple of ascending coefficients, shifted so the constant term is nonzero and positive |
+| `conway_polynomial` | coefficients of 1, z², z⁴, ... |
+| `arf_invariant` | 0 or 1 |
+| `signature_function` | tuple of `SignatureBreak`: every root e^(iθ) of the Alexander polynomial with 0 < θ < π, θ/π to ten places, the value before, at and after it, the form's nullity there, and the root exactly (a factor in 2 cos θ and an isolating interval) |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
 | `khovanov_homology`, `rational_khovanov_homology` | `{(i, j): dimension}` |
 | `knot_floer_homology` | `{(Maslov, Alexander): rank}` |
@@ -162,10 +165,16 @@ class Validator(Protocol):
     def is_available(self) -> bool: ...
     def version_info(self) -> dict: ...
     def known_value(self, knot, invariant: str) -> Any | None: ...
+
+    # optional: invariants it can test but not state
+    tested_invariants: set[str]
+    def contradiction(self, knot, invariant: str, value) -> Any | None: ...
 ```
 
 - A validator confirms or contradicts a native value. It never produces the value a caller
   receives.
+- `contradiction` returns `None` when the validator agrees, and otherwise what it found. SageMath
+  checks the signature function this way, by sampling it once between breaks.
 - `known_value` returns `None` when the validator cannot check this input; the record is
   `not_run`. A blank or sentinel cell in KnotInfo is "cannot check", never a default value.
 - The registry holds the wired validators in consultation order and, in `_UNWIRED`, the
@@ -213,7 +222,9 @@ column against `compute()`.
 | `jones_polynomial` | yes | `jones_polynomial` | — |
 | `signature` | yes | `signature` | — |
 | `determinant` | yes | `determinant` | — |
-| `arf_invariant` | — | `arf_invariant` | — |
+| `conway_polynomial` | yes | `conway_polynomial_vector` | — |
+| `signature_function` | yes | `signature_function` | — |
+| `arf_invariant` | yes | `arf_invariant` | — |
 | `three_genus` | yes | `three_genus` | `seifert_genus` |
 | `smooth_four_genus` | — | `smooth_four_genus` | — |
 | `topological_four_genus` | — | `topological_four_genus` | — |

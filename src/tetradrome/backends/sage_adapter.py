@@ -9,17 +9,21 @@ import os
 import shutil
 import subprocess
 import tempfile
+from fractions import Fraction
+from math import floor
 
 _COVERED = {
-    "signature", "determinant", "alexander_polynomial", "jones_polynomial",
-    "rational_khovanov_homology", "khovanov_homology",
+    "signature", "determinant", "alexander_polynomial", "arf_invariant", "jones_polynomial",
+    "signature_function", "rational_khovanov_homology", "khovanov_homology",
 }
+_TESTED = {"signature_function"}
 
 # Read off SageMath 9.5 by scripts/verify_sage_conventions.py; run it again after any upgrade.
 _VERIFIED_VERDICTS: dict[str, str] = {
     "signature": "NEGATED",
     "determinant": "DIRECT",
     "alexander_polynomial": "CANONICAL",
+    "arf_invariant": "DIRECT",
     "jones_polynomial": "NEGATED_EXPONENTS",
     "rational_khovanov_homology": "MIRRORED",
     "khovanov_homology": "MIRRORED",
@@ -38,6 +42,7 @@ _TAG_LINES = {
     ),
     "SIGNATURE": 'print("SIGNATURE", int(L.signature()))',
     "DETERMINANT": 'print("DETERMINANT", int(L.determinant()))',
+    "ARF": 'print("ARF", int(Knot(L.pd_code()).arf_invariant()))',
     "KHOVANOV": (
         "K = L.khovanov_homology()\n"
         "kh = {}\n"
@@ -54,6 +59,7 @@ _NEEDED_TAGS = {
     "signature": ("SIGNATURE",),
     "determinant": ("DETERMINANT",),
     "alexander_polynomial": ("ALEXANDER",),
+    "arf_invariant": ("ARF",),
     "jones_polynomial": ("JONES",),
     "rational_khovanov_homology": ("KHOVANOV",),
     "khovanov_homology": ("KHOVANOV",),
@@ -62,8 +68,13 @@ _NEEDED_TAGS = {
 
 def sage_fields(knot, tags) -> dict:
     """One sage run on the knot's PD computing exactly ``tags`` -> {tag: parsed value}."""
+    return _run(knot, {tag: _TAG_LINES[tag] for tag in tags})
+
+
+def _run(knot, lines: dict) -> dict:
     pd = repr([list(crossing) for crossing in knot.pd_code])
-    script = "L = Link(%s)\n%s\n" % (pd, "\n".join(_TAG_LINES[tag] for tag in tags))
+    script = "L = Link(%s)\n%s\n" % (pd, "\n".join(lines.values()))
+    tags = tuple(lines)
     with tempfile.TemporaryDirectory() as work:
         path = os.path.join(work, "compute.sage")
         with open(path, "w") as handle:
@@ -123,6 +134,7 @@ _TRANSFORMS = {
     ("signature", "DIRECT"): lambda f: f["SIGNATURE"],
     ("signature", "NEGATED"): lambda f: -f["SIGNATURE"],
     ("determinant", "DIRECT"): lambda f: f["DETERMINANT"],
+    ("arf_invariant", "DIRECT"): lambda f: f["ARF"],
     ("alexander_polynomial", "CANONICAL"): lambda f: _canonical_alexander(f["ALEXANDER"]),
     ("jones_polynomial", "DIRECT"): lambda f: _canonical_jones(f["JONES"]),
     ("jones_polynomial", "NEGATED_EXPONENTS"): lambda f: _canonical_jones(
@@ -146,9 +158,20 @@ def candidate_labels(invariant: str) -> tuple[str, ...]:
     return tuple(label for (name, label) in _TRANSFORMS if name == invariant)
 
 
+def _between(low, high):
+    """The fraction of least denominator strictly between two numbers."""
+    denominator = 1
+    while True:
+        numerator = floor(low * denominator) + 1
+        if numerator < high * denominator:
+            return Fraction(numerator, denominator)
+        denominator += 1
+
+
 class SageValidator:
     name = "sage"
     covered_invariants = _COVERED
+    tested_invariants = _TESTED
 
     def is_available(self) -> bool:
         return shutil.which("sage") is not None
@@ -162,8 +185,19 @@ class SageValidator:
 
     def known_value(self, knot, invariant: str):
         """Sage's value, or None when it cannot check this input."""
-        if invariant not in _COVERED or not knot.pd_code:
+        if invariant not in _COVERED - _TESTED or not knot.pd_code:
             return None
         label = _VERIFIED_VERDICTS[invariant]
         fields = sage_fields(knot, _NEEDED_TAGS[invariant])
         return _TRANSFORMS[(invariant, label)](fields)
+
+    def contradiction(self, knot, invariant: str, value):
+        """The signature function sampled once between breaks, where it differs; else None."""
+        angles = [Fraction(0), *(Fraction(point.angle) for point in value), Fraction(1)]
+        expected = [0, *(point.after for point in value)]
+        samples = [_between(low, high) for low, high in zip(angles, angles[1:])]
+        points = ", ".join(f"pi*I*{at.numerator}/{at.denominator}" for at in samples)
+        fields = _run(knot, {"OMEGA": f'print("OMEGA", [int(L.omega_signature(exp(x))) '
+                                      f'for x in [{points}]])'})
+        found = [-signature for signature in fields["OMEGA"]]
+        return None if found == expected else dict(zip(map(str, samples), found))

@@ -120,15 +120,12 @@ def _finalize(knot, planned: Plan, value, computation, validate) -> InvariantRes
                 not_installed.append(validator.name)
                 continue
             version = registry.flat_version(validator)
-            known = validator.known_value(knot, invariant)
-            if known is None:
-                records.append(ValidatorRecord(validator.name, version, "not_run"))
+            verdict, known = registry.verdict(validator, knot, invariant, value)
+            records.append(ValidatorRecord(validator.name, version, verdict))
+            if verdict == "not_run":
                 could_not_check.append(validator.name)
-                continue
-            known_values[validator.name] = known
-            records.append(
-                ValidatorRecord(validator.name, version, "pass" if value == known else "fail")
-            )
+            else:
+                known_values[validator.name] = known
 
         oracle = (
             knotinfo_backend.known_answer(knot.identity, invariant)

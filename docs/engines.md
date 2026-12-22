@@ -9,7 +9,7 @@ How calculations run is in [scheduler.md](scheduler.md). The project's rules are
 
 | Invariant | Engine | Back end | State |
 |---|---|---|---|
-| determinant, signature, Alexander | Seifert form (`invariants/seifert.py`) | its own dense integer algebra | done |
+| determinant, signature, signature function, Alexander, Conway, Arf | Seifert form (`invariants/seifert.py`, `signature_function.py`) | exact integer matrices (`algebra/integer_matrices.py`) | done |
 | Jones polynomial | Kauffman bracket over the resolution cube | none | done |
 | Khovanov homology over F2 and ℚ | Khovanov complex on the cube | shared reducer: F2 lane, exact ℚ lane | done |
 | Rasmussen *s* | Lee deformation of the signed cube | exact ℚ lane | done |
@@ -41,7 +41,12 @@ FRONT ENDS (one per theory)
   Manolescu–Ozsváth–Szabó–Thurston, arXiv:math/0610559).
 - **The back end** (`algebra/`) takes a graded complex and returns homology dimensions from
   ranks. Every reduction tier lives here, so every front end gets it.
-- **The Seifert-form engine** is outside this: a 2g×2g dense integer matrix.
+- **The Seifert-form engine** is outside this. A diagram is braided by Vogel's algorithm
+  (`diagrams/braiding.py`), Collins's formula gives the Seifert matrix of the closure, and a
+  singular matrix is cut down to a nonsingular S-equivalent one, which every invariant is read
+  from. The signature function is exact: its breaks are roots of the Alexander polynomial,
+  isolated by Sturm sequences, and its value at a repeated root comes from the signs of the
+  form's characteristic polynomial there.
 - **The bordered engine** (`engines/bordered/`) is Ozsváth and Szabó's bordered-algebra
   algorithm for HFK-hat (arXiv:1603.06559), the family Szabó's calculator implements. It does
   not pay n!. It is a class (A) route ("Speedups" below): a separate fast path that must agree with the
@@ -61,8 +66,10 @@ src/tetradrome/
   diagrams/
     reduction.py          kinks and nugatory crossings removed; canonical labelling
     braid_closure.py      a braid's closure as a PD code
+    braiding.py           a braid whose closure is a given knot (Vogel)
   invariants/
-    seifert.py            Seifert-form engine: determinant, signature, Alexander
+    seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
+    signature_function.py the Levine-Tristram signature function
     jones.py              Kauffman bracket -> Jones
     calculations.py       what computes each invariant, and its jobs
     compute.py            running, validation, provenance
@@ -86,6 +93,8 @@ src/tetradrome/
     reduce_f2_packed.py   bit-packed F2 reducers
     reduce_f2_jit.py      Numba packed reducer
     multimodular.py       rank over Q from ranks mod primes
+    integer_matrices.py   Hermite and Smith forms, determinant, signature
+    real_roots.py         real roots of rational polynomials, isolated
     memory.py             size and cost prediction
     gpu.py                GPU detection and VRAM budget
     tiers.py              reducer registry

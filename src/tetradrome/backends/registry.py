@@ -25,6 +25,21 @@ class Validator(Protocol):
     def known_value(self, knot, invariant: str) -> Any | None: ...
 
 
+def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any]:
+    """``("pass" | "fail" | "not_run", what the validator says)``.
+
+    A validator that can test a value but not state it lists the invariant in
+    ``tested_invariants``; its ``contradiction(knot, invariant, value)`` is None when it agrees.
+    """
+    if invariant in getattr(validator, "tested_invariants", ()):
+        contradiction = validator.contradiction(knot, invariant, value)
+        return ("pass", value) if contradiction is None else ("fail", contradiction)
+    known = validator.known_value(knot, invariant)
+    if known is None:
+        return "not_run", None
+    return ("pass" if value == known else "fail"), known
+
+
 _WIRED: tuple[Validator, ...] = (
     HFKValidator(), ReginaValidator(), KnotJobValidator(), SageValidator(), KhocaValidator(),
     KnotkitValidator(),

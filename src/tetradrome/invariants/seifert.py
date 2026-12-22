@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-Matrix = list[list[int]]
+from ..algebra import integer_matrices
+from ..algebra.integer_matrices import Matrix, hermite, identity, kernel, product, transpose
 
 
 def seifert_matrix_from_braid(braid) -> Matrix:
@@ -67,77 +68,38 @@ def seifert_matrix_from_braid(braid) -> Matrix:
     return m
 
 
-def _symmetrize(v: Matrix) -> Matrix:
-    n = len(v)
-    return [[v[i][j] + v[j][i] for j in range(n)] for i in range(n)]
+def nonsingular(seifert: Matrix) -> Matrix:
+    """An S-equivalent matrix of nonzero determinant, or the empty one."""
+    v = seifert
+    while v and (null := kernel(v)):
+        # V x = 0 on the null space, so x V pairs it perfectly with vectors y. Split both off: V on
+        # what is orthogonal to them under V - V^T is S-equivalent to V.
+        form, transform = hermite(transpose(product(null, v)))
+        rank = len(null)
+        if form[:rank] != identity(rank):
+            raise ArithmeticError("V - V^T is not unimodular: not a Seifert matrix of a knot.")
+        dual, rest = transform[:rank], transform[rank:]
+        skew = [[x - y for x, y in zip(row, column)] for row, column in zip(v, transpose(v))]
+        pairing = product(product(rest, transpose(skew)), transpose(dual))
+        orthogonal = [[x + y for x, y in zip(vector, shift)]
+                      for vector, shift in zip(rest, product(pairing, null))]
+        basis = [row for row in hermite(orthogonal)[0] if any(row)]
+        v = product(product(basis, v), transpose(basis))
+    return v
 
 
-def integer_determinant(m: Matrix) -> int:
-    """Exact determinant of an integer matrix via the Bareiss algorithm."""
-    n = len(m)
-    a = [row[:] for row in m]
-    sign = 1
-    prev = 1
-    for k in range(n - 1):
-        if a[k][k] == 0:
-            swap = next((i for i in range(k + 1, n) if a[i][k] != 0), None)
-            if swap is None:
-                return 0
-            a[k], a[swap] = a[swap], a[k]
-            sign = -sign
-        for i in range(k + 1, n):
-            for j in range(k + 1, n):
-                a[i][j] = (a[i][j] * a[k][k] - a[i][k] * a[k][j]) // prev
-        prev = a[k][k]
-    return sign * a[n - 1][n - 1]
-
-
-def _signature_symmetric(s: Matrix) -> int:
-    """Signature of a symmetric integer matrix by exact congruence."""
-    n = len(s)
-    a = [[Fraction(s[i][j]) for j in range(n)] for i in range(n)]
-    pos = neg = 0
-    k = 0
-    while k < n:
-        if a[k][k] == 0:
-            piv = next((i for i in range(k + 1, n) if a[i][i] != 0), None)
-            if piv is not None:
-                a[k], a[piv] = a[piv], a[k]
-                for r in range(n):
-                    a[r][k], a[r][piv] = a[r][piv], a[r][k]
-            else:
-                j = next((j for j in range(k + 1, n) if a[k][j] != 0), None)
-                if j is None:
-                    k += 1
-                    continue
-                for c in range(n):
-                    a[k][c] += a[j][c]
-                for r in range(n):
-                    a[r][k] += a[r][j]
-        pivot = a[k][k]
-        if pivot > 0:
-            pos += 1
-        else:
-            neg += 1
-        for i in range(k + 1, n):
-            if a[i][k] != 0:
-                f = a[i][k] / pivot
-                for c in range(n):
-                    a[i][c] -= f * a[k][c]
-                for r in range(n):
-                    a[r][i] -= f * a[r][k]
-        k += 1
-    return pos - neg
+def _symmetrized(v: Matrix) -> Matrix:
+    return [[x + y for x, y in zip(row, column)] for row, column in zip(v, transpose(v))]
 
 
 def determinant(seifert: Matrix) -> int:
     """|det(V + V^T)|."""
-    return abs(integer_determinant(_symmetrize(seifert)))
+    return abs(integer_matrices.determinant(_symmetrized(seifert)))
 
 
 def signature(seifert: Matrix) -> int:
     """The signature of V + V^T."""
-    return _signature_symmetric(_symmetrize(seifert))
+    return integer_matrices.signature(_symmetrized(seifert))
 
 
 def _lagrange_coeffs(xs: list[int], ys: list[int]) -> list[Fraction]:
@@ -175,6 +137,43 @@ def canonical_alexander(coeffs) -> tuple[int, ...]:
     return tuple(c)
 
 
+def alexander_in_u(alexander) -> list:
+    """The coefficients of p, constant first, with t^-g Delta(t) = p(t + 1/t)."""
+    genus = (len(alexander) - 1) // 2
+    power = [[2], [0, 1]]  # t^k + t^-k as polynomials in u = t + 1/t
+    while len(power) <= genus:
+        shifted = [0] + power[-1]
+        power.append([a - b for a, b in zip(shifted, power[-2] + [0] * len(shifted))])
+    total = [alexander[genus]] + [0] * genus
+    for k in range(1, genus + 1):
+        for degree, coefficient in enumerate(power[k]):
+            total[degree] += alexander[genus + k] * coefficient
+    return total
+
+
+def conway_polynomial(seifert: Matrix) -> tuple[int, ...]:
+    """Coefficients of 1, z^2, z^4, ..."""
+    return conway_from_alexander(alexander_polynomial(seifert))
+
+
+def conway_from_alexander(alexander) -> tuple[int, ...]:
+    p = [sum(alexander) * c for c in alexander_in_u(alexander)]  # Delta(1) = 1
+    # u = z^2 + 2
+    shifted: list[int] = []
+    for coefficient in reversed(p):
+        shifted = [2 * a + b for a, b in zip(shifted + [0], [0] + shifted)]
+        shifted[0] += coefficient
+    return tuple(shifted)
+
+
+def arf_invariant(seifert: Matrix) -> int:
+    conway = conway_polynomial(seifert)
+    arf = conway[1] % 2 if len(conway) > 1 else 0
+    if (determinant(seifert) % 8 in (1, 7)) != (arf == 0):
+        raise ArithmeticError("the Arf invariant and the determinant mod 8 disagree.")
+    return arf
+
+
 def alexander_polynomial(seifert: Matrix) -> tuple[int, ...]:
     """det(V - t V^T) up to a unit, by exact interpolation."""
     v = seifert
@@ -183,7 +182,7 @@ def alexander_polynomial(seifert: Matrix) -> tuple[int, ...]:
         return (1,)
     xs = list(range(n + 1))
     ys = [
-        integer_determinant([[v[i][j] - x * v[j][i] for j in range(n)] for i in range(n)])
+        integer_matrices.determinant([[v[i][j] - x * v[j][i] for j in range(n)] for i in range(n)])
         for x in xs
     ]
     coeffs = []

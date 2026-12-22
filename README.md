@@ -26,7 +26,7 @@ The motivating example is the Conway knot, whose smooth sliceness Lisa Piccirill
 
 | | |
 |---|---|
-| Computed and validated | determinant, signature, Alexander polynomial, Jones polynomial, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, fibredness, τ, ν, ε, the L-space test |
+| Computed and validated | determinant, signature, Levine–Tristram signature function, Arf invariant, Alexander, Conway and Jones polynomials, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, fibredness, τ, ν, ε, the L-space test |
 | Limits | Khovanov, *s* and Jones build the whole cube of resolutions, so they stop around 12 crossings; the Floer invariants are checked through 12 crossings and go further on narrow diagrams; the grid engine stops at grid number 10 |
 
 Every claim and its evidence: `docs/validation.md`. Interfaces may still change.

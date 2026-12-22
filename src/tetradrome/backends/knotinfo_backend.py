@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import re
+from decimal import Decimal
 
 from ..errors import BackendUnavailable, UnknownKnot
 
@@ -16,6 +17,7 @@ _BY_NAME: dict[str, dict] | None = None
 _INTEGER_COLUMN = {
     "determinant": "determinant",
     "signature": "signature",
+    "arf_invariant": "arf_invariant",
     "rasmussen_s": "rasmussen_invariant",
     "ozsvath_szabo_tau": "ozsvath_szabo_tau_invariant",
     "three_genus": "three_genus",
@@ -181,6 +183,20 @@ def known_answer(name: str, invariant: str):
             return None
         vec = ast.literal_eval(str(raw))
         return tuple(int(c) for c in vec[2:])  # vec = [low_exp, high_exp, c_low, ...]
+
+    if invariant == "conway_polynomial":
+        raw = lookup(name).get("conway_polynomial_vector")
+        return None if _blank(raw) else tuple(ast.literal_eval(str(raw))[2:])
+
+    if invariant == "signature_function":
+        from ..invariants.signature_function import SignatureBreak
+
+        raw = lookup(name).get("signature_function")
+        if _blank(raw):
+            return None
+        listed = ast.literal_eval(str(raw))
+        return tuple(SignatureBreak(Decimal(str(angle)).quantize(Decimal("1e-10")), *around, nullity)
+                     for angle, around, nullity in ([] if listed == [0] else listed))
 
     if invariant == "jones_polynomial":
         raw = lookup(name).get("jones_polynomial_vector")

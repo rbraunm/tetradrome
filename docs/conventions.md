@@ -85,6 +85,8 @@ no nugatory crossings.
 | L-space knot | some surgery on the knot **or its mirror** is an L-space: H(Â_s) has rank 1 at every Alexander level s. KnotInfo states it for positive surgeries and takes its values from Szabó's program, which ignores chirality | torus knots of both chiralities; KnotInfo |
 | τ | the least Alexander level i at which H₀(F_i) → H₀(total) is nonzero, in the complex whose differential counts rectangles avoiding only O | dim H₀ = 1 is checked; the mirror negates τ |
 
+The signature function is σ(ω) of (1 − ω)V + (1 − ω̄)Vᵀ, so σ(−1) is the signature.
+
 ## Claim strength
 
 A reported claim states its strength: `computation` (a number was produced),

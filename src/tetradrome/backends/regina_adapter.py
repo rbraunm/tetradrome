@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Regina as a validator: determinant, Alexander, and Jones (whose exponents it doubles)."""
+"""Regina as a validator: Alexander and what follows from it, and Jones (exponents doubled)."""
 from __future__ import annotations
 
-_COVERED = {"determinant", "alexander_polynomial", "jones_polynomial"}
+_COVERED = {"determinant", "alexander_polynomial", "conway_polynomial", "arf_invariant",
+            "jones_polynomial"}
 
 
 def _split_laurent_terms(text: str) -> list[str]:
@@ -98,4 +99,10 @@ class ReginaValidator:
         from ..invariants import seifert
 
         _, coefficients = _ascending_coefficients(alexander)
-        return seifert.canonical_alexander(coefficients)
+        canonical = seifert.canonical_alexander(coefficients)
+        if invariant == "alexander_polynomial":
+            return canonical
+        conway = seifert.conway_from_alexander(canonical)
+        if invariant == "conway_polynomial":
+            return conway
+        return conway[1] % 2 if len(conway) > 1 else 0
