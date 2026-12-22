@@ -10,6 +10,7 @@ from tetradrome.diagrams.morse import morse_diagram, pd_from_morse
 from tetradrome.diagrams.reduction import reduced
 from tetradrome.engines import khovanov
 from tetradrome.engines.khovanov import cobordisms, scan
+from tetradrome.errors import TetradromeError
 
 SMALL = [row["name"] for row in ki.rows() if row["category"] in ("3", "4", "5", "6", "7")]
 LARGER = ["8_19", "9_42", "10_124", "10_132", "11n_34", "12n_242", "12a_166"]
@@ -42,13 +43,14 @@ def _matchings(points):
 
 @pytest.mark.parametrize("deformed", [False, True])
 def test_composition_of_cobordisms_is_associative_with_identities(deformed):
-    matchings = [tuple(m[p] for p in range(6)) for m in _matchings(list(range(6)))]
+    matchings = [cobordisms.number(tuple(m[p] for p in range(6)))
+                 for m in _matchings(list(range(6)))]
     assert len(matchings) == 5
 
     def compose(a, b, c, first, second):
         total = {}
         for (f, x), (g, y) in itertools.product(first.items(), second.items()):
-            for mask, z in cobordisms.composed(a, b, c, f, g, deformed):
+            for mask, z in cobordisms.compositions(a, b, c, deformed)[f, g]:
                 total[mask] = total.get(mask, 0) + x * y * z
         return {mask: value for mask, value in total.items() if value}
 
@@ -120,6 +122,29 @@ def test_bar_natan_homology_reduces_to_khovanov(name, characteristic):
         assert ranks == scan.khovanov_ranks(morse, characteristic, reduced=is_reduced)
         s = scan.rasmussen_s(morse, characteristic)
         assert towers == (((0, s),) if is_reduced else ((0, s - 1), (0, s + 1)))
+
+
+@pytest.mark.parametrize("name", ["6_2", "8_19", "9_42", "10_132"])
+def test_one_degree_alone_is_the_whole_calculation_s(name):
+    morse = _morse(name)
+    ranks = scan.khovanov_ranks(morse, 2)
+    for degree in range(-3, 4):
+        complex_ = scan.scanned(morse, 2, degree=degree)
+        found = {}
+        for _, h, q in complex_.objects.values():
+            if h == degree:
+                found[h, q] = found.get((h, q), 0) + 1
+        assert found == {key: rank for key, rank in ranks.items() if key[0] == degree}
+
+
+def test_a_broken_complex_is_refused():
+    complex_ = scan.scanned(_morse("4_1"), 0, open_ends=True)
+    first, second = scan.ScannedComplex(scan.Ring(0), False), complex_.objects
+    empty = cobordisms.number(())
+    first._rebuild({k: (empty, k, 0) for k in range(3)}, [(0, 1, 0, 1), (1, 2, 0, 1)])
+    assert second
+    with pytest.raises(TetradromeError, match="d\\^2 is not zero"):
+        first.check()
 
 
 def test_s_depends_on_the_field():

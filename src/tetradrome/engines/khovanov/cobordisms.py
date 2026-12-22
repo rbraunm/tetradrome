@@ -2,8 +2,9 @@
 
 """Dotted cobordisms between crossingless matchings (Bar-Natan, arXiv:math/0410495).
 
-A matching pairs the points where a horizontal line cuts the diagram: ``a[p]`` is p's partner. Modulo
-the local relations every cobordism from a to b is a combination of discs, one for each circle of a
+A matching pairs the points where a horizontal line cuts the diagram: ``points(a)[p]`` is p's
+partner. Matchings are known by number, which makes the tables here quick to look up. Modulo the
+local relations every cobordism from a to b is a combination of discs, one for each circle of a
 glued to b, each with at most one dot. So a morphism is ``{mask: coefficient}``, the mask's bits the
 dotted circles in order of their least points.
 
@@ -14,24 +15,39 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-Matching = tuple
+Matching = int
+
+_points: list = []
+_number: dict = {}
+
+
+def number(partners: tuple) -> Matching:
+    if partners not in _number:
+        _number[partners] = len(_points)
+        _points.append(partners)
+    return _number[partners]
+
+
+def points(a: Matching) -> tuple:
+    return _points[a]
 
 
 @lru_cache(maxsize=None)
 def circles(a: Matching, b: Matching) -> tuple:
     """For each point, the number of the circle of a glued to b through it."""
-    number: list = [None] * len(a)
+    lower, upper = points(a), points(b)
+    name: list = [None] * len(lower)
     count = 0
-    for start in range(len(a)):
-        if number[start] is None:
+    for start in range(len(lower)):
+        if name[start] is None:
             point = start
-            while number[point] is None:
-                number[point] = count
-                point = a[point]
-                number[point] = count
-                point = b[point]
+            while name[point] is None:
+                name[point] = count
+                point = lower[point]
+                name[point] = count
+                point = upper[point]
             count += 1
-    return tuple(number)
+    return tuple(name)
 
 
 @lru_cache(maxsize=None)
@@ -75,54 +91,66 @@ def _composition(a: Matching, b: Matching, c: Matching, deformed: bool) -> tuple
             x = parent[x]
         return x
 
-    for p in range(len(a)):
+    for p in range(len(first)):
         parent[find(("f", first[p]))] = find(("s", second[p]))
     surfaces: dict = {}
-    for p in range(len(a)):
+    for p in range(len(first)):
         members = surfaces.setdefault(find(("f", first[p])), (set(), set(), set(), set()))
         members[0].add(first[p])
         members[1].add(second[p])
         members[2].add(whole[p])
         members[3].add(p)
     parts = []
-    for one, two, result, points in surfaces.values():
-        euler = len(one) + len(two) - len(points) // 2
+    for one, two, result, along in surfaces.values():
+        euler = len(one) + len(two) - len(along) // 2
         parts.append((tuple(1 << r for r in sorted(result)),
                       (sum(1 << f for f in one), sum(1 << s for s in two)),
                       (2 - euler - len(result)) // 2, deformed))
     return tuple(parts)
 
 
+class _Compositions(dict):
+    """``self[first, second]``: the terms of ``first: a -> b`` followed by ``second: b -> c``."""
+
+    def __init__(self, a: Matching, b: Matching, c: Matching, deformed: bool):
+        super().__init__()
+        self._parts = _composition(a, b, c, deformed)
+
+    def __missing__(self, masks):
+        first, second = masks
+        self[masks] = terms = tuple(_glued(
+            self._parts, lambda source: ((first & source[0]).bit_count()
+                                         + (second & source[1]).bit_count())))
+        return terms
+
+
 @lru_cache(maxsize=None)
-def composed(a: Matching, b: Matching, c: Matching, first: int, second: int,
-             deformed: bool) -> tuple:
-    """The terms of the disc combination ``first: a -> b`` then ``second: b -> c``."""
-    parts = _composition(a, b, c, deformed)
-    return tuple(_glued(parts, lambda source: ((first & source[0]).bit_count()
-                                               + (second & source[1]).bit_count())))
+def compositions(a: Matching, b: Matching, c: Matching, deformed: bool) -> _Compositions:
+    return _Compositions(a, b, c, deformed)
 
 
 @lru_cache(maxsize=None)
 def cupped(a: Matching, at: int) -> Matching:
     """``a`` with a new arc between new points ``at`` and ``at + 1``."""
-    moved = [p + 2 * (p >= at) for p in a]
-    return tuple(moved[:at] + [at + 1, at] + moved[at:])
+    moved = [p + 2 * (p >= at) for p in points(a)]
+    return number(tuple(moved[:at] + [at + 1, at] + moved[at:]))
 
 
 @lru_cache(maxsize=None)
 def capped(a: Matching, at: int) -> Matching:
     """``a`` with points ``at`` and ``at + 1`` joined; a closed circle is left out."""
-    joined = list(a)
-    if a[at] != at + 1:
-        joined[a[at]], joined[a[at + 1]] = a[at + 1], a[at]
+    joined = list(points(a))
+    left, right = joined[at], joined[at + 1]
+    if left != at + 1:
+        joined[left], joined[right] = right, left
     del joined[at:at + 2]
-    return tuple(p - 2 * (p > at) for p in joined)
+    return number(tuple(p - 2 * (p > at) for p in joined))
 
 
 @lru_cache(maxsize=None)
 def variants(a: Matching, at: int) -> tuple:
     """The q-shifts of the summands of ``a`` capped: two when that closes a circle."""
-    return (1, -1) if a[at] == at + 1 else (0,)
+    return (1, -1) if points(a)[at] == at + 1 else (0,)
 
 
 @lru_cache(maxsize=None)
@@ -131,11 +159,11 @@ def capped_morphism(a: Matching, b: Matching, at: int, mask: int, deformed: bool
     before = circles(a, b)
     below, above = capped(a, at), capped(b, at)
     after = circles(below, above)
-    kept = [p for p in range(len(a)) if p not in (at, at + 1)]
+    kept = [p for p in range(len(before)) if p not in (at, at + 1)]
     lands = {}
     for new, old in enumerate(kept):
         lands.setdefault(before[old], set()).add(after[new])
-    source_closes, target_closes = a[at] == at + 1, b[at] == at + 1
+    source_closes, target_closes = points(a)[at] == at + 1, points(b)[at] == at + 1
 
     fixed = 0
     joined = {before[at], before[at + 1]}
@@ -170,7 +198,7 @@ def cupped_mask(a: Matching, b: Matching, at: int, mask: int) -> int:
     """The mask of a morphism a -> b beside an identity on a new arc at ``at``."""
     old, new = circles(a, b), circles(cupped(a, at), cupped(b, at))
     result = 0
-    for p in range(len(a)):
+    for p in range(len(old)):
         if mask >> old[p] & 1:
             result |= 1 << new[p + 2 * (p >= at)]
     return result
@@ -192,7 +220,7 @@ def turned_morphism(a: Matching, b: Matching, at: int, mask: int, deformed: bool
 @lru_cache(maxsize=None)
 def saddle(a: Matching, at: int, deformed: bool) -> tuple:
     """The saddle from ``a`` to ``a`` turned: ``(target summand, mask, coefficient)`` terms."""
-    if a[at] != at + 1:
+    if points(a)[at] != at + 1:
         return ((0, 0, 1),)
     dot = 1 << circles(a, a)[at]
     return ((0, dot, 1), (0, 0, -1), (1, 0, 1)) if deformed else ((0, dot, 1), (1, 0, 1))
@@ -201,6 +229,6 @@ def saddle(a: Matching, at: int, deformed: bool) -> tuple:
 @lru_cache(maxsize=None)
 def saddle_back(a: Matching, at: int) -> tuple:
     """The saddle from ``a`` turned to ``a``: ``(source summand, mask, coefficient)`` terms."""
-    if a[at] != at + 1:
+    if points(a)[at] != at + 1:
         return ((0, 0, 1),)
     return ((0, 0, 1), (1, 1 << circles(a, a)[at], 1))

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from fractions import Fraction
+from heapq import heappop, heappush
 
 from ...algebra.integer_matrices import smith_diagonal
 from ...diagrams.morse import MorseDiagram
@@ -41,11 +42,9 @@ class ScannedComplex:
 
     def __init__(self, ring: Ring, deformed: bool):
         self.ring, self.deformed = ring, deformed
-        self.objects: dict = {0: ((), 0, 0)}
+        self.objects: dict = {0: (cob.number(()), 0, 0)}
         self.out: dict = {0: {}}
         self.into: dict = {0: set()}
-        self._next = 1
-        self.largest = 1
 
     def _rebuild(self, objects: dict, maps) -> None:
         """Replace everything; ``maps`` yields ``(source, target, mask, coefficient)`` terms."""
@@ -65,7 +64,6 @@ class ScannedComplex:
                 del row[target]
             for target in row:
                 self.into[target].add(source)
-        self.largest = max(self.largest, len(objects))
 
     def _terms(self):
         for source, row in self.out.items():
@@ -131,60 +129,91 @@ class ScannedComplex:
         return self.ring.inverse(morphism[0])
 
     def cancel(self) -> None:
-        """Cancel units until none is left, sparsest first."""
-        waiting = list(self.objects)
+        """Cancel units until none is left, the one that adds the fewest maps first."""
+        out, into = self.out, self.into
+        waiting: list = []
+
+        def consider(source):
+            row, best = out[source], None
+            for target in row:
+                if self._unit(source, target) is not None:
+                    cost = (len(row) - 1) * (len(into[target]) - 1)
+                    if best is None or cost < best[0]:
+                        best = cost, source, target
+            if best is not None:
+                heappush(waiting, best)
+
+        for source in self.objects:
+            consider(source)
         while waiting:
-            source = waiting.pop()
+            cost, source, target = heappop(waiting)
             if source not in self.objects:
                 continue
-            best = None
-            for target in self.out[source]:
-                inverse = self._unit(source, target)
-                if inverse is not None:
-                    cost = len(self.into[target])
-                    if best is None or cost < best[0]:
-                        best = cost, target, inverse
-            if best is not None:
-                waiting += self._cancel(source, best[1], best[2])
+            inverse = self._unit(source, target) if target in out[source] else None
+            if inverse is None or (len(out[source]) - 1) * (len(into[target]) - 1) > cost:
+                consider(source)
+                continue
+            for changed in self._cancel(source, target, inverse):
+                consider(changed)
 
     def _cancel(self, source, target, inverse) -> list:
         """Remove source -> target and correct the maps around it; returns the changed sources."""
-        middle = self.objects[target][0]
-        onward = [(t, morphism) for t, morphism in self.out[source].items() if t != target]
-        backward = [(s, self.out[s][target]) for s in self.into[target] if s != source]
-        reduced, deformed = self.ring.reduced, self.deformed
+        out, into, objects = self.out, self.into, self.objects
+        middle = objects[target][0]
+        onward = [(t, objects[t][0], tuple(morphism.items()))
+                  for t, morphism in out[source].items() if t != target]
+        backward = [(s, tuple(out[s][target].items())) for s in into[target] if s != source]
+        self._remove(target)
+        self._remove(source)
+        reduced, deformed, over_f2 = self.ring.reduced, self.deformed, self.ring.characteristic == 2
         for s, first in backward:
-            a = self.objects[s][0]
-            row = self.out[s]
-            for t, second in onward:
-                c = self.objects[t][0]
+            a, row = objects[s][0], out[s]
+            for t, c, second in onward:
+                table = cob.compositions(a, middle, c, deformed)
                 morphism = row.get(t)
-                if morphism is None:
+                fresh = morphism is None
+                if fresh:
                     morphism = {}
-                for f, x in first.items():
-                    for g, y in second.items():
+                for f, x in first:
+                    for g, y in second:
+                        if over_f2:
+                            for mask, z in table[f, g]:
+                                if z & 1:
+                                    if mask in morphism:
+                                        del morphism[mask]
+                                    else:
+                                        morphism[mask] = 1
+                            continue
                         factor = -x * y * inverse
-                        for mask, z in cob.composed(a, middle, c, f, g, deformed):
+                        for mask, z in table[f, g]:
                             total = reduced(morphism.get(mask, 0) + factor * z)
                             if total:
                                 morphism[mask] = total
                             else:
                                 morphism.pop(mask, None)
                 if morphism:
-                    row[t] = morphism
-                    self.into[t].add(s)
-                elif t in row:
+                    if fresh:
+                        row[t] = morphism
+                        into[t].add(s)
+                elif not fresh:
                     del row[t]
-                    self.into[t].discard(s)
-        for key in (source, target):
-            for t in self.out.pop(key):
-                if t in self.into:
-                    self.into[t].discard(key)
-            for s in self.into.pop(key):
-                if s in self.out:
-                    self.out[s].pop(key, None)
-            del self.objects[key]
-        return [s for s, _ in backward if s in self.objects]
+                    into[t].discard(s)
+        return [s for s, _ in backward]
+
+    def _remove(self, key) -> None:
+        for t in self.out.pop(key):
+            self.into[t].discard(key)
+        for s in self.into.pop(key):
+            del self.out[s][key]
+        del self.objects[key]
+
+    def keep(self, low: int, high: int) -> None:
+        """Drop the objects outside these homological degrees.
+
+        The homology is then right in the degrees strictly between, and only there.
+        """
+        for key in [key for key, (_, h, _) in self.objects.items() if not low <= h <= high]:
+            self._remove(key)
 
     def check(self) -> None:
         """Raise unless d^2 = 0."""
@@ -194,20 +223,31 @@ class ScannedComplex:
             for middle, first in row.items():
                 b = self.objects[middle][0]
                 for target, second in self.out[middle].items():
-                    c = self.objects[target][0]
+                    table = cob.compositions(a, b, self.objects[target][0], self.deformed)
                     for f, x in first.items():
                         for g, y in second.items():
-                            for mask, z in cob.composed(a, b, c, f, g, self.deformed):
+                            for mask, z in table[f, g]:
                                 total[target, mask] += x * y * z
             if any(self.ring.reduced(value) for value in total.values()):
                 raise TetradromeError("d^2 is not zero in the scanned complex.")
 
 
+# d^2 = 0 is checked after every piece while the complex has at most this many maps, and at the end.
+# Beyond it the check would cost more than the calculation.
+_CHECKED_MAPS = 20_000
+
+
 def scanned(morse: MorseDiagram, characteristic, *, deformed: bool = False,
-            open_ends: bool = False) -> ScannedComplex:
-    """The complex of ``morse``, graded as the knot's; ``open_ends`` leaves out the last cap."""
+            open_ends: bool = False, degree: int | None = None) -> ScannedComplex:
+    """The complex of ``morse``, graded as the knot's.
+
+    ``open_ends`` leaves out the last cap. With ``degree`` only the homology in that homological
+    degree is right, and everything that cannot reach it or its neighbours is dropped on the way.
+    """
     complex_ = ScannedComplex(Ring(characteristic), deformed)
     pieces = morse.pieces[:-1] if open_ends else morse.pieces
+    positive, negative = morse.crossing_signs()
+    left = positive + negative
     for piece in pieces:
         if piece[0] == "min":
             complex_.cup(piece[1])
@@ -215,9 +255,14 @@ def scanned(morse: MorseDiagram, characteristic, *, deformed: bool = False,
             complex_.cap(piece[1])
         else:
             complex_.cross(piece[1], piece[2])
+            left -= 1
+            if degree is not None:
+                # Each crossing to come raises h by 0 or 1.
+                complex_.keep(negative + degree - 1 - left, negative + degree + 1)
         complex_.cancel()
-        complex_.check()
-    positive, negative = morse.crossing_signs()
+        if sum(map(len, complex_.out.values())) <= _CHECKED_MAPS:
+            complex_.check()
+    complex_.check()
     complex_.objects = {key: (a, h - negative, q + positive - 2 * negative)
                         for key, (a, h, q) in complex_.objects.items()}
     return complex_
@@ -225,7 +270,7 @@ def scanned(morse: MorseDiagram, characteristic, *, deformed: bool = False,
 
 def _scalars(complex_: ScannedComplex, reduced: bool) -> None:
     """Keep the undotted part of every map: all of it, or the reduced theory's when cut open."""
-    if any(len(a) != 2 * reduced for a, _, _ in complex_.objects.values()):
+    if any(len(cob.points(a)) != 2 * reduced for a, _, _ in complex_.objects.values()):
         raise TetradromeError("the complex is not finished.")
     if reduced:
         complex_._rebuild(dict(complex_.objects),
@@ -286,13 +331,14 @@ def integral_khovanov(morse: MorseDiagram, *, reduced: bool = False) -> dict:
     return groups
 
 
-def bar_natan(morse: MorseDiagram, characteristic, *, reduced: bool = True) -> tuple:
+def bar_natan(morse: MorseDiagram, characteristic, *, reduced: bool = True,
+              degree: int | None = None) -> tuple:
     """Bar-Natan homology over F[h], as ``(towers, torsion)``.
 
     ``towers`` are the ``(h, q)`` of the free generators; ``torsion`` counts summands F[h] / h^k by
-    ``(h, q, k)``, graded where they are generated.
+    ``(h, q, k)``, graded where they are generated. With ``degree``, only that degree is right.
     """
-    complex_ = scanned(morse, characteristic, deformed=True, open_ends=reduced)
+    complex_ = scanned(morse, characteristic, deformed=True, open_ends=reduced, degree=degree)
     _scalars(complex_, reduced)
     objects, out = complex_.objects, complex_.out
     torsion: dict = defaultdict(int)
@@ -316,8 +362,8 @@ def bar_natan(morse: MorseDiagram, characteristic, *, reduced: bool = True) -> t
 
 def rasmussen_s(morse: MorseDiagram, characteristic=None) -> int:
     """Rasmussen's s over the rationals, or its analogue over a prime field."""
-    towers, _ = bar_natan(morse, characteristic)
-    if len(towers) != 1 or towers[0][0] != 0:
+    towers = [q for h, q in bar_natan(morse, characteristic, degree=0)[0] if h == 0]
+    if len(towers) != 1:
         raise TetradromeError(f"reduced Bar-Natan homology of a knot is free of rank one in "
-                              f"degree 0, not {towers}.")
-    return towers[0][1]
+                              f"degree 0, not of rank {len(towers)}.")
+    return towers[0]
