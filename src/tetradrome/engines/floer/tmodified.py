@@ -105,6 +105,48 @@ def _f2_rank(columns) -> int:
     return rank
 
 
+def _reduce_over_u(states, grading, differential):
+    """Cancel every U^0 arrow of a complex over F2[U], leaving a minimal one with positive-exponent
+    arrows. Returns ``(grading, arrows)`` with ``arrows[x] = {y: set of exponents >= 1}``."""
+    arrows = {x: {y: set(powers) for y, powers in differential[x].items()} for x in states}
+    grading = dict(grading)
+    alive = list(states)
+
+    def a_unit():
+        for x in alive:
+            for y, powers in arrows[x].items():
+                if 0 in powers:
+                    return x, y
+        return None
+
+    def toggle(row, target, exponent):
+        bucket = row.setdefault(target, set())
+        if exponent in bucket:
+            bucket.discard(exponent)
+            if not bucket:
+                del row[target]
+        else:
+            bucket.add(exponent)
+
+    while (pair := a_unit()) is not None:
+        x, y = pair
+        out = [(z, e) for z, powers in arrows[x].items() if z != y for e in powers]
+        for s in alive:
+            if s in (x, y) or y not in arrows[s]:
+                continue
+            for a in list(arrows[s][y]):
+                for z, b in out:
+                    toggle(arrows[s], z, a + b)
+        alive.remove(x)
+        alive.remove(y)
+        for gen in (x, y):
+            arrows.pop(gen, None)
+        for s in alive:
+            arrows[s].pop(x, None)
+            arrows[s].pop(y, None)
+    return {x: grading[x] for x in alive}, {x: arrows[x] for x in alive}
+
+
 def upsilon_at(grid, t: Fraction, *, truncation: int | None = None) -> Fraction:
     """Upsilon(t) of the knot ``grid`` presents, for a rational t in [0, 2].
 
@@ -122,70 +164,71 @@ def upsilon_at(grid, t: Fraction, *, truncation: int | None = None) -> Fraction:
             f"is feasible only for small grids (up to {_MAX_STATES} states).")
     complex_ = TModifiedComplex(grid, t)
     q = complex_.q
-    k = truncation or (grid.n + 4)
+    survivors, arrows = _reduce_over_u(complex_.states, complex_.grading, complex_.differential)
+    # U-persistence on the small reduced complex: the free (non-torsion) part's top grading.
+    gens = list(survivors)
+    k = truncation or (len(gens) + 4)
     m = k // 2
-    # Generators of C / U^K: (state, power) with power in [0, K); grading G(state) - power.
-    index: dict = {}
-    grading: dict = {}
-    for x in complex_.states:
-        for a in range(k):
-            index[(x, a)] = len(index)
-            grading[(x, a)] = complex_.grading[x] - a
-    # Boundary columns (one per generator): differential drops the scaled grading by q.
-    boundary: dict = {}
-    for x in complex_.states:
+    index = {(x, a): n for n, x in enumerate(gens) for a in range(k)}
+    grading = {(x, a): survivors[x] - a for x in gens for a in range(k)}
+    boundary = {}
+    for x in gens:
         for a in range(k):
             col = set()
-            for y, powers in complex_.differential[x].items():
+            for y, powers in arrows[x].items():
                 for e in powers:
                     if a + e < k:
                         col ^= {index[(y, a + e)]}
             boundary[(x, a)] = col
-    by_grade_gens: dict = defaultdict(list)
+    by_grade = defaultdict(list)
     for gen, g in grading.items():
-        by_grade_gens[g].append(gen)
+        by_grade[g].append(gen)
 
     def columns_at(grade):
-        return [boundary[gen] for gen in by_grade_gens.get(grade, [])]
+        return [boundary[gen] for gen in by_grade.get(grade, [])]
 
-    # Cycles at each grade: kernel of the boundary restricted to that grade.
     def kernel_at(grade):
-        gens = by_grade_gens.get(grade, [])
+        members = by_grade.get(grade, [])
+        pivots = {}
         basis = []
-        pivots: dict = {}
-        # Gaussian elimination tracking the combination that gives each column.
-        combos = []
-        for j, gen in enumerate(gens):
-            v = set(boundary[gen])
-            c = {j}
+        for j, gen in enumerate(members):
+            v = set(boundary[gen]); c = {j}
             while v:
                 lead = max(v)
                 if lead in pivots:
-                    pv, pc = pivots[lead]
-                    v ^= pv
-                    c ^= pc
+                    pv, pc = pivots[lead]; v ^= pv; c ^= pc
                 else:
-                    pivots[lead] = (v, c)
-                    break
+                    pivots[lead] = (v, c); break
             else:
                 basis.append(c)
-        return gens, basis
+        return members, basis
 
-    for grade in sorted(by_grade_gens, reverse=True):
-        # The class survives U^m (non-torsion) iff U^m of a cycle at ``grade`` is not a boundary.
-        gens_hi, cycles_hi = kernel_at(grade)
-        if not cycles_hi:
+    def rank(columns):
+        pivots = []
+        r = 0
+        for col in columns:
+            v = set(col)
+            for pv in pivots:
+                if v and max(v) == max(pv):
+                    v ^= pv
+            if v:
+                pivots.append(v); r += 1
+        return r
+
+    for grade in sorted(by_grade, reverse=True):
+        members, cycles = kernel_at(grade)
+        if not cycles:
             continue
         shifted = []
-        for combo in cycles_hi:
+        for combo in cycles:
             z = set()
             for j in combo:
-                x, a = gens_hi[j]
+                x, a = members[j]
                 if a + m < k:
                     z ^= {index[(x, a + m)]}
             shifted.append(z)
         boundaries = columns_at(grade - m + q)
-        base_rank = _f2_rank(boundaries)
-        if _f2_rank(boundaries + shifted) > base_rank:
+        base = rank(boundaries)
+        if rank(boundaries + shifted) > base:
             return Fraction(grade, q)
     raise ValueError("no non-torsion class found; raise the truncation.")

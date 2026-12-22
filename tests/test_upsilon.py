@@ -56,3 +56,19 @@ def test_a_large_grid_is_refused():
     if __import__("math").factorial(grid.n) > 5040:
         with pytest.raises(TetradromeError, match="feasible only for small grids"):
             upsilon_at(grid, Fraction(1))
+
+
+@pytest.mark.heavy
+def test_upsilon_of_a_non_thin_knot():
+    """T(3,4) = 8_19 is not thin, so it exercises Upsilon off the thin diagonal.
+
+    Upsilon_{T(3,4)}(t) = -3t for t in [0, 2/3], then -2 on [2/3, 4/3] (Ozsvath-Stipsicz-Szabo).
+    """
+    knot = knots.from_name("8_19")
+    assert knots.upsilon(knot, Fraction(1, 3)) == Fraction(-1)
+    assert knots.upsilon(knot, Fraction(1, 2)) == Fraction(-3, 2)
+    assert knots.upsilon(knot, Fraction(2, 3)) == Fraction(-2)
+    assert knots.upsilon(knot, Fraction(1)) == Fraction(-2)
+    # Symmetry about t = 1 holds off the diagonal too.
+    assert knots.upsilon(knot, Fraction(4, 3)) == Fraction(-2)
+    assert knots.upsilon(knot, Fraction(5, 3)) == Fraction(-1)
