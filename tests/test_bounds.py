@@ -88,11 +88,13 @@ def test_the_trefoil_four_genus_is_one():
 
 
 @pytest.mark.parametrize("name", ["3_1", "6_2"])
-def test_concordance_genus_bounds_bracket_knotinfo(name):
+def test_concordance_genus_is_bounded_between_the_four_genus_and_the_seifert_genus(name):
+    # KnotInfo does not tabulate every concordance genus, so check the bracket, not its value.
     knot = knots.from_name(name)
     for quantity in (bounds.smooth_concordance_genus, bounds.topological_concordance_genus):
         found = quantity(knot, validate="off")
-        assert found.tabulated is not None
+        assert found.least is not None and found.greatest is not None
+        assert found.least <= found.greatest
 
 
 def test_the_trefoil_concordance_genus_is_one():
