@@ -61,10 +61,39 @@ def test_large_surgery_refuses_small_n():
         surgery.large_surgery_d_invariants(trefoil, 0, validate="off")
 
 
-def test_large_surgery_refuses_a_thick_knot():
-    # 9_42 is the smallest knot that is neither an L-space knot nor thin (Khovanov width 3).
-    with pytest.raises(TetradromeError, match="neither"):
-        surgery.large_surgery_d_invariants(knots.from_name("9_42"), 11, validate="off")
+def test_large_surgery_on_a_thick_knot():
+    # 9_42 is neither L-space nor thin (Khovanov width 3); its V_i still certify to [0], so the
+    # large surgeries carry the lens-space d-invariants.
+    assert surgery.local_h_invariants(knots.from_name("9_42")) == [0]
+    d = surgery.large_surgery_d_invariants(knots.from_name("9_42"), 11, validate="off")
+    assert d == {i: surgery.lens_space_d(11, i) for i in range(11)}
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("3_1", [1]), ("5_1", [1, 1]), ("8_19", [1, 1, 1]), ("10_124", [2, 1, 1, 1]),  # L-space
+    ("6_2", [1]), ("7_4", [1]), ("6_1", [0]),                                       # thin
+    ("9_42", [0]), ("11n_34", [0]), ("11n_42", [0]),                                # thick / slice
+])
+def test_certified_local_h_invariants(name, expected):
+    assert surgery.local_h_invariants(knots.from_name(name)) == expected
+
+
+def test_nu_plus_from_v():
+    assert surgery.nu_plus([0]) == 0
+    assert surgery.nu_plus([1]) == 1
+    assert surgery.nu_plus([1, 1]) == 2
+    assert surgery.nu_plus([2, 1, 1]) == 3
+
+
+@pytest.mark.parametrize("name", ["3_1", "5_1", "7_1", "8_19"])
+def test_general_matches_the_l_space_closed_form(name):
+    assert surgery.local_h_invariants(knots.from_name(name)) == surgery.l_space_v_invariants(
+        _alexander(name))
+
+
+@pytest.mark.parametrize("name,tau", [("6_1", 0), ("6_2", 1), ("7_4", 1)])
+def test_general_matches_the_thin_closed_form(name, tau):
+    assert surgery.local_h_invariants(knots.from_name(name)) == surgery.thin_v_invariants(tau)
 
 
 def test_thin_v_invariants_staircase():

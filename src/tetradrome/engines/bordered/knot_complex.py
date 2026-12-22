@@ -237,6 +237,56 @@ class KnotComplex:
         return any(set(knot.large_surgery_ranks().values()) == {1}
                    for knot in (self, self.dual()))
 
+    def _v_candidates(self, s: int) -> set:
+        """Candidate V_s: the even gradings >= 0 of H(A-hat_s), halved. The true 2 V_s is one of
+        them (the tower's top); the others are torsion shadows the UV=0 complex cannot tell apart."""
+        out = self._a_hat(s)
+        key = [2 * max(0, alexander - s) - maslov for maslov, alexander in self.gradings]
+        members: dict = defaultdict(list)
+        for generator, value in enumerate(key):
+            members[value].append(generator)
+        place = {g: position for group in members.values() for position, g in enumerate(group)}
+        dimensions = {value: len(group) for value, group in members.items()}
+        maps = {}
+        for value, group in members.items():
+            columns = [[place[t] for t in out.get(g, ())] for g in group]
+            if any(columns):
+                maps[value] = columns
+        ranks = homology(GradedComplex(dimensions, maps))
+        return {value // 2 for value, rank in ranks.items() if rank and value >= 0 and value % 2 == 0}
+
+    def local_h_invariants(self) -> list:
+        """``[V_0, V_1, ...]`` down to the last nonzero one, certified from the UV=0 complex.
+
+        V_s is one of the even-degree candidates of H(A-hat_s). It is pinned by exact constraints --
+        V_s = 0 for s >= genus, V_s > 0 where the vertical hat projection vanishes (``_reaches_at``),
+        and V_s - V_{s+1} in {0, 1} -- swept down from the genus. When the constraints leave more
+        than one candidate, V_s is not determined by the UV=0 complex (it needs the full F2[U, V]
+        tower), and this raises rather than guess.
+        """
+        genus = max((alexander for _, alexander in self.gradings), default=0)
+        if genus <= 0:
+            return [0]
+        candidates = {}
+        for s in range(genus + 1):
+            allowed = {0} if s >= genus else self._v_candidates(s)
+            if s < genus and not self._reaches_at(s, True):
+                allowed = allowed - {0}
+            candidates[s] = allowed
+        values = {genus: 0}
+        for s in range(genus - 1, -1, -1):
+            pinned = candidates[s] & {values[s + 1], values[s + 1] + 1}
+            if len(pinned) != 1:
+                raise TetradromeError(
+                    f"V_{s} is not determined by the UV=0 complex (candidates {sorted(candidates[s])}, "
+                    f"consistent with V_{s + 1}={values[s + 1]} are {sorted({values[s + 1], values[s + 1] + 1})}); "
+                    f"this knot needs the full F2[U, V] tower.")
+            values[s] = next(iter(pinned))
+        sequence = [values[s] for s in range(genus + 1)]
+        while len(sequence) > 1 and sequence[-1] == 0:
+            sequence.pop()
+        return sequence
+
     def _reaches_at(self, level: int, from_below: bool) -> bool:
         """Whether H_0 of A-hat at ``level`` maps onto HF-hat."""
         out = self._a_hat(level)

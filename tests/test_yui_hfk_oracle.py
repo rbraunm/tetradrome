@@ -33,8 +33,9 @@ def test_the_non_thin_knot_agrees_across_its_breakpoints():
 
 
 @pytest.mark.parametrize("name,slope", [
-    ("3_1", 7), ("5_1", 9), ("8_19", 15),  # L-space knots (torsion-coefficient V_i)
-    ("6_1", 3), ("6_2", 5), ("7_4", 3),     # thin, non-L-space (staircase V_i)
+    ("3_1", 7), ("5_1", 9), ("8_19", 15),   # L-space knots (torsion-coefficient V_i)
+    ("6_1", 3), ("6_2", 5), ("7_4", 3),      # thin, non-L-space (staircase V_i)
+    ("9_42", 5), ("10_139", 9),              # thick: certified V_i from the UV=0 complex
 ])
 def test_large_surgery_d_invariants_match_yui_hfk(name, slope):
     knot = knots.from_name(name)

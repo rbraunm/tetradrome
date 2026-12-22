@@ -4,10 +4,11 @@
 
 For N >= 2 g(K) - 1 the correction terms of N-surgery are
 ``d(S^3_N(K), i) = d(L(N, 1), i) - 2 V_{min(|i|, N - |i|)}`` where the V_i are the knot's local
-h-invariants. V_i comes from the knot's local class: for an L-space knot it is the i-th torsion
-coefficient of the Alexander polynomial; for a thin knot CFK is a tau-staircase plus acyclic boxes
-(Petkova), so V_i = max(0, ceil((tau - i) / 2)). A knot that is neither needs the full knot Floer
-complex (the V_k / G0 calculator), which is not built here.
+h-invariants, certified from the bordered knot Floer complex (``KnotComplex.local_h_invariants``):
+each V_s is the even-degree candidate of H(A-hat_s) pinned by exact constraints, and a knot whose
+V_i the UV=0 complex cannot determine raises. On an L-space knot V_i equals the i-th torsion
+coefficient of the Alexander polynomial; on a thin knot V_i = max(0, ceil((tau - i) / 2)) (Petkova);
+those closed forms cross-check the general computation.
 """
 from __future__ import annotations
 
@@ -71,26 +72,29 @@ def _is_hfk_thin(ranks: dict) -> bool:
     return len(diagonals) == 1
 
 
-def _local_h_invariants(knot, validate: str) -> list:
-    """``[V_0, V_1, ...]`` from the knot's local class: L-space torsion coefficients, else thin."""
-    from ..invariants import compute
+def local_h_invariants(knot) -> list:
+    """``[V_0, V_1, ...]`` of a knot, certified from its bordered knot Floer complex.
 
-    if compute(knot, "l_space_knot", validate=validate).value:
-        alexander = compute(knot, "alexander_polynomial", validate=validate).value
-        return l_space_v_invariants(alexander)
-    ranks = compute(knot, "knot_floer_homology", validate=validate).value
-    if _is_hfk_thin(ranks):
-        tau = compute(knot, "ozsvath_szabo_tau", validate=validate).value
-        return thin_v_invariants(tau)
-    raise TetradromeError(
-        "large_surgery_d_invariants handles L-space and thin knots; this knot is neither, so its "
-        "V_i need the full knot Floer complex (the V_k / G0 calculator), which is not built here.")
+    General: each V_s is pinned among the even-degree candidates of H(A-hat_s) by exact constraints
+    (``KnotComplex.local_h_invariants``), raising for a knot the UV=0 complex does not determine.
+    The closed forms ``l_space_v_invariants`` and ``thin_v_invariants`` reproduce it on those classes.
+    """
+    from ..diagrams.morse import morse_diagram
+    from ..engines.bordered.knot import knot_complex
+
+    return knot_complex(morse_diagram(knot.pd_code)).local_h_invariants()
+
+
+def nu_plus(v: list) -> int:
+    """``nu^+ = min{ s >= 0 : V_s = 0 }`` from a local h-invariant sequence (Hom-Wu, Rasmussen)."""
+    return 0 if v == [0] else len(v)
 
 
 def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
-    """``{i: d(S^3_n(K), i)}`` for an L-space or thin knot and ``n`` a large positive surgery.
+    """``{i: d(S^3_n(K), i)}`` for any knot and ``n`` a large positive surgery.
 
-    ``n`` must be at least ``2 g(K) - 1`` (the large-surgery range).
+    ``n`` must be at least ``2 g(K) - 1`` (the large-surgery range). The V_i are certified from the
+    bordered knot Floer complex; it raises for a knot whose V_i the UV=0 complex cannot determine.
     """
     from ..invariants import compute
 
@@ -98,7 +102,7 @@ def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
     if n < 2 * genus - 1 or n <= 0:
         raise TetradromeError(f"n = {n} is not a large surgery; it must be at least 2g - 1 = "
                               f"{2 * genus - 1} and positive.")
-    v = _local_h_invariants(knot, validate)
+    v = local_h_invariants(knot)
 
     def value_at(i: int) -> int:
         return v[i] if i < len(v) else 0
