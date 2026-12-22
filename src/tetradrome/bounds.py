@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import re
 from dataclasses import dataclass, field
+from fractions import Fraction
 
 from . import invariants
 from .backends import knotinfo_backend
@@ -115,31 +116,39 @@ def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Boun
         below.append(Bound((abs(s) + 1) // 2,
                            "|s| <= 2 u (Rasmussen: a crossing change moves s by at most 2)",
                            (results["rasmussen_s"],)))
-    if not _double_cover_homology_is_cyclic(knot.pd_code):
+    if _double_branched_cover_forbids_unknotting_one(knot.pd_code):
         below.append(Bound(2,
-                           "H_1 of the double branched cover is not cyclic, so u > 1: u = 1 would "
-                           "present it as half-integer surgery on a knot, whose homology is cyclic "
-                           "(Montesinos, Lickorish)"))
+                           "the double branched cover rules out one crossing change: u = 1 would "
+                           "make it half-integer surgery on a knot, whose first homology is cyclic "
+                           "of order det with a generator of self-linking +-2/det (Montesinos, "
+                           "Lickorish)"))
     return _bounded(knot, "unknotting number", below, [],
                     _integer(_column(knot, "unknotting_number")))
 
 
-def _double_cover_homology_is_cyclic(pd_code) -> bool:
-    """Whether H_1 of the knot's double branched cover is cyclic.
+def _double_branched_cover_forbids_unknotting_one(pd_code) -> bool:
+    """Whether the double branched cover rules out unknotting number one (Montesinos-Lickorish).
 
-    It is the cokernel of the symmetrized Seifert matrix V + V^T. The Montesinos trick makes an
-    unknotting-number-one knot's double cover half-integer surgery on a knot, whose first homology
-    is cyclic; so a knot whose is not has unknotting number at least two.
+    u = 1 makes Sigma_2(K) half-integer surgery on a knot, forcing H_1 (the cokernel of the
+    symmetrized Seifert matrix V + V^T) to be cyclic of order det(K) and its linking form to have a
+    generator of self-linking +-2/det. A knot whose double cover fails either has u >= 2. det(K) is
+    odd for a knot, so 2/det has denominator exactly det and only a generator carries it.
     """
     diagram = reduced(pd_code)
     if not diagram:
-        return True
+        return False
     matrix = seifert.seifert_matrix_from_pd(diagram)
     symmetrized = [[matrix[i][j] + matrix[j][i] for j in range(len(matrix))]
                    for i in range(len(matrix))]
-    factors = [factor for factor in IntegralForm(symmetrized).discriminant_group()
-               if factor not in (0, 1)]
-    return len(factors) <= 1
+    form = IntegralForm(symmetrized)
+    if len([factor for factor in form.discriminant_group() if factor not in (0, 1)]) > 1:
+        return True   # H_1 is not cyclic
+    order = abs(form.determinant)
+    if order <= 1:
+        return False
+    linking = form.discriminant_form()
+    self_linkings = {linking[(index, index)] for index in range(len(form.cokernel_classes()))}
+    return not ({Fraction(2, order) % 1, Fraction(-2, order) % 1} & self_linkings)
 
 
 def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:

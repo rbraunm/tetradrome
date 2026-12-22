@@ -102,13 +102,17 @@ def test_the_trefoil_concordance_genus_is_one():
     assert found.least == 1 and found.greatest == 1 and found.settled  # g_4 below, Seifert genus above
 
 
-def test_double_cover_homology_cyclic_detection():
-    assert bounds._double_cover_homology_is_cyclic(knots.from_name("3_1").pd_code)
-    assert not bounds._double_cover_homology_is_cyclic(knots.from_name("8_18").pd_code)  # Z/3 + Z/15
+def test_the_double_branched_cover_obstruction_to_unknotting_one():
+    forbids = bounds._double_branched_cover_forbids_unknotting_one
+    assert forbids(knots.from_name("8_18").pd_code)   # H_1 = Z/3 + Z/15, not cyclic
+    assert forbids(knots.from_name("5_1").pd_code)    # cyclic Z/5 but no generator of self-linking +-2/5
+    assert not forbids(knots.from_name("3_1").pd_code)   # u = 1
+    assert not forbids(knots.from_name("4_1").pd_code)   # u = 1
 
 
 def test_the_montesinos_obstruction_bounds_the_unknotting_number_below():
-    # 8_18 has non-cyclic double-cover homology, so its unknotting number is at least two.
-    found = bounds.unknotting_number(knots.from_name("8_18"), validate="off")
+    # 5_1 has cyclic double-cover homology whose linking form forbids a single crossing change,
+    # so its unknotting number is at least two (it is exactly two).
+    found = bounds.unknotting_number(knots.from_name("5_1"), validate="off")
     assert found.least >= 2
     assert any("double branched cover" in bound.theorem for bound in found.below)
