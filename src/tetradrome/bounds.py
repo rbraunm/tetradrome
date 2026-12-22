@@ -12,6 +12,8 @@ from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram, OrientedDiagram
 from .diagrams.reduction import reduced
 from .errors import TetradromeError
+from .fourmanifolds.forms import IntegralForm
+from .invariants import seifert
 
 
 @dataclass(frozen=True)
@@ -113,8 +115,31 @@ def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Boun
         below.append(Bound((abs(s) + 1) // 2,
                            "|s| <= 2 u (Rasmussen: a crossing change moves s by at most 2)",
                            (results["rasmussen_s"],)))
+    if not _double_cover_homology_is_cyclic(knot.pd_code):
+        below.append(Bound(2,
+                           "H_1 of the double branched cover is not cyclic, so u > 1: u = 1 would "
+                           "present it as half-integer surgery on a knot, whose homology is cyclic "
+                           "(Montesinos, Lickorish)"))
     return _bounded(knot, "unknotting number", below, [],
                     _integer(_column(knot, "unknotting_number")))
+
+
+def _double_cover_homology_is_cyclic(pd_code) -> bool:
+    """Whether H_1 of the knot's double branched cover is cyclic.
+
+    It is the cokernel of the symmetrized Seifert matrix V + V^T. The Montesinos trick makes an
+    unknotting-number-one knot's double cover half-integer surgery on a knot, whose first homology
+    is cyclic; so a knot whose is not has unknotting number at least two.
+    """
+    diagram = reduced(pd_code)
+    if not diagram:
+        return True
+    matrix = seifert.seifert_matrix_from_pd(diagram)
+    symmetrized = [[matrix[i][j] + matrix[j][i] for j in range(len(matrix))]
+                   for i in range(len(matrix))]
+    factors = [factor for factor in IntegralForm(symmetrized).discriminant_group()
+               if factor not in (0, 1)]
+    return len(factors) <= 1
 
 
 def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:

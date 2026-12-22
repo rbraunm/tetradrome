@@ -100,3 +100,15 @@ def test_concordance_genus_is_bounded_between_the_four_genus_and_the_seifert_gen
 def test_the_trefoil_concordance_genus_is_one():
     found = bounds.smooth_concordance_genus(knots.from_name("3_1"), validate="off")
     assert found.least == 1 and found.greatest == 1 and found.settled  # g_4 below, Seifert genus above
+
+
+def test_double_cover_homology_cyclic_detection():
+    assert bounds._double_cover_homology_is_cyclic(knots.from_name("3_1").pd_code)
+    assert not bounds._double_cover_homology_is_cyclic(knots.from_name("8_18").pd_code)  # Z/3 + Z/15
+
+
+def test_the_montesinos_obstruction_bounds_the_unknotting_number_below():
+    # 8_18 has non-cyclic double-cover homology, so its unknotting number is at least two.
+    found = bounds.unknotting_number(knots.from_name("8_18"), validate="off")
+    assert found.least >= 2
+    assert any("double branched cover" in bound.theorem for bound in found.below)
