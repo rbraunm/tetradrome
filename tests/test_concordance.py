@@ -146,7 +146,7 @@ from tetradrome.concordance import slice_status
 def test_slice_status_rules_out_the_trefoil():
     verdict = slice_status(knots.from_name("3_1"), validate="off")
     assert verdict.topologically_slice is False and verdict.smoothly_slice is False
-    assert "signature" in verdict.obstructed_by
+    assert "signature_function" in verdict.obstructed_by
 
 
 def test_slice_status_is_undetermined_for_a_slice_knot():
