@@ -59,3 +59,71 @@ class RBGLink:
         return (self.first_homology_is_Z()
                 and self.recovers_sphere((_R, _G))
                 and self.recovers_sphere((_R, _B)))
+
+
+def _apply_event(names: list, event: tuple) -> None:
+    kind = event[0]
+    if kind == "cup":
+        names[event[1]:event[1]] = [event[2]] * 2
+    elif kind == "cap":
+        del names[event[1]:event[1] + 2]
+    else:  # a crossing swaps the two strand names
+        i = event[1]
+        names[i], names[i + 1] = names[i + 1], names[i]
+
+
+def k_g_pd(below: list, above: list, low: int, high: int, removed: int, r: int):
+    """The PD code of K_G = psi_G(G) for a special RBG link given by a B-flat strand diagram.
+
+    The link is R u B u G with B a disk (band) crossing the strands from ``low`` to ``high`` and R
+    the single strand at index ``removed``. ``below`` and ``above`` are the cup/cap/crossing events
+    beneath and above the disk, each ``("cup", at, name)``, ``("cap", at)`` or ``("x", at, sign)``.
+    Surgering R by ``r`` and B by 0 carries G to K_G: R is widened to n = (high - low) parallel
+    copies, the band is cut and regrued across them, and r full twists are run through the copies.
+    """
+    from ..diagrams.plat import PlatBuilder
+
+    left, right = removed - low, high - removed
+    n = left + right
+    width = {"R": n, "G": 1}
+    names: list = []
+    builder = PlatBuilder()
+
+    def start(position: int) -> int:
+        return sum(width[name] for name in names[:position])
+
+    events = [("cup", 0, "R"), *below, ("disk",), *above, ("cap", 0)]
+    for event in events:
+        kind = event[0]
+        if kind == "cup":
+            at = start(event[1])
+            for copy in range(width[event[2]]):
+                builder.cup(at + copy)
+            _apply_event(names, event)
+        elif kind == "cap":
+            at, wide = start(event[1]), width[names[event[1]]]
+            for copy in range(wide - 1, -1, -1):
+                builder.cap(at + copy)
+            _apply_event(names, event)
+        elif kind == "x":
+            at = start(event[1])
+            wide, other = width[names[event[1]]], width[names[event[1] + 1]]
+            for over in range(wide - 1, -1, -1):
+                for under in range(other):
+                    builder.cross(at + over + under, event[2])
+            _apply_event(names, event)
+        else:  # the disk: cut the band across R's copies, regrue it, and twist R by r
+            at = start(low)
+            for i in range(left):
+                builder.cap(at + left - 1 - i)
+            for i in range(right):
+                builder.cap(at + right - 1 - i)
+            for i in range(left):
+                builder.cup(at + i)
+            for i in range(right):
+                builder.cup(at + 2 * left + i)
+            first = start(removed)
+            for _ in range(abs(r) * n):
+                for i in range(n - 1):
+                    builder.cross(first + i, 1 if r > 0 else -1)
+    return builder.pd()
