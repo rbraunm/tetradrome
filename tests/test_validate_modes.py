@@ -67,7 +67,7 @@ def test_off_skips_all_validators_but_keeps_full_provenance():
     assert not result.validation.is_validated
     assert result.validation.verdict("knotinfo") == "not_run"
     assert result.provenance.backend == "tetradrome-native"
-    assert result.provenance.method == "seifert_form_from_braid"
+    assert result.provenance.method == "seifert_form"
     assert dict(result.provenance.library_versions)["python"]
 
 

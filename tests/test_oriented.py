@@ -4,7 +4,7 @@
 import pytest
 
 from tetradrome import knots
-from tetradrome.diagrams import seifert_structure
+from tetradrome.diagrams import OrientedDiagram
 
 # Alternating, so Seifert's algorithm gives the least genus.
 GENUS_CASES = [
@@ -22,16 +22,16 @@ GENUS_CASES = [
 @pytest.mark.parametrize("name,genus", GENUS_CASES)
 def test_seifert_genus_matches_known(name, genus):
     k = knots.from_name(name)
-    s = seifert_structure(k.pd_code)
+    s = OrientedDiagram.from_pd(k.pd_code)
     assert s.genus == genus
 
 
 def test_trefoil_structure():
-    s = seifert_structure(knots.from_name("3_1").pd_code)
+    s = OrientedDiagram.from_pd(knots.from_name("3_1").pd_code)
     assert s.seifert_circles == 2
-    assert s.crossing_signs == (1, 1, 1)
+    assert s.signs == (1, 1, 1)
 
 
 def test_malformed_pd_raises():
     with pytest.raises(ValueError):
-        seifert_structure(((1, 2, 4, 3), (3, 4, 2, 1)))
+        OrientedDiagram.from_pd(((1, 2, 4, 3), (3, 4, 2, 1)))

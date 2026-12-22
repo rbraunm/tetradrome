@@ -8,19 +8,14 @@ import itertools
 from collections import Counter
 
 from ..cube import resolve, states
-from ...diagrams import seifert_structure
+from ...diagrams import OrientedDiagram
 from ...diagrams.model import PDCode
 
 
 def crossing_counts(pd: PDCode) -> tuple[int, int]:
     """(n_plus, n_minus): positive and negative crossing counts, from the writhe."""
-    n = len(pd)
-    w = seifert_structure(pd).writhe
-    # n+ + n- = n,  n+ - n- = w.
-    if (n + w) % 2:
-        raise ValueError(f"writhe {w} and crossing count {n} have mismatched parity.")
-    n_plus = (n + w) // 2
-    return n_plus, n - n_plus
+    signs = OrientedDiagram.from_pd(pd).signs
+    return signs.count(1), signs.count(-1)
 
 
 def enhanced_generators(pd: PDCode):

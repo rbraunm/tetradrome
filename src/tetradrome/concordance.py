@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""What a knot's invariants say about the surfaces it can bound in the 4-ball.
+
+A nonzero obstruction shows that a knot is not slice. That every one vanishes shows nothing.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from typing import Any
+
+from . import invariants
+from .algebra.factoring import factored
+from .backends import knotinfo_backend
+from .diagrams import NormalizedDiagram
+from .errors import TetradromeError
+
+_USED = ("alexander_polynomial", "arf_invariant", "signature_function", "rasmussen_s",
+         "ozsvath_szabo_tau", "nu", "epsilon")
+
+
+@dataclass(frozen=True)
+class Obstruction:
+    """One condition a slice knot meets, and whether this knot meets it."""
+
+    name: str
+    category: str  # "topological" | "smooth": the sliceness it is a condition for
+    value: Any
+    obstructs: bool
+    four_genus_at_least: int  # in the same category
+    theorem: str  # what a slice knot satisfies, and whose result that is
+    results: tuple = field(repr=False)  # the InvariantResults it is read from
+
+
+@dataclass(frozen=True)
+class ObstructionProfile:
+    knot: str
+    obstructions: tuple[Obstruction, ...]
+    # KnotInfo's 4-genera as (least, greatest), or None: shown beside the bounds, never as one.
+    tabulated_topological: tuple[int, int] | None
+    tabulated_smooth: tuple[int, int] | None
+
+    @property
+    def topological_four_genus_at_least(self) -> int:
+        return max(o.four_genus_at_least for o in self.obstructions
+                   if o.category == "topological")
+
+    @property
+    def smooth_four_genus_at_least(self) -> int:
+        """A locally flat surface may be rougher than a smooth one, so both kinds count."""
+        return max(o.four_genus_at_least for o in self.obstructions)
+
+    @property
+    def all_vanish(self) -> bool:
+        return not any(o.obstructs for o in self.obstructions)
+
+
+def satisfies_fox_milnor(alexander) -> bool:
+    """Whether the polynomial is f(t) f(1/t) up to a unit."""
+    def reciprocal(factor):
+        turned = factor[::-1]
+        return turned if turned[-1] > 0 else [-c for c in turned]
+
+    # Other factors come in reciprocal pairs, because the polynomial is symmetric.
+    return all(times % 2 == 0 for factor, times in factored(alexander)
+               if reciprocal(factor) == factor)
+
+
+def _tabulated(knot: NormalizedDiagram, column: str):
+    if knot.identity is None:
+        return None
+    raw = str(knotinfo_backend.lookup(knot.identity).get(column) or "").strip()
+    if not raw:
+        return None
+    value = ast.literal_eval(raw)
+    return (value, value) if isinstance(value, int) else (min(value), max(value))
+
+
+def obstruction_profile(knot: NormalizedDiagram, validate: str = "strict") -> ObstructionProfile:
+    """Every obstruction Tetradrome computes, from validated invariants."""
+    results = invariants.compute_all(knot, _USED, validate=validate)
+    value = {name: result.value for name, result in results.items()}
+    s, tau, nu, epsilon = (value[name] for name in ("rasmussen_s", "ozsvath_szabo_tau", "nu",
+                                                    "epsilon"))
+    # nu(-K) = tau(-K) + 1 exactly when epsilon(-K) = -1.
+    mirror_nu = -tau + (epsilon == 1)
+    tristram = max((abs(point.after) for point in value["signature_function"]), default=0) // 2
+    square = satisfies_fox_milnor(value["alexander_polynomial"])
+
+    def entry(name, category, shown, obstructs, bound, theorem, *used):
+        return Obstruction(name, category, shown, obstructs, bound, theorem,
+                           tuple(results[u] for u in used))
+
+    obstructions = (
+        entry("fox_milnor", "topological", square, not square, int(not square),
+              "the Alexander polynomial of a slice knot is f(t) f(1/t) (Fox-Milnor)",
+              "alexander_polynomial"),
+        entry("arf_invariant", "topological", value["arf_invariant"], value["arf_invariant"] != 0,
+              value["arf_invariant"], "a slice knot has Arf invariant 0 (Robertello)",
+              "arf_invariant"),
+        entry("signature_function", "topological", 2 * tristram, tristram > 0, tristram,
+              "|sigma(w)| <= 2 g_4 away from the roots of the Alexander polynomial "
+              "(Murasugi, Levine, Tristram)", "signature_function"),
+        entry("rasmussen_s", "smooth", s, s != 0, abs(s) // 2, "|s| <= 2 g_4 (Rasmussen)",
+              "rasmussen_s"),
+        entry("ozsvath_szabo_tau", "smooth", tau, tau != 0, abs(tau),
+              "|tau| <= g_4 (Ozsvath-Szabo)", "ozsvath_szabo_tau"),
+        entry("nu", "smooth", (nu, mirror_nu), max(nu, mirror_nu) > 0, max(nu, mirror_nu, 0),
+              "nu(K) <= g_4 and nu(-K) <= g_4 (Ozsvath-Szabo)", "nu", "ozsvath_szabo_tau",
+              "epsilon"),
+        entry("epsilon", "smooth", epsilon, epsilon != 0, int(epsilon != 0),
+              "a slice knot has epsilon 0 (Hom)", "epsilon"),
+    )
+    profile = ObstructionProfile(
+        results["rasmussen_s"].knot, obstructions,
+        _tabulated(knot, "topological_four_genus"), _tabulated(knot, "smooth_four_genus"))
+    for bound, tabulated, kind in (
+            (profile.topological_four_genus_at_least, profile.tabulated_topological, "topological"),
+            (profile.smooth_four_genus_at_least, profile.tabulated_smooth, "smooth")):
+        if tabulated is not None and bound > tabulated[1]:
+            raise TetradromeError(f"{profile.knot}: the {kind} 4-genus is at least {bound} by these "
+                                  f"invariants and at most {tabulated[1]} in KnotInfo.")
+    return profile

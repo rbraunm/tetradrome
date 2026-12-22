@@ -31,7 +31,7 @@ A result with no validation path is a bug.
 
 | Claim | Evidence |
 |---|---|
-| Determinant, signature, Alexander, Conway, Arf | KnotInfo, including the knots with trivial Alexander polynomial; off-table torus knots; Regina, SageMath |
+| Determinant, signature, Alexander, Conway, Arf | the diagram's Seifert matrix and a braid's give the same; KnotInfo, including the knots with trivial Alexander polynomial; off-table torus knots; Regina, SageMath |
 | Signature function | KnotInfo's breaks to ten places, values and nullities, repeated roots included; SageMath by sampling |
 | Braiding a diagram | the closure has the diagram's Jones polynomial and writhe |
 | Jones | KnotInfo through 11 crossings; Regina, SageMath |

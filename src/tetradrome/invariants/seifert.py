@@ -8,6 +8,7 @@ from fractions import Fraction
 
 from ..algebra import integer_matrices
 from ..algebra.integer_matrices import Matrix, hermite, identity, kernel, product, transpose
+from ..diagrams import OrientedDiagram
 
 
 def seifert_matrix_from_braid(braid) -> Matrix:
@@ -66,6 +67,70 @@ def seifert_matrix_from_braid(braid) -> Matrix:
             m[a][b], m[b][a] = mij, mji
 
     return m
+
+
+def seifert_matrix_from_pd(pd) -> Matrix:
+    """Seifert matrix of the surface Seifert's algorithm makes from a reduced diagram.
+
+    The Seifert circles cut the sphere into regions. Each region's bands and the discs beside it are
+    a flat surface, with the loops around its faces, all but one, as a basis; the whole surface is
+    their Murasugi sum along the discs.
+    """
+    diagram = OrientedDiagram.from_pd(pd)
+    size = len(diagram.faces)
+    full = [[0] * size for _ in range(size)]
+    region = list(range(size))
+
+    def find(face):
+        while region[face] != face:
+            face = region[face]
+        return face
+
+    halves = [0] * size
+    ahead, behind = [], []
+    for crossing, sign in zip(diagram.crossings, diagram.signs):
+        # Both strands pointing up, the band joins a left strand to a right one, between the face
+        # ahead and the face behind.
+        left_out, right_in = (2, 0) if sign > 0 else (3, 1)
+        ahead.append(diagram.face_on[crossing[left_out], False])
+        behind.append(diagram.face_on[crossing[right_in], True])
+        halves[ahead[-1]] -= sign
+        halves[behind[-1]] -= sign
+        full[ahead[-1]][behind[-1]] += (sign + 1) // 2
+        full[behind[-1]][ahead[-1]] += (sign - 1) // 2
+        region[find(ahead[-1])] = find(behind[-1])
+    for face, count in enumerate(halves):
+        full[face][face] += count // 2
+
+    for name in set(diagram.circle.values()):
+        # Along the circle, the bands on its left and on its right, and the face beside each gap.
+        arc, place = name, 0
+        bands: dict = {True: [], False: []}
+        while True:
+            index, position = diagram.head[arc]
+            # The strand on the right, going up, has the band on its left.
+            on_right = (position == 0) == (diagram.signs[index] > 0)
+            bands[on_right].append((place, arc))
+            arc, place = diagram.after_smoothing(arc), place + 1
+            if arc == name:
+                break
+        chords = {}
+        for on_left, met in bands.items():
+            chords[on_left] = []
+            for (start, _), (stop, before) in zip(met, met[1:] + met[:1]):
+                face = diagram.face_on[before, on_left]
+                # A loop keeps its face on the left, so it runs back along a circle on its right.
+                chords[on_left].append((face, start, stop) if on_left else (face, stop, start))
+
+        def within(point, start, stop):
+            return 0 < (point - start) % place < (stop - start) % place
+
+        for one, p, q in chords[True]:
+            for other, r, s in chords[False]:
+                full[one][other] -= within(r, p, q) - within(s, p, q)
+
+    kept = [face for face in range(size) if find(face) != face]
+    return [[full[a][b] for b in kept] for a in kept]
 
 
 def nonsingular(seifert: Matrix) -> Matrix:

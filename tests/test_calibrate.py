@@ -18,12 +18,16 @@ _KINDS = [
     "floer.tau_rank",
     "floer.tau_slice",
     "invariant.alexander_polynomial",
+    "invariant.alexander_polynomial_by_braid",
     "invariant.arf_invariant",
+    "invariant.arf_invariant_by_braid",
     "invariant.bar_natan_scan_q",
     "invariant.bordered_complex",
     "invariant.bordered_hfk_hat",
     "invariant.conway_polynomial",
+    "invariant.conway_polynomial_by_braid",
     "invariant.determinant",
+    "invariant.determinant_by_braid",
     "invariant.kauffman_bracket",
     "invariant.khovanov_cube_f2",
     "invariant.khovanov_cube_q",
@@ -35,7 +39,9 @@ _KINDS = [
     "invariant.reduced_khovanov_scan_q",
     "invariant.reduced_khovanov_scan_z",
     "invariant.signature",
+    "invariant.signature_by_braid",
     "invariant.signature_function",
+    "invariant.signature_function_by_braid",
 ]
 
 

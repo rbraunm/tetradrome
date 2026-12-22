@@ -129,6 +129,9 @@ _ENGINES = {
     "rasmussen_s": {"scan": ("bar_natan_scan_q", "bar_natan_scan_q", _itself),
                     "cube": ("lee_quantum_filtration", "lee_quantum_filtration", _itself)},
     "jones_polynomial": {"cube": ("kauffman_bracket", "kauffman_bracket", _itself)},
+    **{invariant: {"diagram": (invariant, "seifert_form", _itself),
+                   "braid": (f"{invariant}_by_braid", "seifert_form_by_braid", _itself)}
+       for invariant in _SEIFERT},
 }
 ENGINES = ("auto", *dict.fromkeys(engine for engines in _ENGINES.values() for engine in engines))
 
@@ -138,9 +141,12 @@ _SEIFERT_ENTRY_BYTES = 256
 
 
 def _seifert_run(inputs, deps):
-    invariant, pd_code, braid = inputs
-    word = braid_from_pd(pd_code) if braid is None else braid
-    return _SEIFERT[invariant](seifert.nonsingular(seifert.seifert_matrix_from_braid(word)))
+    invariant, pd_code, by_braid = inputs
+    if by_braid:
+        matrix = seifert.seifert_matrix_from_braid(braid_from_pd(pd_code))
+    else:
+        matrix = seifert.seifert_matrix_from_pd(reduced(pd_code))
+    return _SEIFERT[invariant](seifert.nonsingular(matrix))
 
 
 def _cube_run(inputs, deps):
@@ -163,10 +169,12 @@ def _job(name: str, run, inputs, cost: float, working_bytes: int) -> Job:
     )
 
 
-def _seifert_job(invariant: str, knot: NormalizedDiagram) -> Job:
-    # Braiding a diagram about doubles its crossings, and the Seifert matrix is no wider.
-    size = len(knot.braid) if knot.braid is not None else 2 * len(knot.pd_code)
-    return _job(invariant, _seifert_run, (invariant, knot.pd_code, knot.braid),
+def _seifert_job(calculation: str, pd_code) -> Job:
+    invariant = calculation.removesuffix("_by_braid")
+    by_braid = calculation != invariant
+    # The matrix is narrower than the diagram has crossings; braiding about doubles those.
+    size = len(pd_code) * (2 if by_braid else 1)
+    return _job(calculation, _seifert_run, (invariant, pd_code, by_braid),
                 cost=float(size ** 3), working_bytes=size * size * _SEIFERT_ENTRY_BYTES)
 
 
@@ -187,11 +195,15 @@ def _morse_job(calculation: str, morse) -> Job:
 _BENCHMARK_KNOT = "6_2"
 
 
+def _seifert_calculations() -> list[str]:
+    return [invariant + route for invariant in _SEIFERT for route in ("", "_by_braid")]
+
+
 def benchmark(run) -> None:
     """Every one-job calculation on one knot, for ``tetradrome.calibrate``."""
     knot = build.from_name(_BENCHMARK_KNOT)
     morse = morse_diagram(reduced(knot.pd_code))
-    jobs = [_seifert_job(invariant, knot) for invariant in _SEIFERT]
+    jobs = [_seifert_job(calculation, knot.pd_code) for calculation in _seifert_calculations()]
     jobs += [_cube_job(calculation, knot.pd_code) for calculation in _CUBE]
     jobs += [_morse_job(calculation, morse) for calculation in _MORSE]
     for job in jobs:
@@ -200,7 +212,7 @@ def benchmark(run) -> None:
 
 def supported() -> list[str]:
     """Every invariant name compute() accepts."""
-    return sorted([*_SEIFERT, *_ENGINES])
+    return sorted(_ENGINES)
 
 
 def _numerical_libraries() -> tuple[str, ...]:
@@ -212,12 +224,12 @@ def _numerical_libraries() -> tuple[str, ...]:
 def _engine_for(invariant: str, engine: str) -> str:
     if engine not in ENGINES:
         raise ValueError(f"engine must be one of {ENGINES}, got {engine!r}.")
-    engines = list(_ENGINES.get(invariant, ()))
+    engines = list(_ENGINES[invariant])
     if engine == "auto":
-        return engines[0] if engines else "auto"
+        return engines[0]
     if engine not in engines:
-        have = ", ".join(engines) if engines else "the Seifert form alone"
-        raise ValueError(f"the {engine} engine does not compute {invariant}; it comes from: {have}.")
+        raise ValueError(f"the {engine} engine does not compute {invariant}; it comes from: "
+                         f"{', '.join(engines)}.")
     return engine
 
 
@@ -227,14 +239,13 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     chosen = _engine_for(invariant, engine)
     diagram_input = "braid_word" if knot.source_notation == "braid_word" else "pd_code"
 
-    if invariant in _SEIFERT:
-        return Plan(invariant, "seifert_form_from_braid", diagram_input,
-                    job=_seifert_job(invariant, knot), read=_itself)
-
     calculation, method, read = _ENGINES[invariant][chosen]
     choice = None
     if len(_ENGINES[invariant]) > 1:
         choice = "automatic" if engine == "auto" else "named"
+    if invariant in _SEIFERT:
+        return Plan(invariant, method, diagram_input, job=_seifert_job(calculation, knot.pd_code),
+                    read=read, engine_choice=choice)
     if calculation in _CUBE:
         return Plan(invariant, method, diagram_input, job=_cube_job(calculation, knot.pd_code),
                     read=read, engine_choice=choice,

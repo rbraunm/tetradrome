@@ -29,7 +29,7 @@ def test_determinant_and_signature_match_knotinfo(name, det, sig):
     assert s.validation.verdict("knotinfo") == "pass"
     assert d.validation.is_validated and s.validation.is_validated
     assert d.provenance.backend == "tetradrome-native"
-    assert d.provenance.method == "seifert_form_from_braid"
+    assert d.provenance.method == "seifert_form"
 
 
 @pytest.mark.parametrize("name", ["3_1", "4_1", "5_2", "6_2", "7_4"])

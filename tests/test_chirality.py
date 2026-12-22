@@ -5,7 +5,7 @@ import pytest
 
 from tetradrome import knots
 from tetradrome.backends import knotinfo_backend as ki
-from tetradrome.diagrams import seifert_structure
+from tetradrome.diagrams import OrientedDiagram
 from tetradrome.diagrams.braid_closure import pd_from_braid
 from tetradrome.diagrams.morse import morse_diagram
 from tetradrome.diagrams.reduction import reduced
@@ -36,8 +36,8 @@ def test_s_tau_and_signature_agree_on_alternating_knots(name):
 @pytest.mark.parametrize("word", [[1, 1, 1], [1, 1, 1, 1, 1], [1, 2, 1, 2, 1, 2, 1, 2]])
 def test_a_positive_braid_has_positive_crossings_and_s_twice_the_genus(word):
     pd = pd_from_braid(word)
-    structure = seifert_structure(pd)
-    assert set(structure.crossing_signs) == {1}
+    structure = OrientedDiagram.from_pd(pd)
+    assert set(structure.signs) == {1}
     strands = max(word) + 1
     assert rasmussen_s(pd) == len(word) - strands + 1 == 2 * structure.genus
 

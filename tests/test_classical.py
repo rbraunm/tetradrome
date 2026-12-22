@@ -10,7 +10,9 @@ import pytest
 from tetradrome import invariants, knots
 from tetradrome.algebra import integer_matrices, real_roots
 from tetradrome.backends import knotinfo_backend as ki
+from tetradrome.diagrams import OrientedDiagram
 from tetradrome.diagrams.braiding import braid_from_pd
+from tetradrome.diagrams.reduction import reduced
 from tetradrome.invariants import seifert
 from tetradrome.invariants.signature_function import signature_function
 
@@ -20,7 +22,7 @@ REPEATED = ["8_10", "8_18", "8_20", "9_24", "10_123", "12a_166"]
 
 
 def _matrix(name):
-    return seifert.seifert_matrix_from_braid(braid_from_pd(knots.from_name(name).pd_code))
+    return seifert.seifert_matrix_from_pd(reduced(knots.from_name(name).pd_code))
 
 
 @pytest.fixture
@@ -71,6 +73,21 @@ def test_the_nonsingular_matrix_has_the_same_invariants(name):
     assert not small or integer_matrices.determinant(small)
     for read in (seifert.determinant, seifert.signature, seifert.alexander_polynomial):
         assert read(small) == read(full)
+
+
+@pytest.mark.parametrize("name", SMALL + REPEATED + ["9_46", "10_161", "11n_34", "13n_1221"])
+def test_the_diagram_s_surface_and_a_braid_s_give_the_same_knot(name):
+    pd = knots.from_name(name).pd_code
+    direct = seifert.seifert_matrix_from_pd(reduced(pd))
+    diagram = OrientedDiagram.from_pd(reduced(pd))
+    assert len(direct) == 2 * diagram.genus
+    skew = [[x - y for x, y in zip(row, column)]
+            for row, column in zip(direct, integer_matrices.transpose(direct))]
+    assert integer_matrices.determinant(skew) == 1
+    braided = seifert.nonsingular(seifert.seifert_matrix_from_braid(braid_from_pd(pd)))
+    small = seifert.nonsingular(direct)
+    for read in (seifert.alexander_polynomial, seifert.signature, signature_function):
+        assert read(small) == read(braided)
 
 
 def test_the_conway_knot_s_seifert_form_is_trivial():

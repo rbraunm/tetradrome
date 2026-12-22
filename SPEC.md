@@ -99,7 +99,7 @@ docs/             engines, scheduler, conventions, validation, how the bordered 
 class Provenance:
     backend: str                  # "tetradrome-native"
     backend_version: str
-    method: str                   # "seifert_form_from_braid" | "kauffman_bracket" | "khovanov_scan_f2" | "khovanov_scan_q"
+    method: str                   # "seifert_form" | "seifert_form_by_braid" | "kauffman_bracket" | "khovanov_scan_f2" | "khovanov_scan_q"
                                   # | "khovanov_scan_z" | "khovanov_scan_z_width"
                                   # | "reduced_khovanov_scan_f2" | "..._q" | "..._z"
                                   # | "bar_natan_scan_q" | "khovanov_cube_f2" | "khovanov_cube_q"
@@ -258,6 +258,7 @@ import tetradrome as td
 td.knots.from_name(name)                      # "K11n34", "4_1"
 td.knots.from_pd(pd_code, identity=None)
 td.knots.from_braid(word, identity=None)      # off-table input
+td.knots.braid_word(knot)                     # a braid whose closure is the knot
 td.invariants.supported()                     # the names compute() accepts
 td.invariants.compute(knot, invariant, validate="strict", engine="auto") -> InvariantResult
 td.invariants.compute_all(knot, invariants=None, validate="strict") -> dict[str, InvariantResult]
@@ -270,6 +271,7 @@ an invariant it does not compute raises.
 |---|---|
 | HFK-hat, three-genus, fibredness, τ | `"bordered"`, `"grid"` |
 | Khovanov over F2 and ℚ, *s* | `"scan"`, `"cube"` |
+| determinant, signature, signature function, Alexander, Conway, Arf | `"diagram"`, `"braid"` |
 
 `compute_all` runs its calculations as one graph, and invariants read from one calculation share it:
 HFK-hat gives three-genus and fibredness, and the complex over F2[U, V]/(UV) gives τ, ν, ε and the

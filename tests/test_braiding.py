@@ -5,7 +5,8 @@ import pytest
 from tetradrome import knots
 from tetradrome.backends import knotinfo_backend as ki
 from tetradrome.diagrams.braid_closure import pd_from_braid
-from tetradrome.diagrams.braiding import _oriented, braid_from_pd
+from tetradrome.diagrams import OrientedDiagram
+from tetradrome.diagrams.braiding import braid_from_pd
 from tetradrome.diagrams.reduction import reduced
 from tetradrome.invariants.jones import jones_polynomial
 
@@ -19,7 +20,7 @@ def test_the_braid_closes_to_the_knot(name):
     if len(word) <= 13:
         assert jones_polynomial(pd_from_braid(word)) == jones_polynomial(pd)
     writhe = sum(1 if generator > 0 else -1 for generator in word)
-    assert writhe == sum(_oriented(reduced(pd)).signs)
+    assert writhe == OrientedDiagram.from_pd(reduced(pd)).writhe
 
 
 @pytest.mark.parametrize("name", ["6_1", "8_1", "9_35", "10_123"])

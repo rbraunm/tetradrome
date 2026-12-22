@@ -50,10 +50,12 @@ FRONT ENDS (one per theory)
   narrow. Khovanov's theory sets x² = 0. With x² = hx over a field the finished complex is free over
   F[h] plus torsion, and the one free generator of the reduced theory sits in q-degree *s*. Cutting
   the knot open at the last maximum and setting the dot there to zero gives the reduced theory.
-- **The Seifert-form engine** is outside this. A diagram is braided by Vogel's algorithm
-  (`diagrams/braiding.py`), Collins's formula gives the Seifert matrix of the closure, and a
-  singular matrix is cut down to a nonsingular S-equivalent one, which every invariant is read
-  from. The signature function is exact: its breaks are roots of the Alexander polynomial,
+- **The Seifert-form engine** is outside this. The Seifert circles cut the
+  sphere into regions. The bands and discs of one region make a flat surface, with the loops around
+  its faces as a basis; Seifert's surface is their Murasugi sum, so every entry of its matrix is read
+  off crossings and chords. `engine="braid"` goes another way: Vogel's algorithm
+  (`diagrams/braiding.py`) and Collins's formula for a braid. A singular matrix is cut down to a
+  nonsingular S-equivalent one, which every invariant is read from. The signature function is exact: its breaks are roots of the Alexander polynomial,
   isolated by Sturm sequences, and its value at a repeated root comes from the signs of the
   form's characteristic polynomial there.
 - **Morse presentations** (`diagrams/morse.py`). The scanning and bordered engines cost about
@@ -81,6 +83,7 @@ src/tetradrome/
     sweeping.py, morse.py a narrow Morse presentation
     braid_closure.py      a braid's closure as a PD code
     braiding.py           a braid whose closure is a given knot (Vogel)
+    oriented.py           crossing signs, faces, Seifert circles
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
     signature_function.py the Levine-Tristram signature function

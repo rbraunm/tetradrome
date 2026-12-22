@@ -4,7 +4,7 @@
 import pytest
 
 from tetradrome import knots
-from tetradrome.diagrams import seifert_structure
+from tetradrome.diagrams import OrientedDiagram
 from tetradrome.engines import khovanov
 from tetradrome.invariants import jones
 
@@ -49,4 +49,4 @@ def test_crossing_counts_sum_to_n_and_match_writhe():
     pd = knots.from_name("5_2").pd_code
     n_plus, n_minus = khovanov.crossing_counts(pd)
     assert n_plus + n_minus == len(pd)
-    assert n_plus - n_minus == seifert_structure(pd).writhe
+    assert n_plus - n_minus == OrientedDiagram.from_pd(pd).writhe

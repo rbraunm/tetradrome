@@ -4,7 +4,7 @@
 """The Jones polynomial, via the Kauffman bracket over the resolution cube."""
 from __future__ import annotations
 
-from ..diagrams import seifert_structure
+from ..diagrams import OrientedDiagram
 from ..diagrams.model import PDCode
 from ..engines import cube
 
@@ -82,7 +82,7 @@ def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
         return (0, (1,))
 
     bracket = kauffman_bracket(pd)
-    w = seifert_structure(pd).writhe
+    w = OrientedDiagram.from_pd(pd).writhe
 
     sign = -1 if w % 2 else 1
     f: _ALaurent = {}
