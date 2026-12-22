@@ -144,3 +144,23 @@ def test_later_use_loads_without_measuring(first_use, machine, monkeypatch, capl
     with caplog.at_level(logging.INFO, logger="tetradrome.calibrate"):
         assert calibrate.ensure(Calibration(), machine) == figures
     assert caplog.records == []
+
+
+from tetradrome.scheduler import Machine, NumaNode
+
+
+def _four_core_machine():
+    return Machine(nodes=(NumaNode(0, frozenset({0, 1, 2, 3}), 1 << 30),), gpus=(),
+                   mem_cap_bytes=1 << 30)
+
+
+def test_load_per_core_divides_the_one_minute_average_by_the_cores(monkeypatch):
+    monkeypatch.setattr(calibrate.os, "getloadavg", lambda: (8.0, 4.0, 2.0), raising=False)
+    assert calibrate._load_per_core(_four_core_machine()) == 2.0
+
+
+def test_load_per_core_is_none_where_the_average_cannot_be_read(monkeypatch):
+    def unavailable():
+        raise OSError("not supported")
+    monkeypatch.setattr(calibrate.os, "getloadavg", unavailable, raising=False)
+    assert calibrate._load_per_core(_four_core_machine()) is None

@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib
 import logging
 import math
+import os
 import statistics
 import sys
 import time
@@ -219,6 +220,21 @@ def measure(machine) -> dict:
     }
 
 
+# Above this one-minute load average per core, other work is already using the cores the benchmark
+# wants, so its figures (especially the shared-core sibling factors) come out skewed.
+_BUSY_LOAD_PER_CORE = 0.5
+
+
+def _load_per_core(machine) -> float | None:
+    """The one-minute load average divided by the cores, or None where it cannot be read."""
+    try:
+        one_minute = os.getloadavg()[0]
+    except (OSError, AttributeError):  # getloadavg is POSIX-only
+        return None
+    cores = sum(len(node.cores) for node in machine.nodes)
+    return one_minute / cores if cores else None
+
+
 def ensure(calibration: Calibration, machine) -> dict:
     """Give ``calibration`` this machine's figures, measuring them first if none are current."""
     directory = calibration_store.store_directory()
@@ -227,6 +243,11 @@ def ensure(calibration: Calibration, machine) -> dict:
         logger.warning("Measuring how fast this machine runs each kind of job, because %s. This "
                        "is done once and kept; `python -m tetradrome.calibrate` repeats it.",
                        why_not)
+        load = _load_per_core(machine)
+        if load is not None and load > _BUSY_LOAD_PER_CORE:
+            logger.warning("the machine is under load (one-minute average %.2f per core); these "
+                           "figures may be skewed. Re-run `python -m tetradrome.calibrate` when it "
+                           "is idle.", load)
         started = time.perf_counter()
         figures = measure(machine)
         path = calibration_store.write(machine, directory, figures)
