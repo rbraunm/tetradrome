@@ -124,9 +124,11 @@ def test_first_use_measures_sharing_a_core_for_every_kind_where_cores_have_two_t
 def test_first_use_says_it_is_measuring_and_why(first_use):
     _, _, _, records = first_use
     notices = [record.getMessage() for record in records if record.levelno == logging.WARNING]
-    assert len(notices) == 2
-    assert "this machine has not been measured yet" in notices[0]
-    assert "python -m tetradrome.calibrate" in notices[0]
+    # A third notice, that the machine is under load, may ride along when it is; the first use must
+    # still say it is measuring and why, and that it measured.
+    measuring = [notice for notice in notices if "this machine has not been measured yet" in notice]
+    assert measuring and "python -m tetradrome.calibrate" in measuring[0]
+    assert any("Measured in" in notice for notice in notices)
 
 
 def test_first_use_keeps_its_figures_and_plans_with_them(first_use, machine):
