@@ -147,3 +147,22 @@ def test_route_accepts_a_complex_directly():
     cx = next(iter(khovanov.khovanov_complexes(knots.from_name("3_1").pd_code).values()))
     d = route_backend(cx, tiers.available_f2_backends())
     assert d.backend in ("bitint", "reference")
+
+
+from tetradrome.diagrams.reduction import reduced
+from tetradrome.engines.floer.grid_store import knot_grid
+from tetradrome.engines.floer.scheduling import histogram_graph
+from tetradrome.scheduler import InfeasibilityAxis, Machine, NumaNode, Scheduler
+
+
+def test_a_real_grid_too_large_for_the_cap_is_refused_before_any_slice_runs():
+    # A real grid's histogram, not a synthetic job: starve the machine and the slices are refused
+    # in pre-flight, so no grading's homology is ever computed.
+    grid = knot_grid(reduced(knots.from_name("6_2").pd_code)).grid
+    graph, _merge = histogram_graph(grid)
+    starved = Machine(nodes=(NumaNode(0, frozenset({0}), 1),), gpus=(), mem_cap_bytes=1)
+    report = Scheduler(starved).run(graph)
+    refused = [error for error in report.infeasible if error.job_key[0] == "hist_slice"]
+    assert refused, "the grid's histogram slices should be refused"
+    assert refused[0].gaps[0].axis is InfeasibilityAxis.EXCEEDS_RAM
+    assert not report.results   # nothing ran: no slice produced a grading's homology
