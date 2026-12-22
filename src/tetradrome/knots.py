@@ -23,7 +23,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "nakanishi_lower_bound", "positivity", "turaev_genus_bound", "whitehead_double",
 ]
 
 
@@ -49,6 +49,14 @@ def linking_numbers(knot: NormalizedDiagram) -> dict:
 def linking_matrix(knot: NormalizedDiagram) -> list:
     """The symmetric linking matrix; the diagonal is zero."""
     return _links.linking_matrix(knot.pd_code)
+
+
+def nakanishi_lower_bound(knot: NormalizedDiagram) -> int:
+    """A lower bound on the Nakanishi index of the knot, from its Alexander module over Q[t, 1/t]."""
+    from .diagrams.reduction import reduced
+    from .invariants import seifert
+
+    return seifert.nakanishi_lower_bound(seifert.seifert_matrix_from_pd(reduced(knot.pd_code)))
 
 
 def lee_homology(knot: NormalizedDiagram) -> dict:

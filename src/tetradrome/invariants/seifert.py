@@ -188,6 +188,26 @@ def _lagrange_coeffs(xs: list[int], ys: list[int]) -> list[Fraction]:
     return out
 
 
+def nakanishi_lower_bound(seifert: Matrix) -> int:
+    """A lower bound on the Nakanishi index: the generators of the Alexander module over Q[t, 1/t].
+
+    The number of invariant factors of ``t V - V^T`` over Q[t] that are not units of Q[t, 1/t].
+    It is at most the Nakanishi index (which counts generators over Z[t, 1/t]), and equal to it
+    when the rational module already needs that many.
+    """
+    from fractions import Fraction
+
+    from ..algebra.polynomial_smith import laurent_nonunit_count
+
+    v = nonsingular(seifert)
+    if not v:
+        return 0
+    size = len(v)
+    presentation = [[[Fraction(-v[j][i]), Fraction(v[i][j])] for j in range(size)]
+                    for i in range(size)]
+    return laurent_nonunit_count(presentation)
+
+
 def canonical_alexander(coeffs) -> tuple[int, ...]:
     """Canonical representative of a Laurent Alexander polynomial."""
     c = [int(v) for v in coeffs]

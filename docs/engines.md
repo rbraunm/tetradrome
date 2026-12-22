@@ -135,6 +135,7 @@ src/tetradrome/
     integer_matrices.py   Hermite and Smith forms, determinant, signature
     integral_complex.py   homology over the integers, with torsion
     real_roots.py         real roots of rational polynomials, isolated
+    polynomial_smith.py   invariant factors of a matrix over Q[t]
     memory.py             size and cost prediction
     gpu.py                GPU detection and VRAM budget
     tiers.py              reducer registry
