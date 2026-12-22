@@ -96,6 +96,7 @@ src/tetradrome/
     oriented.py           crossing signs, faces, Seifert circles
     codes.py              Gauss and Dowker-Thistlethwaite codes
     links.py              components, orientations and linking numbers of a link diagram
+    link_reduction.py     canonical labelling and reduction of a many-component diagram
     predicates.py         adequacy, Turaev genus bound, positivity of a diagram
     constructions.py      mirrors, connected sums, cables, Whitehead doubles
   invariants/

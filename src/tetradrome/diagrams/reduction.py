@@ -137,11 +137,16 @@ def relabellings(pd: PDCode) -> list:
 
 
 def reduced(pd: PDCode) -> PDCode:
-    """The knot's diagram without kinks or nugatory crossings, as its least code."""
+    """The diagram without kinks or nugatory crossings, as its least code.
+
+    A knot keeps its single-component canonical form; a link is reduced component-aware.
+    """
     crossings = [list(crossing) for crossing in pd]
     curves = _components(crossings)
     if curves != 1:
-        raise ValueError(f"the PD code describes a {curves}-component link, not a knot.")
+        from .link_reduction import reduced_link
+
+        return reduced_link(pd)
     crossings = [list(crossing) for crossing in relabellings(pd)[0]]
     while _remove_kink(crossings) or _remove_nugatory(crossings):
         pass
