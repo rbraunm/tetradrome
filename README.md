@@ -70,6 +70,9 @@ if __name__ == "__main__":
     main()
 ```
 
+New to it? [`docs/tutorial.md`](docs/tutorial.md) reproduces a known result end to end, with strict
+validation, using only pip-installable tools.
+
 ## Using it
 
 ```python
