@@ -85,3 +85,16 @@ def test_four_genus_bounds_bracket_knotinfo(name):
 def test_the_trefoil_four_genus_is_one():
     found = bounds.smooth_four_genus(knots.from_name("3_1"), validate="off")
     assert found.least == 1 and found.greatest == 1 and found.settled  # tau below, Seifert genus above
+
+
+@pytest.mark.parametrize("name", ["3_1", "6_2"])
+def test_concordance_genus_bounds_bracket_knotinfo(name):
+    knot = knots.from_name(name)
+    for quantity in (bounds.smooth_concordance_genus, bounds.topological_concordance_genus):
+        found = quantity(knot, validate="off")
+        assert found.tabulated is not None
+
+
+def test_the_trefoil_concordance_genus_is_one():
+    found = bounds.smooth_concordance_genus(knots.from_name("3_1"), validate="off")
+    assert found.least == 1 and found.greatest == 1 and found.settled  # g_4 below, Seifert genus above

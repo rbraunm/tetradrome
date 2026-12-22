@@ -132,6 +132,16 @@ def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
 
 
 def _four_genus(knot: NormalizedDiagram, category: str, column: str, validate: str) -> Bounded:
+    return _genus_below_obstructions(knot, category, f"{category} four-genus", column, validate)
+
+
+def _genus_below_obstructions(knot, category: str, quantity: str, column: str,
+                              validate: str) -> Bounded:
+    """A genus between the concordance obstructions below and the Seifert genus above.
+
+    The 4-genus and the concordance genus both sit here: a concordance-class representative's
+    Seifert surface pushed into the 4-ball shows g_4 <= g_c, and both are at most the Seifert genus.
+    """
     from .concordance import obstruction_profile
 
     profile = obstruction_profile(knot, validate)
@@ -140,8 +150,8 @@ def _four_genus(knot: NormalizedDiagram, category: str, column: str, validate: s
     below = [Bound(o.four_genus_at_least, o.theorem, o.results)
              for o in obstructions if o.four_genus_at_least > 0]
     seifert = invariants.compute(knot, "three_genus", validate=validate)
-    above = [Bound(seifert.value, "the 4-genus is at most the Seifert genus", (seifert,))]
-    return _bounded(knot, f"{category} four-genus", below, above, _integer(_column(knot, column)))
+    above = [Bound(seifert.value, "the genus is at most the Seifert genus", (seifert,))]
+    return _bounded(knot, quantity, below, above, _integer(_column(knot, column)))
 
 
 def smooth_four_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
@@ -156,3 +166,17 @@ def topological_four_genus(knot: NormalizedDiagram, validate: str = "strict") ->
     """The topological 4-genus, bounded below by the topological obstructions (signature, the
     Levine-Tristram signatures, Fox-Milnor, Arf) and above by the Seifert genus."""
     return _four_genus(knot, "topological", "topological_four_genus", validate)
+
+
+def smooth_concordance_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The smooth concordance genus: g_4 <= g_c <= g_3, so the 4-genus obstructions bound it below
+    and the Seifert genus above."""
+    return _genus_below_obstructions(knot, "smooth", "smooth concordance genus",
+                                     "smooth_concordance_genus", validate)
+
+
+def topological_concordance_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The topological concordance genus, between the topological obstructions and the Seifert
+    genus."""
+    return _genus_below_obstructions(knot, "topological", "topological concordance genus",
+                                     "topological_concordance_genus", validate)
