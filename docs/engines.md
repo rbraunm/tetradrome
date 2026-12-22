@@ -109,6 +109,7 @@ src/tetradrome/
     skein_polynomials.py  HOMFLY, Kauffman, Q
     calculations.py       what computes each invariant, and its jobs
     compute.py            compute, compute_all, compute_many, list_supported; validation, provenance
+    export.py             a result as JSON-serializable data for archiving
     reports.py            results tables, the obstruction and 4-genus reports, knot_report
   engines/
     cube.py               resolution cube: states, smoothings, circles

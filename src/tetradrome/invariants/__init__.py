@@ -3,7 +3,8 @@
 
 from .calculations import supported
 from .compute import compute, compute_all, compute_many, list_supported
+from .export import result_to_dict, result_to_json
 from .schema import InvariantResult, Provenance, ValidationStatus, ValidatorRecord
 
 __all__ = ["compute", "compute_all", "compute_many", "supported", "list_supported", "InvariantResult", "Provenance",
-           "ValidationStatus", "ValidatorRecord"]
+           "ValidationStatus", "ValidatorRecord", "result_to_dict", "result_to_json"]
