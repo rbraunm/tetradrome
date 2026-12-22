@@ -102,6 +102,21 @@ def thurston_bennequin(knot: NormalizedDiagram, validate: str = "strict") -> Bou
         int(listed.group(1)) if listed else None)
 
 
+def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """Lower bounds on the unknotting number from the signature and the Rasmussen s-invariant."""
+    results = invariants.compute_all(knot, ["signature", "rasmussen_s"], validate=validate)
+    signature, s = results["signature"].value, results["rasmussen_s"].value
+    below = [Bound((abs(signature) + 1) // 2,
+                   "|sigma| <= 2 u, so u >= ceil(|sigma| / 2) (a crossing change moves sigma by at "
+                   "most 2)", (results["signature"],))]
+    if s:
+        below.append(Bound((abs(s) + 1) // 2,
+                           "|s| <= 2 u (Rasmussen: a crossing change moves s by at most 2)",
+                           (results["rasmussen_s"],)))
+    return _bounded(knot, "unknotting number", below, [],
+                    _integer(_column(knot, "unknotting_number")))
+
+
 def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
     kauffman = invariants.compute(knot, "kauffman_polynomial", validate=validate)
     powers = [a for a, _ in kauffman.value]

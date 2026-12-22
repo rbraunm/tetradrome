@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import database_knotinfo
 import pytest
 
 from tetradrome import bounds, knots
@@ -53,3 +54,20 @@ def test_a_bound_past_the_tabulated_value_raises():
         bounds._bounded(knot, "n", [bounds.Bound(4, "a")], [bounds.Bound(3, "b")], None)
     with pytest.raises(TetradromeError, match="and 2 in KnotInfo"):
         bounds._bounded(knot, "n", [bounds.Bound(3, "a")], [], 2)
+
+
+@pytest.mark.parametrize("name,least", [
+    ("3_1", 1), ("5_1", 2), ("7_1", 3), ("8_19", 3), ("10_124", 4), ("4_1", 0)])
+def test_unknotting_number_lower_bound(name, least):
+    # u >= ceil(|sigma|/2), refined by |s|/2; all <= KnotInfo's unknotting number.
+    found = bounds.unknotting_number(knots.from_name(name), validate="off")
+    assert found.least == least
+
+
+def test_the_unknotting_bound_never_exceeds_knotinfo():
+    rows = {r["name"]: r for r in database_knotinfo.link_list() if isinstance(r, dict)}
+    for name in NAMES:
+        found = bounds.unknotting_number(knots.from_name(name), validate="off")
+        tabulated = str(rows[name].get("unknotting_number") or "").strip()
+        if tabulated.isdigit():
+            assert found.least <= int(tabulated), name
