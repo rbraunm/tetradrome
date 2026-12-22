@@ -76,7 +76,7 @@ no nugatory crossings.
 | Khovanov gradings | i = \|s\| − n₋, j = (#₊ − #₋) + \|s\| + n₊ − 2n₋, where \|s\| counts 1-smoothings | graded Euler characteristic of the cube = (q + q⁻¹) · V(q²) |
 | Crossing sign and smoothings | positive when the overstrand turns counterclockwise onto the understrand; the 0-smoothing of (a, b, c, d) joins a to b and c to d | a positive braid's closure has positive crossings and s = 2g; F2 and ℚ tables against KnotInfo |
 | Khovanov over F2 from KnotInfo | derived from the stored integral vector by universal coefficients | |
-| Lee complex | one complex graded by i and filtered by q; Lee homology has dimension 2 for a knot | checked on every calculation |
+| Lee complex | one complex graded by i and filtered by q; Lee homology has dimension 2^(components), so 2 for a knot | checked on every calculation |
 | Rasmussen *s* | over ℚ. From the scan, the q-degree of the free generator of reduced Bar-Natan homology; from the cube, s_min + 1, with s_max = s_min + 2 checked | equals KnotInfo's; s = 2τ = −signature on alternating knots; s(mirror) = −s; over F2 it is another invariant, and 14n19265 tells them apart. It is not 2τ in general: the 2-twisted positive Whitehead double of the trefoil has s = 2 and τ = 0 (Hedden-Ording) |
 | Odd Khovanov | the reduced theory; the unreduced one is two copies, at q ± 1. Mod 2 it is the reduced theory over F2 | KnotInfo's column, torsion included |
 | Reduced Khovanov | the unknot's is one class in (0, 0) | KnotInfo; over F2 the unreduced theory is two copies of it, at q ± 1 |

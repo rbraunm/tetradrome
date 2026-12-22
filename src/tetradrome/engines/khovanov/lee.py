@@ -72,3 +72,13 @@ def lee_homology(pd: PDCode) -> dict[int, int]:
     if not pd:
         return {0: 2}
     return rational_homology(lee_complex(pd))
+
+
+def lee_dimension_check(pd: PDCode, components: int) -> dict[int, int]:
+    """Lee homology ``{i: dim}`` over Q, verified to have total dimension ``2 ** components``."""
+    homology = lee_homology(pd)
+    total = sum(homology.values())
+    if total != 2 ** components:
+        raise ValueError(f"Lee homology has dimension {total}, not 2^{components} = "
+                         f"{2 ** components}: the diagram is not a {components}-component link.")
+    return homology

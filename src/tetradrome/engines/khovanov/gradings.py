@@ -13,8 +13,15 @@ from ...diagrams.model import PDCode
 
 
 def crossing_counts(pd: PDCode) -> tuple[int, int]:
-    """(n_plus, n_minus): positive and negative crossing counts, from the writhe."""
-    signs = OrientedDiagram.from_pd(pd).signs
+    """(n_plus, n_minus): positive and negative crossing counts, from the orientation.
+
+    A knot's PD is read directly; a link's, which does not meet the knot labelling convention, is
+    oriented by walking its components.
+    """
+    try:
+        signs = OrientedDiagram.from_pd(pd).signs
+    except ValueError:
+        signs = OrientedDiagram.from_link(pd).signs
     return signs.count(1), signs.count(-1)
 
 
