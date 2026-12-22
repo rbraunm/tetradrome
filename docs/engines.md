@@ -90,6 +90,8 @@ src/tetradrome/
     braid_closure.py      a braid's closure as a PD code
     braiding.py           a braid whose closure is a given knot (Vogel)
     oriented.py           crossing signs, faces, Seifert circles
+    codes.py              Gauss and Dowker-Thistlethwaite codes
+    constructions.py      mirrors, connected sums, cables, Whitehead doubles
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
     signature_function.py the Levine-Tristram signature function

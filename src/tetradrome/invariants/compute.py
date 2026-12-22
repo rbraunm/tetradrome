@@ -19,7 +19,6 @@ from .schema import InvariantResult, Provenance, ValidationStatus, ValidatorReco
 logger = logging.getLogger(__name__)
 
 _VALIDATE_MODES = ("strict", "soft", "off")
-_LABELS = {"name": "(name)", "pd": "(pd)", "braid_word": "(braid word)"}
 
 ValidateMode = Literal["strict", "soft", "off"]
 Engine = Literal["auto", "bordered", "grid", "scan", "cube", "diagram", "braid"]
@@ -164,7 +163,7 @@ def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> Inv
             )
 
     result = InvariantResult(
-        knot=knot.identity or _LABELS[knot.source_notation],
+        knot=knot.shown_as,
         invariant=invariant,
         value=value,
         provenance=Provenance(

@@ -14,9 +14,15 @@ class NormalizedDiagram:
     """A knot's PD code, the braid it was given as if it was, and how it was obtained."""
 
     pd_code: PDCode
-    source_notation: str  # how it entered: "name", "pd", "braid_word"
+    # how it entered: "name", "pd", "braid_word", "gauss", "dt", "construction"
+    source_notation: str
     identity: str | None = None
     braid: tuple[int, ...] | None = None
+    description: str | None = None
+
+    @property
+    def shown_as(self) -> str:
+        return self.identity or self.description or f"({self.source_notation.replace('_', ' ')})"
 
     @property
     def crossing_number(self) -> int:

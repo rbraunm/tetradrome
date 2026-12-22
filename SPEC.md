@@ -18,7 +18,7 @@ knot / link / braid input
 
 | | |
 |---|---|
-| Inputs | KnotInfo name, PD code, braid word |
+| Inputs | KnotInfo name, PD code, braid word, Gauss code, Dowker-Thistlethwaite code; mirror images, connected sums, cables and Whitehead doubles of these |
 | Invariants | the names marked native in section 7 |
 | Outputs | `InvariantResult` (section 5) |
 
@@ -66,7 +66,8 @@ knot / link / braid input
 src/tetradrome/
   knots.py        public input surface
   errors.py       public error types
-  diagrams/       NormalizedDiagram; PD parsing; construction from name, PD and braid;
+  diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
+                  mirrors, sums and satellites;
                   Seifert structure of a PD
   invariants/     compute() (dispatch, scheduling, validation, provenance); the result schema;
                   the Seifert-form engine; Jones

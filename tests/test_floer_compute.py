@@ -122,7 +122,7 @@ def test_the_provenance_says_whether_the_engine_was_chosen_or_named():
         result = invariants.compute(knot, "knot_floer_homology", engine=engine)
         assert result.provenance.engine_choice == "named"
         assert result.provenance.method == f"{engine}_hfk_hat"
-    assert invariants.compute(knot, "determinant").provenance.engine_choice is None
+    assert invariants.compute(knot, "homfly_polynomial").provenance.engine_choice is None
 
 
 def test_the_bordered_engine_records_its_morse_presentation():
