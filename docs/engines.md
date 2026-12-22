@@ -132,7 +132,6 @@ src/tetradrome/
     reduce_gaussian.py    Gaussian cancellation over F2 and Q
     reduce_f2_packed.py   bit-packed F2 reducers
     reduce_f2_jit.py      Numba packed reducer
-    multimodular.py       rank over Q from ranks mod primes
     integer_matrices.py   Hermite and Smith forms, determinant, signature
     integral_complex.py   homology over the integers, with torsion
     laurent.py            multivariate Laurent polynomials, determinant, exact division
@@ -175,9 +174,6 @@ use it where Numba is installed and the reference otherwise.
 - **F2.** `GradedComplex` stores columns in CSC form; the reducers pack them to bits.
   `packed-cpu` and `packed-gpu` run the same code with a different array module.
 - **ℚ.** `compute()` uses exact `Fraction` reduction (`rational_reduce.py`).
-- **`multimodular.py`** takes the rank over ℚ as the largest rank mod three large primes. A
-  bad prime can only lower a rank, so the result is the rank unless every prime is bad. That
-  is a probabilistic rank, which the core may not use, so no calculation uses it.
 - **GPU.** `gpu.py` detects the device and derives the VRAM budget from the card. The
   threshold below which the CPU wins is an explicit knob, never a hidden default
   (`memory.route_backend`, used by `scripts/bench_reducers.py`). The dense kernel is correct
