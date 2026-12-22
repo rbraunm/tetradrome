@@ -27,6 +27,25 @@ class Validator(Protocol):
     def known_value(self, knot, invariant: str) -> Any | None: ...
 
 
+def validator_named(name: str) -> Validator:
+    """The wired validator with this name."""
+    for validator in _WIRED:
+        if validator.name == name:
+            return validator
+    raise KeyError(f"no wired validator is called {name!r}")
+
+
+def verdict_and_version(name: str, knot, invariant: str, value) -> tuple[str, Any, str]:
+    """``(verdict, what the validator says, its version)`` for the named validator.
+
+    A standalone, picklable call so a validator's verdict can run as a scheduler job beside the
+    others and the calculation, rather than one after another in the caller.
+    """
+    validator = validator_named(name)
+    verdict_value, known = verdict(validator, knot, invariant, value)
+    return verdict_value, known, flat_version(validator)
+
+
 def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any]:
     """``("pass" | "fail" | "not_run", what the validator says)``.
 

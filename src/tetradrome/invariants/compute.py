@@ -12,8 +12,13 @@ from ..backends import knotinfo_backend, registry
 from ..diagrams import NormalizedDiagram
 from ..errors import TetradromeError, UnvalidatedResult
 from ..scheduler import JobGraph, recording, run_many, run_to_result
+from ..scheduler.job import ComputePath, Job, Placement
 from . import jones, seifert
 from .calculations import ENGINES, Plan, plan, supported
+
+# An oracle call shells out to an external tool; its own process holds the working set, so the job
+# that waits on it needs little memory of its own.
+_ORACLE_RAM_BYTES = 64 * 1024 * 1024
 
 
 def list_supported() -> dict:
@@ -165,6 +170,38 @@ def _computed_oracle_gap(invariant, not_installed, could_not_check, not_asked):
     return "; ".join(parts)
 
 
+def _verdict_run(inputs, deps):
+    name, knot, invariant, value = inputs
+    return registry.verdict_and_version(name, knot, invariant, value)
+
+
+def _verdict_job(name: str, knot, invariant: str, value) -> Job:
+    return Job(
+        key=("oracle", name), run=_verdict_run, inputs=(name, knot, invariant, value),
+        kind=f"oracle.{name}", cost=1.0,
+        paths=(ComputePath(Placement.CPU_UNPINNED, cores=1, ram_bytes=_ORACLE_RAM_BYTES),
+               ComputePath(Placement.INLINE, cores=1, ram_bytes=_ORACLE_RAM_BYTES)),
+    )
+
+
+def _run_verdicts(validators, knot, invariant: str, value) -> dict:
+    """``{name: (verdict, known, version)}`` for each validator, run beside each other.
+
+    One validator (or none) runs in this process; several run as scheduler jobs so a slow oracle
+    waits beside the others rather than after them.
+    """
+    if len(validators) <= 1:
+        return {v.name: registry.verdict_and_version(v.name, knot, invariant, value)
+                for v in validators}
+    parts = {v.name: ([_verdict_job(v.name, knot, invariant, value)], ("oracle", v.name))
+             for v in validators}
+    values, failures = run_many(parts, what=f"validate {invariant}")
+    if failures:
+        name, reason = next(iter(failures.items()))
+        raise UnvalidatedResult(f"the {name} oracle for {invariant} could not run: {reason}")
+    return values
+
+
 def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> InvariantResult:
     """Validate a value and attach its verdicts and provenance."""
     invariant = planned.invariant
@@ -175,15 +212,17 @@ def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> Inv
     not_asked: list[str] = []
 
     if validate != "off":
+        available = []
         for validator in registry.wired_validators(invariant):
             if oracles is not None and validator.name not in oracles:
                 not_asked.append(validator.name)
-                continue
-            if not validator.is_available():
+            elif not validator.is_available():
                 not_installed.append(validator.name)
-                continue
-            version = registry.flat_version(validator)
-            verdict, known = registry.verdict(validator, knot, invariant, value)
+            else:
+                available.append(validator)
+        verdicts = _run_verdicts(available, knot, invariant, value)
+        for validator in available:
+            verdict, known, version = verdicts[validator.name]
             records.append(ValidatorRecord(validator.name, version, verdict))
             if verdict == "not_run":
                 could_not_check.append(validator.name)
