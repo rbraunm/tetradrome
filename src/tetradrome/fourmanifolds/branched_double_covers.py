@@ -151,3 +151,17 @@ def _solved_modulo_two(matrix, target) -> list:
             if r != column and rows[r][column]:
                 rows[r] = [x ^ y for x, y in zip(rows[r], rows[column])]
     return [row[-1] for row in rows]
+
+
+def first_homology(pd: PDCode) -> tuple[int, ...]:
+    """H_1 of the knot's branched double cover: the orders of its cyclic summands, each dividing
+    the next. Its order is the knot's determinant. The diagram must be reduced alternating."""
+    own, _ = goeritz_forms(pd)
+    return own.discriminant_group()
+
+
+def linking_form(pd: PDCode) -> dict:
+    """The linking form on H_1 of the knot's branched double cover, ``{(i, j): value in [0, 1)}``
+    over the cokernel classes of the Goeritz form. The diagram must be reduced alternating."""
+    own, _ = goeritz_forms(pd)
+    return own.discriminant_form()

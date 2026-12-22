@@ -75,3 +75,25 @@ def test_a_nonalternating_knot_is_refused():
     assert not is_alternating(_pd("8_19"))
     with pytest.raises(ValueError, match="not alternating"):
         goeritz_forms(_pd("8_19"))
+
+
+from tetradrome.fourmanifolds.branched_double_covers import first_homology, linking_form
+
+
+@pytest.mark.parametrize("name,determinant", [("3_1", 3), ("4_1", 5), ("5_1", 5), ("6_2", 11),
+                                              ("7_4", 15)])
+def test_first_homology_of_the_double_cover_has_order_the_determinant(name, determinant):
+    homology = first_homology(reduced(knots.from_name(name).pd_code))
+    order = 1
+    for summand in homology:
+        order *= summand
+    assert order == determinant
+
+
+def test_the_double_cover_linking_form_is_symmetric_on_every_class():
+    pd = reduced(knots.from_name("6_2").pd_code)
+    form = linking_form(pd)
+    classes = first_homology(pd)
+    size = classes[0]  # H_1 = Z/11, so 11 classes
+    assert len(form) == size * size
+    assert all(form[(i, j)] == form[(j, i)] for i in range(size) for j in range(size))
