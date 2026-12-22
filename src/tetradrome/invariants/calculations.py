@@ -19,7 +19,7 @@ from ..diagrams.reduction import reduced
 from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
 from ..engines.khovanov import odd, scan
-from ..scheduler import ComputePath, Job, JobGraph, Placement
+from ..scheduler import ComputePath, Job, JobGraph, Placement, run_to_result
 from . import jones, seifert, skein_polynomials
 from .branched_covers import torsion_numbers
 from .signature_function import signature_function
@@ -223,6 +223,18 @@ def _cube_job(calculation: str, pd_code) -> Job:
                 cost=float(states), working_bytes=states * _CUBE[calculation][1])
 
 
+def _grid_source_run(inputs, deps):
+    pd_code = inputs
+    return grid_store.knot_grid(pd_code)
+
+
+def _grid_source_job(pd_code) -> Job:
+    """Building a knot's Floer grid, as a scheduled job rather than caller-side work."""
+    size = len(pd_code)
+    return _job("grid_source", _grid_source_run, pd_code,
+                cost=float(size ** 2), working_bytes=(size + 1) * (size + 1) * _SEIFERT_ENTRY_BYTES)
+
+
 def _morse_job(calculation: str, morse) -> Job:
     _, growth, unit_bytes = _MORSE[calculation]
     units = sum(map(growth, morse.widths()))
@@ -300,7 +312,8 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
                     read=read, d_squared=_d_squared(calculation),
                     presentation=MorseSource(diagram, morse),
                     engine_choice=choice)
-    located = grid_store.knot_grid(knot.pd_code)
+    grid_job = _grid_source_job(knot.pd_code)
+    located = run_to_result(JobGraph([grid_job]), grid_job.key)
     _warn_if_larger_than_known(knot, invariant, located)
     return Plan(invariant, method, diagram_input, run=lambda: _GRID[calculation](located.grid),
                 read=read, libraries=_numerical_libraries(), presentation=located,
