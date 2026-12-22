@@ -211,15 +211,22 @@ def _collect_run(inputs, deps):
             for alexander, dims in inputs["dims"].items()}
 
 
-def _rank_run(inputs, deps):
-    (boundary,) = deps.values()
+def _grouped_rank_run(inputs, deps):
+    """One grading's boundary-map ranks, ``{degree: rank}``, reduced together in a single job."""
     backend = best_available_backend() if inputs["backend"] == "auto" else inputs["backend"]
-    return rank_backend(backend)(boundary, inputs["rows"])
+    compute_rank = rank_backend(backend)
+    rows = inputs["rows"]   # {degree: number of rows in that boundary map}
+    boundary = {shard.key: value for shard, value in deps.items()}
+    return {degree: compute_rank(boundary[degree], rows[degree]) for degree in rows}
 
 
 def _rank_assemble_run(inputs, deps):
     """``{(Maslov, Alexander): dimension}`` from the maps' ranks and the chain dimensions."""
-    rank = {key[1:]: value for key, value in deps.items()}
+    rank = {}
+    for key, per_degree in deps.items():
+        alexander = key[1]
+        for degree, value in per_degree.items():
+            rank[(alexander, degree)] = value
     poincare = {}
     for (alexander, degree), dimension in inputs["dims"].items():
         betti = (dimension - rank.get((alexander, degree), 0)
@@ -476,17 +483,19 @@ def whole_knot_jobs(grid, histogram: dict, *, backend: str = "bitint") -> tuple:
     rank_keys = []
     for alexander, (merge_key, degrees) in maps.items():
         dims = by_grading[alexander]
-        for degree in degrees:
-            cols, rows = dims[degree], dims[degree + 1]
-            key = (_RANK, alexander, degree)
-            jobs.append(Job(
-                key=key, run=_rank_run, inputs={"backend": backend, "rows": rows},
-                kind=f"f2.reduce.{backend}",
-                paths=_reduction_paths(dense_block_bytes(cols, rows), backend),
-                cost=float(dense_block_ops(cols, rows)),
-                dependencies={Shard(merge_key, degree)},
-            ))
-            rank_keys.append(key)
+        # One job a grading reduces all its boundary maps, so the scheduler's per-job overhead is
+        # paid once a grading instead of once a map; sequential reductions peak at the largest map.
+        key = (_RANK, alexander)
+        jobs.append(Job(
+            key=key, run=_grouped_rank_run,
+            inputs={"backend": backend, "rows": {degree: dims[degree + 1] for degree in degrees}},
+            kind=f"f2.reduce.{backend}",
+            paths=_reduction_paths(max(dense_block_bytes(dims[d], dims[d + 1]) for d in degrees),
+                                   backend),
+            cost=float(sum(dense_block_ops(dims[d], dims[d + 1]) for d in degrees)),
+            dependencies={Shard(merge_key, degree) for degree in degrees},
+        ))
+        rank_keys.append(key)
     assemble_key = (_ASSEMBLE,)
     jobs.append(Job(
         key=assemble_key, run=_rank_assemble_run, inputs={"dims": dict(histogram)},
