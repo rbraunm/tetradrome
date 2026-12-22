@@ -105,3 +105,37 @@ def test_the_discriminant_form_of_the_trefoil_lattice():
 
     form = IntegralForm([[3]]).discriminant_form()
     assert sorted(form[(i, i)] for i in range(3)) == [Fraction(0), Fraction(1, 3), Fraction(1, 3)]
+
+
+from tetradrome.fourmanifolds.forms import donaldson_obstruction, rokhlin_obstruction
+
+
+def test_definiteness_predicates():
+    assert standard(4).is_positive_definite and standard(4).is_definite
+    assert (-standard(4)).is_negative_definite and (-standard(4)).is_definite
+    assert not IntegralForm([[0, 1], [1, 0]]).is_definite  # a hyperbolic form
+
+
+def test_the_standard_form_is_diagonalizable_but_e8_is_not():
+    assert standard(5).is_diagonalizable_over_Z
+    assert (-standard(5)).is_diagonalizable_over_Z
+    assert not IntegralForm(E8).is_diagonalizable_over_Z  # even, so not <+-1>^8
+
+
+def test_diagonalizability_is_read_only_for_unimodular_definite_forms():
+    with pytest.raises(TetradromeError):
+        IntegralForm([[0, 1], [1, 0]]).is_diagonalizable_over_Z   # indefinite
+    with pytest.raises(TetradromeError):
+        IntegralForm([[2, 0], [0, 2]]).is_diagonalizable_over_Z   # not unimodular
+
+
+def test_donaldson_forbids_the_non_standard_definite_form_e8():
+    assert donaldson_obstruction(IntegralForm(E8)).forbids          # definite, unimodular, not diagonal
+    assert not donaldson_obstruction(standard(8)).forbids           # the standard form is realized
+    assert not donaldson_obstruction(IntegralForm([[0, 1], [1, 0]])).forbids  # indefinite: no claim
+
+
+def test_rokhlin_forbids_e8_but_not_its_double():
+    assert rokhlin_obstruction(IntegralForm(E8)).forbids            # signature 8, not a multiple of 16
+    assert not rokhlin_obstruction(IntegralForm(E8) + IntegralForm(E8)).forbids  # signature 16
+    assert not rokhlin_obstruction(standard(8)).forbids             # odd form: Rokhlin says nothing

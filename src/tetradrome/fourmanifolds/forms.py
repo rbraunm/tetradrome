@@ -3,6 +3,7 @@
 """Integral symmetric bilinear forms, as intersection forms of 4-manifolds."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from fractions import Fraction
 from functools import cached_property
 from itertools import product as every
@@ -58,8 +59,28 @@ class IntegralForm:
         return self.signature == self.rank
 
     @property
+    def is_negative_definite(self) -> bool:
+        return self.signature == -self.rank
+
+    @property
+    def is_definite(self) -> bool:
+        return abs(self.signature) == self.rank
+
+    @property
     def is_unimodular(self) -> bool:
         return abs(self.determinant) == 1
+
+    @property
+    def is_diagonalizable_over_Z(self) -> bool:
+        """Whether a unimodular definite form has an orthonormal integer basis -- is isometric to
+        the standard form <+-1>^rank. Donaldson's theorem makes this the test a smooth closed
+        definite 4-manifold's intersection form must pass."""
+        if not (self.is_definite and self.is_unimodular):
+            raise TetradromeError(
+                "diagonalizability over Z is read here only for a unimodular definite form, where "
+                "it means isometry to the standard form.")
+        positive = self if self.is_positive_definite else -self
+        return positive.is_isometric_to(standard(self.rank))
 
     def discriminant_group(self) -> tuple[int, ...]:
         """The orders of the cokernel's cyclic summands, each dividing the next, 0 for infinite."""
@@ -281,3 +302,32 @@ class IntegralForm:
 
 def standard(rank: int) -> IntegralForm:
     return IntegralForm(identity(rank))
+
+
+@dataclass(frozen=True)
+class RealizationObstruction:
+    """Whether a theorem forbids a form as a smooth closed 4-manifold's intersection form."""
+
+    forbids: bool
+    theorem: str
+
+
+def donaldson_obstruction(form: IntegralForm) -> RealizationObstruction:
+    """Donaldson: a smooth closed 4-manifold with a definite intersection form has a diagonal one.
+
+    So a definite unimodular form that is not diagonalizable over Z bounds no such manifold.
+    """
+    forbids = form.is_definite and form.is_unimodular and not form.is_diagonalizable_over_Z
+    return RealizationObstruction(
+        forbids,
+        "a definite unimodular form of a smooth closed 4-manifold is diagonalizable over Z "
+        "(Donaldson)")
+
+
+def rokhlin_obstruction(form: IntegralForm) -> RealizationObstruction:
+    """Rokhlin: an even unimodular form of a smooth closed spin 4-manifold has signature a multiple
+    of 16, so an even unimodular form whose signature is not forbids one."""
+    return RealizationObstruction(
+        form.is_even and form.is_unimodular and form.signature % 16 != 0,
+        "an even unimodular form of a smooth closed spin 4-manifold has signature divisible by 16 "
+        "(Rokhlin)")
