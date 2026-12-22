@@ -78,6 +78,45 @@ def four_genus_report(profile: ObstructionProfile) -> str:
     return "\n".join(lines).rstrip()
 
 
+# Invariants grouped for the report, in the order each group is shown.
+_GROUPS = (
+    ("Classical", ("determinant", "signature", "signature_function", "alexander_polynomial",
+                   "conway_polynomial", "arf_invariant")),
+    ("Polynomials", ("jones_polynomial", "homfly_polynomial", "kauffman_polynomial",
+                     "q_polynomial")),
+    ("Knot Floer", ("knot_floer_homology", "three_genus", "fibered", "ozsvath_szabo_tau", "nu",
+                    "epsilon", "l_space_knot")),
+    ("Khovanov", ("khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
+                  "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+                  "reduced_integral_khovanov_homology", "reduced_integral_odd_khovanov_homology",
+                  "khovanov_width", "rasmussen_s")),
+    ("Covers", ("torsion_numbers",)),
+)
+
+
+def knot_report(knot, validate: str = "strict") -> str:
+    """Every invariant Tetradrome computes for a knot, grouped, with how each was checked.
+
+    Runs one scheduler pass (``compute_all``) and lays the results out with their methods, the
+    oracles that agreed, and the times, then the concordance obstructions and the 4-genus bounds.
+    """
+    from . import invariants
+    from .concordance import obstruction_profile
+
+    results = invariants.compute_all(knot, validate=validate)
+    name = next(iter(results.values())).knot
+    lines = [f"# {name}", ""]
+    for title, names in _GROUPS:
+        present = [results[n] for n in names if n in results]
+        if present:
+            lines += [f"## {title}", "", results_table(present), ""]
+    profile = obstruction_profile(knot, validate=validate)
+    lines += ["## Sliceness obstructions", "", profile_table(profile), "",
+              profile_conclusion(profile), "", four_genus_report(profile), "",
+              f"Computed with {environment(next(iter(results.values())))}."]
+    return "\n".join(lines)
+
+
 def environment(result: InvariantResult) -> str:
     """The software and machine behind a result."""
     provenance = result.provenance

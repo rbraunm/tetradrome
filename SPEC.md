@@ -72,7 +72,8 @@ src/tetradrome/
                   mirrors, sums and satellites; adequacy, positivity, Turaev genus;
                   link components and linking numbers;
                   Seifert structure of a PD
-  invariants/     compute(), compute_all (one knot), compute_many (several knots), list_supported;
+  invariants/     compute(), compute_all, compute_many, list_supported;
+  reports.py      Markdown report of a knot, its invariants, obstructions and 4-genus bounds
                   the Seifert-form engine; Jones
   engines/        front ends, one per theory: cube.py, khovanov/, floer/, bordered/
   algebra/        shared graded-complex back end and its reduction tiers
