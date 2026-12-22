@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 
+from ..algebra.integral_complex import prime_powers
 from . import khovanov_groups
 
 _FROM_INTEGRAL = {
@@ -18,18 +19,6 @@ _FROM_INTEGRAL = {
 _COVERED = {"rational_khovanov_homology", *_FROM_INTEGRAL}
 # Over Q a term has no Z[...]; over Z that lists the orders, 0 being a free summand.
 _TERM = re.compile(r"(?:(\d+)\*)?q\^(-?\d+)\*t\^(-?\d+)(?:\*Z\[([\d,]+)\])?")
-
-
-def _prime_powers(order: int) -> list:
-    powers, prime = [], 2
-    while order > 1:
-        power = 1
-        while order % prime == 0:
-            order, power = order // prime, power * prime
-        if power > 1:
-            powers.append(power)
-        prime += 1
-    return powers
 
 
 def parse_groups(text: str) -> dict:
@@ -45,7 +34,7 @@ def parse_groups(text: str) -> dict:
             if order == 0:
                 free += int(times or 1)
             else:
-                torsion += tuple(_prime_powers(order)) * int(times or 1)
+                torsion += tuple(prime_powers(order)) * int(times or 1)
         groups[int(h), int(q)] = (free, tuple(sorted(torsion)))
     return groups
 

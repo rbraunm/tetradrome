@@ -18,7 +18,7 @@ from ..diagrams.morse import MorseSource, morse_diagram
 from ..diagrams.reduction import reduced
 from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
-from ..engines.khovanov import scan
+from ..engines.khovanov import odd, scan
 from ..scheduler import ComputePath, Job, JobGraph, Placement
 from . import jones, seifert, skein_polynomials
 from .branched_covers import torsion_numbers
@@ -82,6 +82,7 @@ _CUBE = {
     "khovanov_cube_f2": (khovanov.khovanov_homology, 2048),
     "khovanov_cube_q": (khovanov.khovanov_homology_q, 40 * 1024),
     "lee_quantum_filtration": (khovanov.rasmussen_s, 40 * 1024),
+    "odd_khovanov_cube_z": (odd.reduced_odd_khovanov, 16 * 1024),
 }
 
 
@@ -157,6 +158,8 @@ _ENGINES = {
         "scan": ("reduced_khovanov_scan_q", "reduced_khovanov_scan_q", _itself)},
     "reduced_integral_khovanov_homology": {
         "scan": ("reduced_khovanov_scan_z", "reduced_khovanov_scan_z", _itself)},
+    "reduced_integral_odd_khovanov_homology": {
+        "cube": ("odd_khovanov_cube_z", "odd_khovanov_cube_z", _itself)},
     "rasmussen_s": {"scan": ("bar_natan_scan_q", "bar_natan_scan_q", _itself),
                     "cube": ("lee_quantum_filtration", "lee_quantum_filtration", _itself)},
     "jones_polynomial": {"scan": ("bracket_scan", "bracket_scan", _itself),

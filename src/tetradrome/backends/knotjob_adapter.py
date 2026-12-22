@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""KnotJob as a validator: integral Khovanov and what follows from it, and Rasmussen s."""
+"""KnotJob as a validator: Khovanov homology, even and odd, and Rasmussen s."""
 from __future__ import annotations
 
 import os
@@ -15,7 +15,8 @@ from . import khovanov_groups
 _COVERED = {
     "khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
     "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
-    "reduced_integral_khovanov_homology", "khovanov_width", "rasmussen_s",
+    "reduced_integral_khovanov_homology", "reduced_integral_odd_khovanov_homology",
+    "khovanov_width", "rasmussen_s",
 }
 _JAR_RELATIVE_PATH = "knotjob/KnotJob/KnotJob.jar"
 
@@ -88,20 +89,17 @@ def _parse_khovanov(text: str) -> dict[tuple[int, int], int]:
     return groups
 
 
-def raw_knotjob(knot) -> str:
-    """One ``knotjob -kb0 -s0`` run on the knot's PD; returns the output file's text."""
-    bracket = _bracket_pd(knot)
+def raw_knotjob(knot, flag: str) -> str:
+    """One run on the knot's PD; ``flag`` is ``-kb0``, ``-ko0`` or ``-s0``."""
     with tempfile.TemporaryDirectory() as work:
         with open(os.path.join(work, "knot.txt"), "w") as handle:
-            handle.write(bracket + "\n")
-        subprocess.run(
-            ["knotjob", "knot.txt", "-kb0", "-s0"],
-            cwd=work, check=True, capture_output=True, text=True,
-        )
-        out_path = os.path.join(work, "knot.txt_s0_kb0")
-        if not os.path.exists(out_path):
-            raise RuntimeError("knotjob wrote no knot.txt_s0_kb0 output file")
-        with open(out_path) as handle:
+            handle.write(_bracket_pd(knot) + "\n")
+        subprocess.run(["knotjob", "knot.txt", flag], cwd=work, check=True, capture_output=True,
+                       text=True)
+        path = os.path.join(work, f"knot.txt_{flag[1:]}")
+        if not os.path.exists(path):
+            raise RuntimeError(f"knotjob wrote no {os.path.basename(path)} output file")
+        with open(path) as handle:
             return handle.read()
 
 
@@ -127,12 +125,14 @@ class KnotJobValidator:
         """KnotJob's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
-        text = raw_knotjob(knot)
         if invariant == "rasmussen_s":
-            s_text = _field_after_colon(text, "S-Invariant mod 0")
+            s_text = _field_after_colon(raw_knotjob(knot, "-s0"), "S-Invariant mod 0")
             if s_text is None:
                 raise ValueError("no s-invariant line in knotjob output")
             return int(s_text)
+        if invariant == "reduced_integral_odd_khovanov_homology":
+            return _groups(raw_knotjob(knot, "-ko0"), "Odd integral")
+        text = raw_knotjob(knot, "-kb0")
         reduced = invariant.startswith("reduced")
         groups = _groups(text, "Integral reduced" if reduced else "Integral unreduced")
         if invariant == "khovanov_width":

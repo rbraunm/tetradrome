@@ -13,7 +13,7 @@ from collections import defaultdict
 from fractions import Fraction
 from heapq import heappop, heappush
 
-from ...algebra.integer_matrices import smith_diagonal
+from ...algebra import integral_complex
 from ...diagrams.morse import MorseDiagram
 from ...errors import TetradromeError
 from . import cobordisms as cob
@@ -289,45 +289,19 @@ def khovanov_ranks(morse: MorseDiagram, characteristic, *, reduced: bool = False
     return dict(ranks)
 
 
-def _prime_powers(n: int) -> list:
-    powers, prime = [], 2
-    while n > 1:
-        power = 1
-        while n % prime == 0:
-            n //= prime
-            power *= prime
-        if power > 1:
-            powers.append(power)
-        prime += 1
-    return powers
-
-
 def integral_khovanov(morse: MorseDiagram, *, reduced: bool = False) -> dict:
     """``{(h, q): (free rank, torsion orders)}`` over the integers, the orders prime powers."""
     complex_ = scanned(morse, 0, open_ends=reduced)
     _scalars(complex_, reduced)
-    members: dict = defaultdict(list)
+    degrees: dict = defaultdict(dict)
     for key, (_, h, q) in complex_.objects.items():
-        members[h, q].append(key)
-    rank, torsion = defaultdict(int), {}
-    for (h, q), sources in members.items():
-        targets = members.get((h + 1, q), [])
-        if targets:
-            place = {key: number for number, key in enumerate(targets)}
-            rows = [[0] * len(targets) for _ in sources]
-            for row, source in zip(rows, sources):
-                for target, morphism in complex_.out[source].items():
-                    row[place[target]] = morphism[0]
-            factors = smith_diagonal(rows)
-            rank[h, q] = len(factors)
-            torsion[h + 1, q] = tuple(sorted(
-                power for factor in factors for power in _prime_powers(factor)))
+        degrees[q][key] = h
     groups = {}
-    for (h, q), keys in members.items():
-        free = len(keys) - rank[h, q] - rank[h - 1, q]
-        orders = torsion.get((h, q), ())
-        if free or orders:
-            groups[h, q] = (free, orders)
+    for q, members in degrees.items():
+        rows = {source: {target: morphism[0] for target, morphism in complex_.out[source].items()}
+                for source in members}
+        for h, group in integral_complex.homology(members, rows).items():
+            groups[h, q] = group
     return groups
 
 

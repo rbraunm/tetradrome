@@ -38,6 +38,7 @@ _KINDS = [
     "invariant.khovanov_scan_q",
     "invariant.khovanov_scan_z",
     "invariant.lee_quantum_filtration",
+    "invariant.odd_khovanov_cube_z",
     "invariant.reduced_khovanov_scan_f2",
     "invariant.reduced_khovanov_scan_q",
     "invariant.reduced_khovanov_scan_z",

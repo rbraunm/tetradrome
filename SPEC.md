@@ -107,7 +107,7 @@ class Provenance:
                                   # | "khovanov_scan_z" | "khovanov_scan_z_width"
                                   # | "reduced_khovanov_scan_f2" | "..._q" | "..._z"
                                   # | "bar_natan_scan_q" | "khovanov_cube_f2" | "khovanov_cube_q"
-                                  # | "lee_quantum_filtration" | "grid_hfk_hat"
+                                  # | "lee_quantum_filtration" | "odd_khovanov_cube_z" | "grid_hfk_hat"
                                   # | "grid_hfk_genus" | "grid_hfk_fibered"
                                   # | "grid_filtered_tau" | "bordered_hfk_hat"
                                   # | "bordered_hfk_genus" | "bordered_hfk_fibered"
@@ -162,7 +162,7 @@ class InvariantResult:
 | `kauffman_polynomial` | `{(a exponent, z exponent): coefficient}` |
 | `q_polynomial` | `(low_exponent, coefficients)` in *x*, ascending |
 | `khovanov_homology`, `rational_khovanov_homology`, and their `reduced_` forms | `{(i, j): dimension}` |
-| `integral_khovanov_homology`, `reduced_integral_khovanov_homology` | `{(i, j): (free rank, torsion orders)}`, the orders prime powers, ascending |
+| `integral_khovanov_homology`, `reduced_integral_khovanov_homology`, `reduced_integral_odd_khovanov_homology` | `{(i, j): (free rank, torsion orders)}`, the orders prime powers, ascending |
 | `khovanov_width` | `int`: the diagonals j − 2i that carry integral homology, torsion included |
 | `knot_floer_homology` | `{(Maslov, Alexander): rank}` |
 
@@ -260,6 +260,7 @@ column against `compute()`.
 | `reduced_khovanov_homology` (F2) | yes | `khovanov_reduced_mod2_vector` | — |
 | `reduced_rational_khovanov_homology` | yes | `khovanov_reduced_rational_vector` | — |
 | `reduced_integral_khovanov_homology` | yes | `khovanov_reduced_integral_vector` | — |
+| `reduced_integral_odd_khovanov_homology` | yes | `khovanov_odd_integral_vector` | — |
 | `khovanov_width` | yes | none (`width` is another invariant) | — |
 | `knot_floer_homology` | yes | `hfk_polynomial_vector` | `ranks` / `total_rank` |
 | `smoothly_slice` | — | none; slice exactly when `smooth_four_genus` is 0 | — |

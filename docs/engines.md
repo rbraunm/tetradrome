@@ -104,7 +104,8 @@ src/tetradrome/
     cube.py               resolution cube: states, smoothings, circles
     skein.py              skein polynomials by scanning
     khovanov/             scan.py, cobordisms.py (the scanning engine); gradings, differential (F2
-                          and signed Q), homology, lee.py, rasmussen.py (the cube)
+                          and signed Q), homology, lee.py, rasmussen.py (the cube); odd.py (the
+                          odd theory, over the cube)
     floer/                grid.py, gradings.py, differential.py, generation.py, homology.py
                           (HFK-hat, genus), tau.py, scheduling.py (job graphs), roster.py,
                           the compiled block kernels (*_jit.py) and prewarm.py;
@@ -123,6 +124,7 @@ src/tetradrome/
     reduce_f2_jit.py      Numba packed reducer
     multimodular.py       rank over Q from ranks mod primes
     integer_matrices.py   Hermite and Smith forms, determinant, signature
+    integral_complex.py   homology over the integers, with torsion
     real_roots.py         real roots of rational polynomials, isolated
     memory.py             size and cost prediction
     gpu.py                GPU detection and VRAM budget

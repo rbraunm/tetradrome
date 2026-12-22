@@ -39,6 +39,7 @@ def _blank(raw) -> bool:
 _KHOVANOV_COLUMN = {
     "integral_khovanov_homology": "khovanov_unreduced_integral_vector",
     "reduced_integral_khovanov_homology": "khovanov_reduced_integral_vector",
+    "reduced_integral_odd_khovanov_homology": "khovanov_odd_integral_vector",
     "reduced_khovanov_homology": "khovanov_reduced_mod2_vector",
     "reduced_rational_khovanov_homology": "khovanov_reduced_rational_vector",
 }
