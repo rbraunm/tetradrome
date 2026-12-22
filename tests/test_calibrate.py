@@ -164,3 +164,29 @@ def test_load_per_core_is_none_where_the_average_cannot_be_read(monkeypatch):
         raise OSError("not supported")
     monkeypatch.setattr(calibrate.os, "getloadavg", unavailable, raising=False)
     assert calibrate._load_per_core(_four_core_machine()) is None
+
+
+import os
+import threading
+import time
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the measuring lock is POSIX only")
+def test_the_measuring_lock_serializes_two_holders(tmp_path):
+    events = []
+
+    def hold(tag):
+        with calibrate._measuring_lock(tmp_path):
+            events.append(("enter", tag, time.perf_counter()))
+            time.sleep(0.3)
+            events.append(("exit", tag, time.perf_counter()))
+
+    first = threading.Thread(target=hold, args=("a",))
+    second = threading.Thread(target=hold, args=("b",))
+    first.start()
+    time.sleep(0.05)   # let the first thread take the lock before the second tries
+    second.start()
+    first.join()
+    second.join()
+    kinds = [kind for kind, _, _ in sorted(events, key=lambda event: event[2])]
+    assert kinds == ["enter", "exit", "enter", "exit"]   # the critical sections do not overlap

@@ -3,6 +3,7 @@
 """Measures what each kind of job costs on this machine: ``python -m tetradrome.calibrate``."""
 from __future__ import annotations
 
+import contextlib
 import importlib
 import logging
 import math
@@ -235,25 +236,52 @@ def _load_per_core(machine) -> float | None:
     return one_minute / cores if cores else None
 
 
+@contextlib.contextmanager
+def _measuring_lock(directory):
+    """Hold an exclusive lock while measuring, so two processes that both find no figures do not
+    both run the benchmark and slow each other; the waiter reads the first one's result instead.
+
+    POSIX only: the race is on the Linux compute host, where parallel runs share a store. Closing
+    the descriptor drops the lock, so the OS releases it even if the holder dies -- it never goes
+    stale. Elsewhere this is a no-op.
+    """
+    if os.name != "posix":
+        yield
+        return
+    import fcntl
+
+    directory.mkdir(parents=True, exist_ok=True)
+    handle = os.open(str(directory / "calibration.lock"), os.O_CREAT | os.O_RDWR)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)
+
+
 def ensure(calibration: Calibration, machine) -> dict:
     """Give ``calibration`` this machine's figures, measuring them first if none are current."""
     directory = calibration_store.store_directory()
     figures, why_not = calibration_store.read(machine, directory)
     if figures is None:
-        logger.warning("Measuring how fast this machine runs each kind of job, because %s. This "
-                       "is done once and kept; `python -m tetradrome.calibrate` repeats it.",
-                       why_not)
-        load = _load_per_core(machine)
-        if load is not None and load > _BUSY_LOAD_PER_CORE:
-            logger.warning("the machine is under load (one-minute average %.2f per core); these "
-                           "figures may be skewed. Re-run `python -m tetradrome.calibrate` when it "
-                           "is idle.", load)
-        started = time.perf_counter()
-        figures = measure(machine)
-        path = calibration_store.write(machine, directory, figures)
-        logger.warning("Measured in %.0f s; figures kept in %s", time.perf_counter() - started,
-                       path)
-        logger.info("%s", describe(figures))
+        with _measuring_lock(directory):
+            # Another process may have measured while this one waited for the lock.
+            figures, why_not = calibration_store.read(machine, directory)
+            if figures is None:
+                logger.warning("Measuring how fast this machine runs each kind of job, because "
+                               "%s. This is done once and kept; `python -m tetradrome.calibrate` "
+                               "repeats it.", why_not)
+                load = _load_per_core(machine)
+                if load is not None and load > _BUSY_LOAD_PER_CORE:
+                    logger.warning("the machine is under load (one-minute average %.2f per core); "
+                                   "these figures may be skewed. Re-run "
+                                   "`python -m tetradrome.calibrate` when it is idle.", load)
+                started = time.perf_counter()
+                figures = measure(machine)
+                path = calibration_store.write(machine, directory, figures)
+                logger.warning("Measured in %.0f s; figures kept in %s",
+                               time.perf_counter() - started, path)
+                logger.info("%s", describe(figures))
     calibration.fix(figures)
     return figures
 
