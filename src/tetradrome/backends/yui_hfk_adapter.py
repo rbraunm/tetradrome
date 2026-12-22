@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""yui-hfk (Taketo Sano, MIT) as an oracle for Upsilon and the surgery d-invariants.
+
+Its ``yhf`` command reads a grid diagram as the JSON ``[O sequence, X sequence]`` from a data
+directory and prints the invariants. We write the native grid's own sequences, so the comparison
+checks the two implementations on the same diagram.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from fractions import Fraction
+
+
+def is_available() -> bool:
+    return shutil.which(_binary()) is not None
+
+
+def _binary() -> str:
+    return os.environ.get("YHF", "yhf")
+
+
+def version_info() -> dict:
+    if not is_available():
+        return {"yui_hfk": "absent"}
+    done = subprocess.run([_binary(), "--version"], capture_output=True, text=True)
+    return {"yui_hfk": (done.stdout or done.stderr).strip() or "unknown"}
+
+
+def _run(grid, command: str, extra=()) -> str:
+    with tempfile.TemporaryDirectory() as data:
+        diagrams = os.path.join(data, "grid_diagrams")
+        os.makedirs(diagrams)
+        with open(os.path.join(diagrams, "knot.json"), "w") as handle:
+            json.dump([list(grid.O), list(grid.X)], handle)
+        environment = {**os.environ, "YUI_DATA_DIR": data}
+        return subprocess.run([_binary(), command, *extra, "knot"], check=True,
+                              capture_output=True, text=True, env=environment).stdout
+
+
+def upsilon_breakpoints(grid) -> list:
+    """Upsilon as ``[(t, value)]`` breakpoints of the piecewise-linear function, from yhf."""
+    text = _run(grid, "upsilon")
+    inside = text[text.index("[") + 1:text.rindex("]")]
+    points = []
+    for pair in inside.split("), ("):
+        t_text, value_text = pair.strip("()").split(",")
+        points.append((Fraction(t_text.strip()), Fraction(value_text.strip())))
+    return points
+
+
+def upsilon_at(grid, t) -> Fraction:
+    """yhf's Upsilon value at ``t``, by linear interpolation between its breakpoints."""
+    t = Fraction(t)
+    points = upsilon_breakpoints(grid)
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if t0 <= t <= t1:
+            return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    raise ValueError(f"t = {t} is outside the Upsilon breakpoints.")

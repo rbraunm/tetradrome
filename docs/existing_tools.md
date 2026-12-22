@@ -12,6 +12,7 @@ result, so no version is pinned here.
 | KnotInfo (`database_knotinfo`) | GPL | data read at run time: name resolution, tabulated diagrams, tabulated answers. The one declared dependency. |
 | `knot_floer_homology` | GPLv2+ | imported in the validation path only |
 | Spherogram / SnapPy | GPLv2+ | measured in the benchmark; optional interop. |
+| yui-hfk (`yhf`) | MIT | built from source (Rust); the Upsilon and surgery-d-invariant oracle, run as a separate program |
 | Regina, Khoca, KnotJob, knotkit, JavaKh, KhoHo, kht++, SageMath | not recorded here | validators or measured oracles, imported in the validation path or run as separate programs |
 
 No third-party source or data is in the tree. The user installs the optional tools
