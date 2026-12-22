@@ -62,3 +62,17 @@ def share_a_trace(one: KnotTrace, other: KnotTrace, validate: str = "strict") ->
         raise TetradromeError(
             f"{one.knot.shown_as} and {other.knot.shown_as} cannot share a {one.framing}-trace: "
             f"their trace invariants differ, {mine} against {theirs}.")
+
+
+def trace(knot: NormalizedDiagram, framing: int = 0) -> KnotTrace:
+    """The trace X_framing(knot): B^4 with one framing-framed 2-handle along the knot."""
+    return KnotTrace(knot, framing)
+
+
+def same_trace(one: NormalizedDiagram, other: NormalizedDiagram, framing: int = 0,
+               validate: str = "strict") -> bool:
+    """Whether two knots agree on every invariant a shared ``framing``-trace forces them to share.
+
+    True does not prove the traces are diffeomorphic; a difference proves they are not."""
+    mine, theirs = (trace_invariants(KnotTrace(knot, framing), validate) for knot in (one, other))
+    return mine == theirs

@@ -40,3 +40,18 @@ def test_traces_of_different_framings_are_not_comparable():
     knot = knots.from_name("3_1")
     with pytest.raises(TetradromeError, match="different framings"):
         share_a_trace(KnotTrace(knot, 0), KnotTrace(knot, 1), validate="off")
+
+
+from tetradrome.fourmanifolds.traces import same_trace, trace
+
+
+def test_trace_builds_the_knot_trace():
+    built = trace(knots.from_name("3_1"), 2)
+    assert built.framing == 2 and built.intersection_form.matrix == [[2]]
+    assert trace(knots.from_name("4_1")).framing == 0  # default framing
+
+
+def test_same_trace_agrees_with_itself_and_separates_distinct_knots():
+    trefoil, figure_eight = knots.from_name("3_1"), knots.from_name("4_1")
+    assert same_trace(trefoil, trefoil, validate="off")
+    assert not same_trace(trefoil, figure_eight, validate="off")
