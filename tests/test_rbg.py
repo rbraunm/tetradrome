@@ -155,3 +155,22 @@ def test_k_g_of_the_conway_rbg_link_is_in_the_conway_mutant_class():
     pd = surgered_knot_pd(_CONWAY_RBG["below"], _CONWAY_RBG["above"], _CONWAY_RBG["low"],
                           _CONWAY_RBG["high"], _CONWAY_RBG["removed"], -1)
     assert _jones_up_to_mirror(pd) == _jones_up_to_mirror(from_name("11n_34").pd_code)
+
+
+from tetradrome.diagrams import links as _links
+from tetradrome.fourmanifolds.rbg import rbg_link_pd
+
+
+def _absolute_linkings(pd):
+    matrix = _links.linking_matrix(pd)
+    return len(matrix), sorted(abs(matrix[i][j]) for i in range(len(matrix))
+                               for j in range(i + 1, len(matrix)))
+
+
+def test_rbg_link_has_the_special_linking_signature():
+    # A special RBG link: three components, B and G each link R once, B and G are unlinked.
+    for example in (_EXAMPLE_A, _EXAMPLE_B):
+        components, linkings = _absolute_linkings(
+            rbg_link_pd(example["below"], example["above"], example["low"], example["high"]))
+        assert components == 3
+        assert linkings == [0, 1, 1]

@@ -129,3 +129,32 @@ def surgered_knot_pd(below: list, above: list, low: int, high: int, removed: int
                 for i in range(n - 1):
                     builder.cross(first + i, 1 if r > 0 else -1)
     return builder.pd()
+
+
+def rbg_link_pd(below: list, above: list, low: int, high: int):
+    """The PD code of the whole RBG link R u B u G from a B-flat strand diagram.
+
+    R is the flat strand (cupped and capped at 0), B is the band drawn across the strands from
+    ``low`` to ``high`` at the disk, and G is the woven component built by ``below`` and ``above``.
+    The surgered knots K_G and K_B come from ``surgered_knot_pd``; this returns the link itself, for
+    its linking matrix and for checking it is an RBG link (Definition 1.1).
+    """
+    from ..diagrams.plat import PlatBuilder
+
+    builder = PlatBuilder()
+    for event in [("cup", 0, "R"), *below, ("disk",), *above, ("cap", 0)]:
+        kind = event[0]
+        if kind == "cup":
+            builder.cup(event[1])
+        elif kind == "cap":
+            builder.cap(event[1])
+        elif kind == "x":
+            builder.cross(event[1], event[2])
+        else:  # the band B: cup at low, pass over the strands to high and back under, cap at low
+            builder.cup(low)
+            for at in range(low, high + 1):
+                builder.cross(at + 1, 1)
+            for at in range(high, low - 1, -1):
+                builder.cross(at + 1, 1)
+            builder.cap(low)
+    return builder.link_pd()

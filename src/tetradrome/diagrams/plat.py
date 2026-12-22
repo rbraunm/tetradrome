@@ -61,7 +61,7 @@ class PlatBuilder:
         self.crossings.append(crossing)
         self.ends[at:at + 2] = [(crossing, northwest), (crossing, northeast)]
 
-    def pd(self) -> PDCode:
+    def _labelled_crossings(self) -> list:
         if self.ends:
             raise ValueError(f"{len(self.ends)} strand ends are still open.")
         # Label every arc: a maximal path of 2-valent nodes between two crossing slots.
@@ -82,5 +82,12 @@ class PlatBuilder:
                 for endpoint in path:
                     arc_of[endpoint] = next_arc
                 next_arc += 1
-        crossings = [[arc_of[(crossing, slot)] for slot in range(4)] for crossing in self.crossings]
-        return relabellings(crossings)[0]
+        return [[arc_of[(crossing, slot)] for slot in range(4)] for crossing in self.crossings]
+
+    def pd(self) -> PDCode:
+        """The PD code of a one-component diagram, canonically relabelled."""
+        return relabellings(self._labelled_crossings())[0]
+
+    def link_pd(self) -> PDCode:
+        """The PD code of a diagram of any number of components, labelled along the strands."""
+        return tuple(tuple(crossing) for crossing in self._labelled_crossings())
