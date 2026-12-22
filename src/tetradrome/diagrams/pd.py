@@ -8,7 +8,7 @@ from .model import PDCode
 
 
 def normalize(raw) -> PDCode:
-    """Coerce a PD code to a tuple of 4-int tuples and validate its structure."""
+    """A validated PD code as 4-tuples of labels counted from 1."""
     try:
         entries = [tuple(int(x) for x in entry) for entry in raw]
     except (TypeError, ValueError) as exc:
@@ -39,4 +39,5 @@ def normalize(raw) -> PDCode:
             f"PD labels are not a contiguous 0- or 1-based run of {2 * n} values: {distinct}"
         )
 
-    return tuple(entries)  # type: ignore[return-value]
+    first = 1 - distinct[0]
+    return tuple(tuple(label + first for label in entry) for entry in entries)

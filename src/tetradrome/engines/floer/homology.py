@@ -116,10 +116,3 @@ def hfk_hat_many(grids: dict, *, backend: str = "bitint", histograms: dict | Non
         except UnvalidatedResult as error:
             failures[name] = str(error)
     return ranks, failures
-
-
-def seifert_genus(grid, *, backend: str = "bitint",
-                  mem_cap_bytes: int | None = None, vram_cap_bytes: int | None = None) -> int:
-    """The top Alexander grading of HFK-hat."""
-    return max(a for _, a in hfk_hat(grid, backend=backend,
-                                     mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes))

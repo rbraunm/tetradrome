@@ -45,11 +45,9 @@ def test_anchor_values_for_chiral_knots():
     assert max(h for h, _ in ranks) == 3
 
 
-def test_uncovered_invariant_and_pdless_knot_return_none():
+def test_uncovered_invariant_returns_none():
     validator = KnotJobValidator()
     assert validator.known_value(knots.from_name("3_1"), "determinant") is None
-    braid_only = knots.from_braid([1, 1, 1])
-    assert validator.known_value(braid_only, "khovanov_homology") is None
 
 
 def test_parse_khovanov_and_uct():

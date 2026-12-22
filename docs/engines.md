@@ -13,9 +13,9 @@ How calculations run is in [scheduler.md](scheduler.md). The project's rules are
 | Jones polynomial | Kauffman bracket over the resolution cube | none | done |
 | Khovanov homology over F2 and ℚ | Khovanov complex on the cube | shared reducer: F2 lane, exact ℚ lane | done |
 | Rasmussen *s* | Lee deformation of the signed cube | exact ℚ lane | done |
-| HFK-hat, three-genus, τ | grid homology | shared F2 reducer | done to grid number 10 |
-| HFK-hat, three-genus | bordered algebras (`engines/bordered/`) | shared F2 reducer | done; equals KnotInfo on every knot through 12 crossings |
-| the complex over F2[U, V]/(UV), τ, ν, ε | curved bordered matching algebras (`engines/bordered/`) | its own F2 linear algebra | done; τ and ε equal KnotInfo, τ, ν and ε equal Szabó's program, on every knot through 12 crossings |
+| HFK-hat, three-genus, fibredness, τ | grid homology | shared F2 reducer | done to grid number 10 |
+| HFK-hat, three-genus, fibredness | bordered algebras (`engines/bordered/`) | shared F2 reducer | done; equals KnotInfo on every knot through 12 crossings |
+| the complex over F2[U, V]/(UV), τ, ν, ε, the L-space test | curved bordered matching algebras (`engines/bordered/`) | its own F2 linear algebra | done; τ and ε equal KnotInfo, τ, ν and ε equal Szabó's program, on every knot through 12 crossings |
 
 Every invariant marked done is in `compute()` and runs as scheduler jobs.
 
@@ -64,7 +64,8 @@ src/tetradrome/
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander
     jones.py              Kauffman bracket -> Jones
-    compute.py            dispatch, scheduling, validation, provenance
+    calculations.py       what computes each invariant, and its jobs
+    compute.py            running, validation, provenance
   engines/
     cube.py               resolution cube: states, smoothings, circles
     khovanov/             gradings, differential (F2 and signed Q), homology, lee.py, rasmussen.py

@@ -13,7 +13,6 @@ from .homology import (
     hfk_hat,
     hfk_hat_many,
     reduce_complexes,
-    seifert_genus,
 )
 from .roster import floer_roster
 from .tau import tau, tau_many
@@ -33,7 +32,6 @@ __all__ = [
     "hfk_hat_many",
     "maslov",
     "reduce_complexes",
-    "seifert_genus",
     "staircase_grid",
     "tau",
     "tau_many",

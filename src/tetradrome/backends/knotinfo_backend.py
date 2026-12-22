@@ -12,9 +12,18 @@ from ..errors import BackendUnavailable, UnknownKnot
 _TABLE: list[dict] | None = None
 _BY_NAME: dict[str, dict] | None = None
 
-_ORACLE_COLUMN = {
+# KnotInfo's nu is not here: it lists nu = tau where epsilon = -1, and nu is tau + 1 there.
+_INTEGER_COLUMN = {
     "determinant": "determinant",
     "signature": "signature",
+    "rasmussen_s": "rasmussen_invariant",
+    "ozsvath_szabo_tau": "ozsvath_szabo_tau_invariant",
+    "three_genus": "three_genus",
+    "epsilon": "epsilon",
+}
+_YES_NO_COLUMN = {
+    "fibered": ("fibered", {"Y": True, "N": False}),
+    "l_space_knot": ("l_space", {"Yes": True, "No": False}),
 }
 
 # e.g. "11n34" -> ("11n", "34");  "10_124" already has the underscore.
@@ -150,20 +159,6 @@ def hfk_ranks(name: str) -> dict[tuple[int, int], int]:
     return out
 
 
-def tau_invariant(name: str) -> int:
-    raw = lookup(name).get("ozsvath_szabo_tau_invariant")
-    if raw is None or str(raw).strip() == "":
-        raise UnknownKnot(f"{name!r} has no tau invariant in KnotInfo.")
-    return int(str(raw).strip())
-
-
-def three_genus(name: str) -> int:
-    raw = lookup(name).get("three_genus")
-    if raw is None or str(raw).strip() == "":
-        raise UnknownKnot(f"{name!r} has no three_genus in KnotInfo.")
-    return int(str(raw).strip())
-
-
 def braid_word(name: str) -> list[int]:
     """Parse a knot's braid word from KnotInfo into a list of nonzero ints."""
     raw = lookup(name).get("braid_notation")
@@ -195,39 +190,22 @@ def known_answer(name: str, invariant: str):
         return (int(vec[0]), tuple(int(c) for c in vec[2:]))
 
     if invariant == "khovanov_homology":
-        table = _khovanov_mod2(name)
-        return table
+        return _khovanov_mod2(name)
 
     if invariant == "rational_khovanov_homology":
-        table = _khovanov_free_ranks(name)
-        return table
-
-    if invariant == "rasmussen_s":
-        raw = lookup(name).get("rasmussen_invariant")
-        if _blank(raw):
-            return None
-        return int(str(raw).strip())
+        return _khovanov_free_ranks(name)
 
     if invariant == "knot_floer_homology":
         try:
             return hfk_ranks(name)
         except UnknownKnot:
             return None
-    if invariant == "ozsvath_szabo_tau":
-        try:
-            return tau_invariant(name)
-        except UnknownKnot:
-            return None
-    if invariant == "three_genus":
-        try:
-            return three_genus(name)
-        except UnknownKnot:
-            return None
 
-    column = _ORACLE_COLUMN.get(invariant)
-    if column is None:
-        return None
-    raw = lookup(name).get(column)
-    if raw is None or str(raw).strip() == "" or str(raw).strip() == "does not exist":
-        return None
-    return int(str(raw).strip())
+    if invariant in _YES_NO_COLUMN:
+        column, meaning = _YES_NO_COLUMN[invariant]
+        raw = lookup(name).get(column)
+        return None if _blank(raw) else meaning[str(raw).strip()]
+    if invariant in _INTEGER_COLUMN:
+        raw = lookup(name).get(_INTEGER_COLUMN[invariant])
+        return None if _blank(raw) else int(str(raw).strip())
+    return None

@@ -4,7 +4,7 @@
 import pytest
 
 from tetradrome import invariants, knots
-from tetradrome.errors import UnknownKnot, UnvalidatedResult
+from tetradrome.errors import UnknownKnot
 
 
 def torus(p, q):
@@ -22,11 +22,15 @@ def test_from_braid_rejects_zero_entry():
         knots.from_braid([1, 0, 2])
 
 
-def test_crossing_number_unavailable_for_braid_only():
+def test_from_braid_draws_the_closure():
     k = knots.from_braid([1, 1, 1])
     assert k.braid == (1, 1, 1)
-    with pytest.raises(ValueError):
-        _ = k.crossing_number
+    assert k.crossing_number == 3
+
+
+def test_from_braid_rejects_a_link():
+    with pytest.raises(ValueError, match="2-component link"):
+        knots.from_braid([1, 1])
 
 
 def test_from_braid_with_identity_validates():
@@ -38,11 +42,10 @@ def test_from_braid_with_identity_validates():
     assert det.provenance.inputs == "braid_word"
 
 
-def test_offtable_requires_opt_in():
-    k = knots.from_braid(torus(2, 15))
-    with pytest.raises(UnvalidatedResult):
-        invariants.compute(k, "determinant")
-    out = invariants.compute(k, "determinant", validate="off")
+def test_an_offtable_braid_is_checked_by_a_computed_oracle():
+    out = invariants.compute(knots.from_braid(torus(2, 15)), "determinant")
+    assert out.value == 15
+    assert out.validation.verdict("regina") == "pass"
     assert out.validation.verdict("knotinfo") == "not_run"
     assert out.knot == "(braid word)"
 

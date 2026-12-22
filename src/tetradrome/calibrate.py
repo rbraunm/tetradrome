@@ -43,9 +43,8 @@ def _nothing(inputs, deps):
 
 def _engines():
     """Each engine's ``benchmark(run)``, which calls ``run(graph, key)`` for its calculations."""
-    # By module path: the invariants package exports a function with its compute module's name.
     return tuple(importlib.import_module(module).benchmark
-                 for module in ("tetradrome.invariants.compute",
+                 for module in ("tetradrome.invariants.calculations",
                                 "tetradrome.engines.floer.scheduling"))
 
 

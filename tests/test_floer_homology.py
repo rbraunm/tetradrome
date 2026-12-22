@@ -6,7 +6,7 @@ from collections import defaultdict
 import pytest
 
 from tetradrome.backends import knotinfo_backend as ki
-from tetradrome.engines.floer import differential, seifert_genus
+from tetradrome.engines.floer import differential
 from tetradrome.engines.floer.grid import GridDiagram
 from tetradrome.engines.floer.gradings import alexander, maslov
 
@@ -33,7 +33,3 @@ def test_hfk_and_genus_match_knotinfo(floer_knot, floer_hfk):
     assert name not in failures, failures.get(name)
     assert ranks[name] == ki.hfk_ranks(name)
     assert max(a for _m, a in ranks[name]) == int(ki.lookup(name)["three_genus"])
-
-
-def test_seifert_genus_reads_top_grading():
-    assert seifert_genus(GridDiagram.from_knotinfo("4_1")) == 1

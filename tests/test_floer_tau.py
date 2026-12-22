@@ -19,7 +19,7 @@ def test_tau_matches_knotinfo(floer_knot, floer_tau):
     name, _ = floer_knot
     values, failures = floer_tau
     assert name not in failures, failures.get(name)
-    assert values[name] == ki.tau_invariant(name)
+    assert values[name] == ki.known_answer(name, "ozsvath_szabo_tau")
 
 
 @pytest.mark.parametrize("name", ["3_1", "4_1", "5_1", "5_2", "6_1", "8_19"])

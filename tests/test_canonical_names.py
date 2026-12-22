@@ -4,7 +4,7 @@
 import pathlib
 import re
 
-from tetradrome.invariants.compute import _supported
+from tetradrome.invariants import supported
 
 SPEC = pathlib.Path(__file__).resolve().parents[1] / "SPEC.md"
 _HEADER = "| Tetradrome (canonical) | Native |"
@@ -30,7 +30,7 @@ def _canonical_rows() -> list[tuple[str, bool]]:
 
 
 def test_native_column_is_exactly_what_compute_accepts():
-    assert sorted(name for name, native in _canonical_rows() if native) == sorted(_supported())
+    assert sorted(name for name, native in _canonical_rows() if native) == sorted(supported())
 
 
 def test_canonical_table_has_no_duplicate_rows():

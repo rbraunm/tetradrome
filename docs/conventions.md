@@ -81,9 +81,9 @@ no nugatory crossings.
 | Braid closure | the braid runs upward; `+j` crosses the strand at position j over the one at j + 1 | the closure's Jones polynomial equals KnotInfo's for every knot through 9 crossings |
 | Floer gradings | (Maslov, Alexander); A = (M_O − M_X − (n − 1)) / 2; back-end degree = −Maslov | graded Euler characteristic = (1 − t)^(n−1) · Δ_K(t) |
 | HFK-hat from grid homology | grid homology = HFK-hat ⊗ V^(n−1), V = F2 in (0, 0) ⊕ F2 in (−1, −1) | the division is checked by rebuilding the product |
-| Three-genus | the top Alexander grading where HFK-hat is nonzero | |
+| Three-genus, fibredness | the top Alexander grading where HFK-hat is nonzero; fibred when its rank there is 1 | KnotInfo |
+| L-space knot | some surgery on the knot **or its mirror** is an L-space: H(Â_s) has rank 1 at every Alexander level s. KnotInfo states it for positive surgeries and takes its values from Szabó's program, which ignores chirality | torus knots of both chiralities; KnotInfo |
 | τ | the least Alexander level i at which H₀(F_i) → H₀(total) is nonzero, in the complex whose differential counts rectangles avoiding only O | dim H₀ = 1 is checked; the mirror negates τ |
-| Floer oracles | compared raw: KnotInfo's HFK, τ and genus columns share its PD chirality, and so does `knot_floer_homology` fed that PD | |
 
 ## Claim strength
 

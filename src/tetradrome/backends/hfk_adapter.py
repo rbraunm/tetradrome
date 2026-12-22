@@ -9,6 +9,10 @@ from typing import Any
 _KFH_SCALAR = {
     "ozsvath_szabo_tau": "tau",
     "three_genus": "seifert_genus",
+    "fibered": "fibered",
+    "nu": "nu",
+    "epsilon": "epsilon",
+    "l_space_knot": "L_space_knot",
 }
 _COVERED = {"knot_floer_homology"} | set(_KFH_SCALAR)
 

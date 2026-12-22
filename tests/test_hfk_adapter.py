@@ -9,7 +9,8 @@ from tetradrome import knots
 from tetradrome.backends import knotinfo_backend as ki
 from tetradrome.backends.hfk_adapter import HFKValidator
 
-FLOER_INVARIANTS = ["knot_floer_homology", "ozsvath_szabo_tau", "three_genus"]
+FLOER_INVARIANTS = ["knot_floer_homology", "ozsvath_szabo_tau", "three_genus", "fibered",
+                    "epsilon", "l_space_knot"]
 # Chiral tier-0 knots (nonzero tau), so a stray sign flip would be caught.
 TIER0 = ["3_1", "4_1", "8_19"]
 
@@ -46,15 +47,12 @@ def test_out_of_scope_invariant_returns_none():
     assert HFKValidator().known_value(knots.from_name("3_1"), "determinant") is None
 
 
-def test_no_pd_returns_none():
-    braid_knot = knots.from_braid([1, 1, 1])
-    assert braid_knot.pd_code == ()
-    assert HFKValidator().known_value(braid_knot, "ozsvath_szabo_tau") is None
-
-
-def test_three_genus_accessor():
-    assert ki.three_genus("3_1") == 1
-    assert ki.three_genus("8_19") == 3
+def test_nu_of_each_trefoil():
+    """nu is tau + 1 where epsilon = -1, which KnotInfo's column does not show."""
+    values = {word[0]: HFKValidator().known_value(knots.from_braid(word), "nu")
+              for word in ([1, 1, 1], [-1, -1, -1])}
+    assert values == {1: 1, -1: 0}
+    assert ki.known_answer("3_1", "nu") is None
 
 
 def test_known_answer_dispatches_floer_invariants():

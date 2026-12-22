@@ -8,7 +8,7 @@ from tetradrome.diagrams import pd
 
 def test_normalize_accepts_valid_zero_based():
     raw = [(0, 1, 2, 3), (2, 3, 0, 1)]
-    assert pd.normalize(raw) == ((0, 1, 2, 3), (2, 3, 0, 1))
+    assert pd.normalize(raw) == ((1, 2, 3, 4), (3, 4, 1, 2))
 
 
 def test_normalize_accepts_one_based():

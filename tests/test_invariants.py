@@ -4,7 +4,7 @@
 import pytest
 
 from tetradrome import invariants, knots
-from tetradrome.errors import UnknownKnot, UnvalidatedResult
+from tetradrome.errors import UnknownKnot
 
 CASES = [
     ("3_1", 3, -2),
@@ -59,10 +59,11 @@ def test_offtable_pd_homological_validates_via_computed_oracle():
     assert r.validation.validators == ()
 
 
-def test_diagrammatic_invariant_needs_a_pd():
+def test_a_braid_reaches_every_engine():
     k = knots.from_braid([1, 1, 1])
-    with pytest.raises(UnknownKnot):
-        invariants.compute(k, "rasmussen_s")
+    r = invariants.compute(k, "rasmussen_s", validate="off")
+    assert r.value == 2
+    assert r.provenance.inputs == "braid_word"
 
 
 def test_unsupported_invariant_raises():

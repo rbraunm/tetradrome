@@ -213,13 +213,33 @@ class KnotComplex:
             horizontal.out.__getitem__, horizontal.rows, _itself, horizontal))
         return least, -largest
 
-    def _reaches_at(self, level: int, from_below: bool) -> bool:
-        """Whether H_0 of A-hat at ``level`` maps onto HF-hat."""
+    def _a_hat(self, level: int) -> dict:
+        """The arrows of A-hat at ``level``, whose homology is a spin-c part of large surgery's."""
         out = defaultdict(list)
         for source, target, u, v in self.arrows:
             alexander = self.gradings[source][1]
             if (not u or alexander >= level) and (not v or alexander <= level):
                 out[source].append(target)
+        return out
+
+    def large_surgery_ranks(self) -> dict:
+        """The rank of HF-hat of a large positive surgery in each spin-c structure, by level."""
+        size = len(self.gradings)
+        ranks = {}
+        for level in self._levels():
+            out = self._a_hat(level)
+            boundary = f2_rank(pack_columns([out[g] if g in out else () for g in range(size)]))
+            ranks[level] = size - 2 * boundary
+        return ranks
+
+    def is_l_space_knot(self) -> bool:
+        """Whether a surgery on the knot or its mirror is an L-space."""
+        return any(set(knot.large_surgery_ranks().values()) == {1}
+                   for knot in (self, self.dual()))
+
+    def _reaches_at(self, level: int, from_below: bool) -> bool:
+        """Whether H_0 of A-hat at ``level`` maps onto HF-hat."""
+        out = self._a_hat(level)
         degree = [maslov - 2 * max(0, alexander - level) for maslov, alexander in self.gradings]
         top = 0 if from_below else 2 * level
         sources = [g for g, value in enumerate(degree) if value == top]

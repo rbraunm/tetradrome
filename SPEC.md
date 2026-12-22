@@ -101,8 +101,11 @@ class Provenance:
     backend_version: str
     method: str                   # "seifert_form_from_braid" | "kauffman_bracket" | "khovanov_cube_f2"
                                   # | "khovanov_cube_q" | "lee_quantum_filtration" | "grid_hfk_hat"
-                                  # | "grid_filtered_tau" | "grid_hfk_genus" | "bordered_hfk_hat"
-                                  # | "bordered_hfk_genus"
+                                  # | "grid_hfk_genus" | "grid_hfk_fibered"
+                                  # | "grid_filtered_tau" | "bordered_hfk_hat"
+                                  # | "bordered_hfk_genus" | "bordered_hfk_fibered"
+                                  # | "bordered_complex_tau" | "bordered_complex_nu"
+                                  # | "bordered_complex_epsilon" | "bordered_complex_l_space"
     inputs: str                   # "braid_word" | "knotinfo:braid_notation" | "pd_code"
     library_versions: tuple[tuple[str, str], ...]   # (name, version); the interpreter, then each
                                                     # computational library the caller declares
@@ -140,7 +143,8 @@ class InvariantResult:
 
 | Invariant | `value` |
 |---|---|
-| `determinant`, `signature`, `rasmussen_s`, `ozsvath_szabo_tau`, `three_genus` | `int` |
+| `determinant`, `signature`, `rasmussen_s`, `ozsvath_szabo_tau`, `nu`, `epsilon`, `three_genus` | `int` |
+| `fibered`, `l_space_knot` | `bool` |
 | `alexander_polynomial` | tuple of ascending coefficients, shifted so the constant term is nonzero and positive |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
 | `khovanov_homology`, `rational_khovanov_homology` | `{(i, j): dimension}` |
@@ -215,10 +219,10 @@ column against `compute()`.
 | `topological_four_genus` | — | `topological_four_genus` | — |
 | `rasmussen_s` | yes | `rasmussen_invariant` | — |
 | `ozsvath_szabo_tau` | yes | `ozsvath_szabo_tau_invariant` | `tau` |
-| `epsilon` | — | `epsilon` | `epsilon` |
-| `nu` | — | `nu` | `nu` |
-| `fibered` | — | `fibered` | `fibered` |
-| `l_space_knot` | — | `l_space` | `L_space_knot` |
+| `epsilon` | yes | `epsilon` | `epsilon` |
+| `nu` | yes | not used (`docs/conventions.md`) | `nu` |
+| `fibered` | yes | `fibered` | `fibered` |
+| `l_space_knot` | yes | `l_space` | `L_space_knot` |
 | `khovanov_homology` (F2) | yes | `khovanov_unreduced_integral_vector` (mod 2 by universal coefficients) | — |
 | `rational_khovanov_homology` | yes | `khovanov_unreduced_integral_vector` (free part) | — |
 | `knot_floer_homology` | yes | `hfk_polynomial_vector` | `ranks` / `total_rank` |
@@ -233,13 +237,18 @@ import tetradrome as td
 td.knots.from_name(name)                      # "K11n34", "4_1"
 td.knots.from_pd(pd_code, identity=None)
 td.knots.from_braid(word, identity=None)      # off-table input
+td.invariants.supported()                     # the names compute() accepts
 td.invariants.compute(knot, invariant, validate="strict", engine="auto") -> InvariantResult
+td.invariants.compute_all(knot, invariants=None, validate="strict") -> dict[str, InvariantResult]
 ```
 
-`engine` applies to the Floer invariants. `"auto"` takes the bordered engine wherever it computes
-the invariant (HFK-hat, three-genus) and the grid engine otherwise (τ). `"grid"` runs the grid
-engine on any knot. `"bordered"` raises for an invariant it does not compute, and any engine but
-`"auto"` raises for a non-Floer invariant.
+`engine` applies to the Floer invariants. `"auto"` is the bordered engine. `"grid"` runs the grid
+engine on any knot, for HFK-hat, three-genus, fibredness and τ. An engine named for an invariant it
+does not compute raises, and so does any but `"auto"` for a non-Floer invariant.
+
+`compute_all` runs its calculations as one graph, and invariants read from one calculation share it:
+HFK-hat gives three-genus and fibredness, and the complex over F2[U, V]/(UV) gives τ, ν, ε and the
+L-space test.
 
 Errors, all subclasses of `TetradromeError`: `UnknownKnot`, `BackendUnavailable`,
 `UnvalidatedResult`.

@@ -33,10 +33,9 @@ GROUPS = [
         "knot Floer homology -- vs Szabo's HFK Calculator (`knot_floer_homology`)",
         "knot_floer_homology (Szabo HFKcalc, GPLv2+, binary wheel)",
         "Tetradrome computes these natively with two engines (Apache-2.0, auditable): its own "
-        "bordered-algebra engine, written from Ozsvath and Szabo's papers, for HFK-hat and the "
-        "genus, and the grid engine (multi-core/optional-GPU, every tier checked to reproduce "
-        "the reference) for tau, which the bordered engine does not compute yet. Both must give "
-        "the same ranks. `knot_floer_homology` wraps Szabo's compiled-C HFKcalc, which runs the "
+        "bordered-algebra engine, written from Ozsvath and Szabo's papers and timed here, and the "
+        "grid engine (multi-core/optional-GPU, every tier checked to reproduce the reference), "
+        "which any knot can be sent to by name. Both must give the same ranks. `knot_floer_homology` wraps Szabo's compiled-C HFKcalc, which runs the "
         "bordered-algebra algorithm too, and is a validator only, never a compute backend.",
     ),
     Group(
@@ -79,23 +78,23 @@ INVARIANTS = [
               "bigraded ranks, Euler char = Alexander.",
               "PD / braid", "bigraded ranks, HFK polynomial", "yes", ("compute", "knot_floer_homology")),
     Invariant("tau", "Ozsvath-Szabo tau", "kfh",
-              "tau from the Alexander filtration on grid homology (concordance, |tau| <= g4).",
+              "tau from the knot Floer complex over F2[U, V]/(UV) (concordance, |tau| <= g4).",
               "PD / braid", "integer", "yes", ("compute", "ozsvath_szabo_tau")),
     Invariant("seifert_genus", "Seifert genus (via HFK)", "kfh",
               "Top Alexander grading with nonzero HFK (HFK detects genus), from the bordered engine.",
               "PD / braid", "integer", "yes", ("compute", "three_genus")),
     Invariant("fibered", "Fibered-ness (via HFK)", "kfh",
               "HFK detects fibredness (Ni): top Alexander grading has rank 1.",
-              "PD / grid", "bool", "yes", None),
+              "PD / braid", "bool", "yes", ("compute", "fibered")),
     Invariant("epsilon", "Hom epsilon", "kfh",
-              "epsilon from the CFK^infinity structure (concordance).",
-              "PD / grid", "integer in {-1,0,1}", "partial", None),
+              "epsilon from the complex over F2[U, V]/(UV) (concordance).",
+              "PD / braid", "integer in {-1,0,1}", "yes", ("compute", "epsilon")),
     Invariant("nu", "Ozsvath-Szabo nu", "kfh",
-              "nu from (tau, epsilon).",
-              "PD / grid", "integer", "partial", None),
+              "nu from the complex over F2[U, V]/(UV); KnotInfo's column contradicts its epsilon.",
+              "PD / braid", "integer", "partial", ("compute", "nu")),
     Invariant("l_space", "L-space knot predicate", "kfh",
               "Whether some surgery on the knot is an L-space.",
-              "PD / grid", "bool", "yes", None),
+              "PD / braid", "bool", "yes", ("compute", "l_space_knot")),
 
     Invariant("khovanov_homology", "Khovanov homology (F2)", "knotjob",
               "Unreduced Khovanov over F2 from the cube of resolutions; d^2 = 0 checked.",

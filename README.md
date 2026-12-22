@@ -26,8 +26,8 @@ The motivating example is the Conway knot, whose smooth sliceness Lisa Piccirill
 
 | | |
 |---|---|
-| Computed and validated | determinant, signature, Alexander polynomial, Jones polynomial, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, τ |
-| Limits | HFK-hat and three-genus run on the bordered engine by default, through 12 crossings checked against KnotInfo; τ runs on the grid engine, where grid number 10 is the largest that has fit in memory |
+| Computed and validated | determinant, signature, Alexander polynomial, Jones polynomial, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, fibredness, τ, ν, ε, the L-space test |
+| Limits | Khovanov, *s* and Jones build the whole cube of resolutions, so they stop around 12 crossings; the Floer invariants are checked through 12 crossings and go further on narrow diagrams; the grid engine stops at grid number 10 |
 
 Every claim and its evidence: `docs/validation.md`. Interfaces may still change.
 
@@ -62,20 +62,21 @@ print([(v.oracle, v.verdict) for v in s.validation.validators])
 
 # off-table: present a knot by braid word (here T(2,15), beyond the 13-crossing tables)
 t = td.knots.from_braid([1] * 15)
-det = td.invariants.compute(t, "determinant", validate="off")   # -> 15, empty validation record
+det = td.invariants.compute(t, "determinant")   # -> 15, checked by Regina
+
+# several invariants at once, as one scheduler run; by default all of them
+floer = td.invariants.compute_all(k, ["ozsvath_szabo_tau", "nu", "epsilon", "three_genus"])
 ```
 
 Validation is a mode (`SPEC.md` section 6). `"strict"`, the default, requires a computed oracle
 wherever one exists and raises rather than return an unchecked value. `"soft"` falls back to
 KnotInfo when the computed oracle is absent. `"off"` skips validation and still records
-provenance. The off-table call above needs `"off"` unless SageMath is installed: a braid
-word has no PD, Regina reads only PDs, and KnotInfo has no row for T(2,15), so under strict
-or soft it raises `UnvalidatedResult` naming the missing oracle. Knots can also be given as
-PD codes with `td.knots.from_pd`.
+provenance. Knots can also be given as PD codes with `td.knots.from_pd`; a braid word is closed and
+drawn, so every invariant and every oracle takes it too.
 
 The Floer invariants have two engines: the bordered-algebra engine and the grid engine.
-`compute()` takes the bordered one wherever it computes the invariant; `engine="grid"` runs the
-grid engine on any knot. The grid engine builds the knot's grid diagram once and keeps it beside
+`compute()` takes the bordered one; `engine="grid"` runs the grid engine, an independent check of
+HFK-hat, three-genus, fibredness and τ, on any knot. The grid engine builds the knot's grid diagram once and keeps it beside
 the benchmark figures. The result's provenance names the engine and whether it was chosen or
 named, and carries the grid or Morse presentation it ran on.
 

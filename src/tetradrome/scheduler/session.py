@@ -54,14 +54,19 @@ class Recorder:
     """Collects the jobs of every run made while it is recording."""
 
     def __init__(self):
-        self.jobs: list = []
+        self._jobs: list = []
 
-    def record(self) -> ComputationRecord:
+    def add(self, key, record: JobRecord) -> None:
+        self._jobs.append((key, record))
+
+    def record(self, wanted=None) -> ComputationRecord:
+        """The jobs so far, or those whose key is ``wanted``."""
         if _machine_identity is None:
             raise TetradromeError("nothing was scheduled while recording")
         return ComputationRecord(_machine_identity,
                                  calibration_store.software_identity()["source"],
-                                 tuple(self.jobs))
+                                 tuple(record for key, record in self._jobs
+                                       if wanted is None or wanted(key)))
 
 
 _recorder: contextvars.ContextVar = contextvars.ContextVar("tetradrome_recorder", default=None)
@@ -123,7 +128,7 @@ def _run(graph, mem_cap_bytes, vram_cap_bytes, on_complete=None):
     recorder = _recorder.get()
     if recorder is not None:
         for key, placed in report.placed.items():
-            recorder.jobs.append(JobRecord(
+            recorder.add(key, JobRecord(
                 repr(key), graph.get(key).kind, placed.path.placement.value,
                 tuple(sorted(placed.cores)), placed.node_index, placed.gpu_index,
                 report.timings[key]))

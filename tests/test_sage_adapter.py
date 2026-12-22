@@ -41,11 +41,9 @@ def test_contract_shape():
     assert "signature" in validator.covered_invariants
 
 
-def test_uncovered_invariant_and_pdless_knot_return_none():
+def test_uncovered_invariant_returns_none():
     validator = SageValidator()
     assert validator.known_value(knots.from_name("3_1"), "three_genus") is None
-    braid_only = knots.from_braid([1, 1, 1])
-    assert validator.known_value(braid_only, "signature") is None
 
 
 def test_transform_table_covers_every_covered_invariant():

@@ -29,7 +29,8 @@ def test_s_tau_and_signature_agree_on_alternating_knots(name):
     pd = knots.from_name(name).pd_code
     signature = seifert.signature(seifert.seifert_matrix_from_braid(ki.braid_word(name)))
     assert signature != 0
-    assert rasmussen_s(pd) == 2 * bordered.tau(morse_diagram(reduced(pd))) == -signature
+    assert rasmussen_s(pd) == 2 * bordered.complex_invariants(
+        morse_diagram(reduced(pd)))["tau"] == -signature
 
 
 @pytest.mark.parametrize("word", [[1, 1, 1], [1, 1, 1, 1, 1], [1, 2, 1, 2, 1, 2, 1, 2]])

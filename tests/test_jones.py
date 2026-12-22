@@ -4,7 +4,6 @@
 import pytest
 
 from tetradrome import invariants, knots
-from tetradrome.errors import UnknownKnot
 from tetradrome.invariants import jones
 
 
@@ -51,7 +50,7 @@ def test_jones_via_compute_value_and_provenance():
     assert result.provenance.inputs == "pd_code"
 
 
-def test_jones_needs_a_pd_diagram():
-    k = knots.from_braid([1, 1, 1])
-    with pytest.raises(UnknownKnot):
-        invariants.compute(k, "jones_polynomial", validate="off")
+def test_jones_of_a_braid():
+    result = invariants.compute(knots.from_braid([1, 1, 1]), "jones_polynomial")
+    assert result.value == (1, (1, 0, 1, -1))
+    assert result.validation.verdict("regina") == "pass"

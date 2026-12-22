@@ -130,7 +130,7 @@ KFH_FIELDS = {
     "fibered": "fibered",
     "epsilon": "epsilon",
     "nu": "nu",
-    "l_space": "l_space_knot",
+    "l_space": "L_space_knot",
 }
 
 

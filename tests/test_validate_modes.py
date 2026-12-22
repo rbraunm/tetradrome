@@ -52,12 +52,12 @@ def test_soft_falls_back_to_knotinfo_with_info_message(caplog):
     )
 
 
-def test_soft_still_raises_offtable_with_nothing_to_validate():
+def test_soft_still_raises_offtable_with_nothing_to_validate(monkeypatch):
     # Soft tolerates a computed oracle's absence, but something must still validate:
     # an off-table braid has no KnotInfo value either.
-    k = knots.from_braid([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+    _wire(monkeypatch, _StubValidator(available=False))
     with pytest.raises(UnvalidatedResult, match="KnotInfo has no value"):
-        invariants.compute(k, "determinant", validate="soft")
+        invariants.compute(knots.from_braid([1] * 15), "determinant", validate="soft")
 
 
 def test_off_skips_all_validators_but_keeps_full_provenance():
@@ -159,7 +159,8 @@ def test_not_run_verdict_is_recorded_for_an_oracle_that_cannot_check(monkeypatch
 
 
 def test_registry_reports_kfh_wired_for_the_floer_invariants():
-    for invariant in ("knot_floer_homology", "ozsvath_szabo_tau", "three_genus"):
+    for invariant in ("knot_floer_homology", "ozsvath_szabo_tau", "three_genus", "fibered", "nu",
+                      "epsilon", "l_space_knot"):
         wired = registry.wired_validators(invariant)
         assert [v.name for v in wired] == ["knot_floer_homology"]
         assert registry.unwired_oracles(invariant) == ()

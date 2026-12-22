@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from ..backends import knotinfo_backend
 from . import pd
+from .braid_closure import pd_from_braid
 from .model import NormalizedDiagram
 
 
@@ -24,17 +25,13 @@ def from_pd(pd_code, identity: str | None = None) -> NormalizedDiagram:
 
 def from_braid(braid, identity: str | None = None) -> NormalizedDiagram:
     """Normalize a knot given by a braid word (e.g. [1, 1, 1] for the trefoil)."""
-    word = [int(v) for v in braid]
-    if not word:
-        raise ValueError("Braid word is empty.")
-    if any(v == 0 for v in word):
-        raise ValueError("Braid word entries must be nonzero.")
+    word = tuple(int(generator) for generator in braid)
     canonical = (
         knotinfo_backend.normalize_name(identity) if identity is not None else None
     )
     return NormalizedDiagram(
-        pd_code=(),
+        pd_code=pd_from_braid(word),
         source_notation="braid_word",
         identity=canonical,
-        braid=tuple(word),
+        braid=word,
     )

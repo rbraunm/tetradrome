@@ -122,13 +122,8 @@ def knot_complex(morse: MorseDiagram, *, cancel: bool = True) -> KnotComplex:
         curved_type_d_above_minimum(morse, morse.directions(), cancel=cancel))
 
 
-def tau(morse: MorseDiagram) -> int:
-    return knot_complex(morse).tau()
-
-
-def nu(morse: MorseDiagram) -> int:
-    return knot_complex(morse).nu()
-
-
-def epsilon(morse: MorseDiagram) -> int:
-    return knot_complex(morse).epsilon()
+def complex_invariants(morse: MorseDiagram) -> dict:
+    """What the complex over F2[U, V]/(UV) determines beyond HFK-hat."""
+    complex_ = knot_complex(morse)
+    return {"tau": complex_.tau(), "nu": complex_.nu(), "epsilon": complex_.epsilon(),
+            "l_space": complex_.is_l_space_knot()}

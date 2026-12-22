@@ -38,11 +38,9 @@ def test_anchor_values_for_the_trefoil():
     assert validator.known_value(knot, "jones_polynomial") == (1, (1, 0, 1, -1))
 
 
-def test_uncovered_invariant_and_pdless_knot_return_none():
+def test_uncovered_invariant_returns_none():
     validator = ReginaValidator()
     assert validator.known_value(knots.from_name("3_1"), "signature") is None
-    braid_only = knots.from_braid([1, 1, 1])
-    assert validator.known_value(braid_only, "determinant") is None
 
 
 def test_parse_laurent_handles_regina_forms():

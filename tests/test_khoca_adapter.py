@@ -62,7 +62,7 @@ def test_neither_the_raw_output_nor_its_mirror_is_native():
     assert mirror != native
 
 
-def test_uncovered_invariant_and_pdless_knot_return_none():
+def test_uncovered_invariant_returns_none():
     validator = KhocaValidator()
     knot = knots.from_name("3_1")
     assert validator.known_value(knot, "jones_polynomial") is None

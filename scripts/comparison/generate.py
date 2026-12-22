@@ -316,9 +316,8 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
     add("## Honest caveats\n")
     add("- **Speed is a target, not a verdict.** Where Tetradrome trails a compiled oracle "
         "(notably knot Floer homology vs Szabo's compiled-C HFKcalc), the gap is pure Python "
-        "against compiled code: both run bordered-algebra algorithms. tau runs on the "
-        "grid engine, which pays n!. Trailing a compiled tool while staying "
-        "native, auditable, and portable is the accepted trade.")
+        "against compiled code: both run bordered-algebra algorithms. Trailing a compiled tool "
+        "while staying native, auditable, and portable is the accepted trade.")
     add("- **In-process vs cold-subprocess timings.** These are not all measured the same way. "
         "Tetradrome is timed in a process of its own, best of the repeats, so its numbers leave "
         "out its own start-up. Oracles called in-process from the already-warm Python "
