@@ -56,6 +56,10 @@ FRONT ENDS (one per theory)
   from. The signature function is exact: its breaks are roots of the Alexander polynomial,
   isolated by Sturm sequences, and its value at a repeated root comes from the signs of the
   form's characteristic polynomial there.
+- **Morse presentations** (`diagrams/morse.py`). The scanning and bordered engines cost about
+  growth^width summed over the levels of the presentation they read, so `diagrams/sweeping.py`
+  searches the orders in which a line can sweep up the crossings, from every starting crossing, for
+  a narrow one. The order changes the cost and never the answer.
 - **The bordered engine** (`engines/bordered/`) is Ozsváth and Szabó's bordered-algebra
   algorithm for HFK-hat (arXiv:1603.06559), the family Szabó's calculator implements. It does
   not pay n!. It is a class (A) route ("Speedups" below): a separate fast path that must agree with the
@@ -74,6 +78,7 @@ FRONT ENDS (one per theory)
 src/tetradrome/
   diagrams/
     reduction.py          kinks and nugatory crossings removed; canonical labelling
+    sweeping.py, morse.py a narrow Morse presentation
     braid_closure.py      a braid's closure as a PD code
     braiding.py           a braid whose closure is a given knot (Vogel)
   invariants/
@@ -200,7 +205,8 @@ Times are data, never a gate.
 | Dense GPU kernel | correct; about 14 times slower than `bitint` at 2048 × 2048, because it syncs with the host once per column |
 | Grid Floer, grid number 10 (3.6 million states), 32-CPU two-socket container | HFK-hat 15 s, τ 24 s ([scheduler.md](scheduler.md)) |
 | Grid Floer, grid number 11 (39.9 million states) | does not fit: over 200 GiB |
-| Bordered HFK-hat, one process per knot, container under other load | median 0.75 s at 10 crossings, 1.9 s at 11, 3.0 s at 12; slowest 116 s (12a_40, 14 strands wide). The 18 alternating 8-crossing knots: 0.40 s median against the grid engine's 16.7 s on all CPUs. 8_19 to 8_21 and 9_43, 9_44: the grid engine is faster |
+| Bordered engine, one core | 12a_40: HFK-hat 2.9 s, the UV = 0 complex 2.3 s |
+| Scanning engine, one core | 12- and 13-crossing knots: 0.2 s median, under 10 MiB |
 
 Szabó's calculator runs the bordered-algebra algorithm, so its times are not a
 constant-factor target for the grid engine. `BENCHMARKS.md` records both.
@@ -230,9 +236,7 @@ closure (`diagrams/braid_closure.py`). KnotInfo's `grid_notation` is not an inpu
    vertices. A link is refused.
 2. **Build** (`grid_construction.py`). Bae and Park's construction (arc index ≤ c + 2), in No,
    Oh and Yoo's form (arXiv:1806.09719). The crossings are ordered so that every cut leaves both
-   sides connected (a bisected vertex leveling, `diagrams/leveling.py`); of the crossings that
-   may come next, the one with the most arcs below the sweep line comes first, which keeps the
-   line narrow for the Morse presentation (`diagrams/morse.py`) cut from the same sweep. The
+   sides connected (a bisected vertex leveling, `diagrams/leveling.py`). The
    sweep draws the diagram with horizontal and
    vertical segments, c + 2 horizontal ones, each crossing at most one vertical one. Vertical
    segments become points on a binding axis and horizontal ones become pages, in front when they

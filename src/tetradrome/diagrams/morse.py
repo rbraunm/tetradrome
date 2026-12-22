@@ -6,8 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..errors import TetradromeError
-from .leveling import sweep
 from .model import PDCode
+from .sweeping import narrow_sweep
 
 
 @dataclass(frozen=True)
@@ -85,13 +85,13 @@ class MorseSource:
 
 
 def morse_diagram(diagram: PDCode) -> MorseDiagram:
-    """The Morse presentation of a reduced diagram (``reduction.reduced``)."""
+    """A Morse presentation of a reduced diagram (``reduction.reduced``), narrow where it can be."""
     if not diagram:
         return MorseDiagram((("min", 0), ("max", 0)))
-    # Crossing 0 is two cups side by side with a crossing between them; its lower-left strand is PD
-    # positions 0 and 2, the understrand.
+    # The first crossing is two cups side by side with a crossing between them; its lower-left strand
+    # is PD positions 0 and 2, the understrand.
     pieces = [("min", 0), ("min", 2), ("cross", 1, False)]
-    for _, i, s, p in sweep(diagram):
+    for _, i, s, p in narrow_sweep(diagram)[1]:
         # Positions 1 and 3 of a PD crossing are its overstrand.
         if p == 1:
             pieces += [("min", i + 1), ("cross", i, s % 2 == 1)]
@@ -100,7 +100,7 @@ def morse_diagram(diagram: PDCode) -> MorseDiagram:
         elif p == 3:
             pieces += [("cross", i + 1, s % 2 == 0), ("max", i)]
         else:
-            pieces += [("cross", 1, s % 2 == 0), ("max", 0), ("max", 0)]
+            pieces += [("cross", i + 1, s % 2 == 0), ("max", i), ("max", i)]
     return MorseDiagram(tuple(pieces))
 
 
