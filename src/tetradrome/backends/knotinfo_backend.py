@@ -219,6 +219,14 @@ def known_answer(name: str, invariant: str):
         raw = lookup(name).get("conway_polynomial_vector")
         return None if _blank(raw) else tuple(ast.literal_eval(str(raw))[2:])
 
+    if invariant == "torsion_numbers":
+        raw = lookup(name).get(invariant)
+        if _blank(raw):
+            return None
+        # KnotInfo writes [1] for a homology sphere.
+        return {sheets: tuple(order for order in orders if order != 1)
+                for sheets, orders in ast.literal_eval(str(raw))}
+
     if invariant == "signature_function":
         from ..invariants.signature_function import SignatureBreak
 

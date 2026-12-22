@@ -45,6 +45,8 @@ _KINDS = [
     "invariant.signature_by_braid",
     "invariant.signature_function",
     "invariant.signature_function_by_braid",
+    "invariant.torsion_numbers",
+    "invariant.torsion_numbers_by_braid",
 ]
 
 

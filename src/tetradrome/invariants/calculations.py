@@ -21,6 +21,7 @@ from ..engines.floer import grid_store
 from ..engines.khovanov import scan
 from ..scheduler import ComputePath, Job, JobGraph, Placement
 from . import jones, seifert, skein_polynomials
+from .branched_covers import torsion_numbers
 from .signature_function import signature_function
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,7 @@ _SEIFERT = {
     "conway_polynomial": seifert.conway_polynomial,
     "arf_invariant": seifert.arf_invariant,
     "signature_function": signature_function,
+    "torsion_numbers": torsion_numbers,
 }
 # calculation: (function of the PD code, bytes per resolution state). The bytes are measured on
 # knots of 8 to 10 crossings; over Q the entries are fractions.

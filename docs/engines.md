@@ -95,6 +95,7 @@ src/tetradrome/
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
     signature_function.py the Levine-Tristram signature function
+    branched_covers.py    homology of the cyclic branched covers
     jones.py              Kauffman bracket -> Jones
     skein_polynomials.py  HOMFLY, Kauffman, Q
     calculations.py       what computes each invariant, and its jobs

@@ -155,6 +155,7 @@ class InvariantResult:
 | `conway_polynomial` | coefficients of 1, z², z⁴, ... |
 | `arf_invariant` | 0 or 1 |
 | `signature_function` | tuple of `SignatureBreak`: every root e^(iθ) of the Alexander polynomial with 0 < θ < π, θ/π to ten places, the value before, at and after it, the form's nullity there, and the root exactly (a factor in 2 cos θ and an isolating interval) |
+| `torsion_numbers` | `{sheets: orders}` for the cyclic branched covers of 2 to 9 sheets: the orders of H₁'s summands, each dividing the next, 0 for an infinite one |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
 | `homfly_polynomial` | `{(v exponent, z exponent): coefficient}` |
 | `kauffman_polynomial` | `{(a exponent, z exponent): coefficient}` |
@@ -242,6 +243,7 @@ column against `compute()`.
 | `conway_polynomial` | yes | `conway_polynomial_vector` | — |
 | `signature_function` | yes | `signature_function` | — |
 | `arf_invariant` | yes | `arf_invariant` | — |
+| `torsion_numbers` | yes | `torsion_numbers` | — |
 | `three_genus` | yes | `three_genus` | `seifert_genus` |
 | `smooth_four_genus` | — | `smooth_four_genus` | — |
 | `topological_four_genus` | — | `topological_four_genus` | — |
