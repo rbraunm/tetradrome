@@ -83,6 +83,11 @@ def local_h_invariants(knot) -> list:
     return knot_complex(morse_diagram(knot.pd_code)).local_h_invariants()
 
 
+def nu_plus(v: list) -> int:
+    """``nu^+ = min{ s >= 0 : V_s = 0 }`` from a local h-invariant sequence (Hom-Wu, Rasmussen)."""
+    return 0 if v == [0] else len(v)
+
+
 def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
     """``{i: d(S^3_n(K), i)}`` for any knot and ``n`` a large positive surgery.
 

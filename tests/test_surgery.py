@@ -102,3 +102,10 @@ def test_general_local_h_invariants_match_torsion_coefficients(name):
 def test_general_local_h_invariants_match_thin_formula(name, tau):
     # The general computation reproduces the thin staircase closed form on thin knots.
     assert surgery.local_h_invariants(knots.from_name(name)) == surgery.thin_v_invariants(tau)
+
+
+def test_nu_plus_from_v():
+    assert surgery.nu_plus([0]) == 0          # V all zero
+    assert surgery.nu_plus([1]) == 1          # trefoil: V_0 = 1, V_1 = 0
+    assert surgery.nu_plus([1, 1]) == 2       # T(2,5)
+    assert surgery.nu_plus([2, 1, 1]) == 3    # T(2,7)
