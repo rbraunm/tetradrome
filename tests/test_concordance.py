@@ -138,3 +138,19 @@ def test_four_genus_report_bounds_each_category_and_shows_knotinfo():
 def test_four_genus_report_of_a_knot_with_no_obstruction():
     text = four_genus_report(obstruction_profile(knots.from_name("11n_34"), validate="off"))
     assert text.count("At least **0**") == 2
+
+
+from tetradrome.concordance import slice_status
+
+
+def test_slice_status_rules_out_the_trefoil():
+    verdict = slice_status(knots.from_name("3_1"), validate="off")
+    assert verdict.topologically_slice is False and verdict.smoothly_slice is False
+    assert "signature" in verdict.obstructed_by
+
+
+def test_slice_status_is_undetermined_for_a_slice_knot():
+    # 6_1 is slice, so every obstruction vanishes and neither sliceness is ruled out.
+    verdict = slice_status(knots.from_name("6_1"), validate="off")
+    assert verdict.topologically_slice is None and verdict.smoothly_slice is None
+    assert verdict.obstructed_by == ()

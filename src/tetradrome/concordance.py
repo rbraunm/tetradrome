@@ -154,3 +154,27 @@ def obstruction_profile(knot: NormalizedDiagram, validate: str = "strict") -> Ob
             raise TetradromeError(f"{profile.knot}: the {kind} 4-genus is at least {bound} by these "
                                   f"invariants and at most {tabulated[1]} in KnotInfo.")
     return profile
+
+
+@dataclass(frozen=True)
+class SlicenessVerdict:
+    """What the obstructions say about a knot's sliceness: they can rule it out, never confirm it."""
+
+    knot: str
+    topologically_slice: bool | None   # False when an obstruction fires, None when none does
+    smoothly_slice: bool | None
+    obstructed_by: tuple[str, ...]     # the obstructions that fired
+
+
+def slice_status(knot: NormalizedDiagram, validate: str = "strict") -> SlicenessVerdict:
+    """The obstruction profile as a verdict: not slice where an obstruction fires, undetermined
+    where none does. A topological obstruction rules out smooth sliceness too, so every fired
+    obstruction bears on the smooth verdict and the topological ones also on the topological."""
+    profile = obstruction_profile(knot, validate)
+    fired = [o for o in profile.obstructions if o.obstructs]
+    topological = [o.name for o in fired if o.category == "topological"]
+    return SlicenessVerdict(
+        profile.knot,
+        topologically_slice=False if topological else None,
+        smoothly_slice=False if fired else None,
+        obstructed_by=tuple(o.name for o in fired))
