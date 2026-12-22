@@ -129,3 +129,30 @@ def arc_index(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
         [Bound(crossings + 2, "the arc index is at most the crossings of a diagram and 2 "
                               "(Bae-Park)")],
         _integer(_column(knot, "arc_index")))
+
+
+def _four_genus(knot: NormalizedDiagram, category: str, column: str, validate: str) -> Bounded:
+    from .concordance import obstruction_profile
+
+    profile = obstruction_profile(knot, validate)
+    obstructions = ([o for o in profile.obstructions if o.category == "topological"]
+                    if category == "topological" else profile.obstructions)
+    below = [Bound(o.four_genus_at_least, o.theorem, o.results)
+             for o in obstructions if o.four_genus_at_least > 0]
+    seifert = invariants.compute(knot, "three_genus", validate=validate)
+    above = [Bound(seifert.value, "the 4-genus is at most the Seifert genus", (seifert,))]
+    return _bounded(knot, f"{category} four-genus", below, above, _integer(_column(knot, column)))
+
+
+def smooth_four_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The smooth 4-genus, between the concordance obstructions below and the Seifert genus above.
+
+    A locally flat surface may be rougher than a smooth one, so every obstruction -- smooth or
+    topological -- bounds it below."""
+    return _four_genus(knot, "smooth", "smooth_four_genus", validate)
+
+
+def topological_four_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The topological 4-genus, bounded below by the topological obstructions (signature, the
+    Levine-Tristram signatures, Fox-Milnor, Arf) and above by the Seifert genus."""
+    return _four_genus(knot, "topological", "topological_four_genus", validate)

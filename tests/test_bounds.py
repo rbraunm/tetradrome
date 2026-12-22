@@ -71,3 +71,17 @@ def test_the_unknotting_bound_never_exceeds_knotinfo():
         tabulated = str(rows[name].get("unknotting_number") or "").strip()
         if tabulated.isdigit():
             assert found.least <= int(tabulated), name
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "6_2"])
+def test_four_genus_bounds_bracket_knotinfo(name):
+    """_bounded raises if a computed 4-genus bound falls outside KnotInfo's tabulated value."""
+    knot = knots.from_name(name)
+    for quantity in (bounds.smooth_four_genus, bounds.topological_four_genus):
+        found = quantity(knot, validate="off")
+        assert found.tabulated is not None
+
+
+def test_the_trefoil_four_genus_is_one():
+    found = bounds.smooth_four_genus(knots.from_name("3_1"), validate="off")
+    assert found.least == 1 and found.greatest == 1 and found.settled  # tau below, Seifert genus above
