@@ -3,9 +3,10 @@
 """The phi_j concordance homomorphisms (Dai-Hom-Stoffregen-Truong, arXiv:1902.03333).
 
 phi_j counts, with sign, the length-j horizontal arrows of the standard representative of the knot
-Floer complex over F[U,V]/(UV). Two closed forms are implemented: on a homologically thin knot
-phi_1 = tau and phi_j = 0 otherwise (Proposition 1.4), and on an L-space knot phi_j is read from the
-Alexander polynomial (Proposition 1.5). The general computation from the complex is separate.
+Floer complex over F[U,V]/(UV). The general computation decides that standard representative by
+local maps (``engines.bordered.standard_complex``). Two closed forms stand beside it as checks: on
+a homologically thin knot phi_1 = tau and phi_j = 0 otherwise (Proposition 1.4), and on an L-space
+knot phi_j is read from the Alexander polynomial (Proposition 1.5).
 """
 from __future__ import annotations
 
@@ -44,28 +45,17 @@ def phi_thin(tau: int) -> dict:
 
 
 def phi(knot, validate: str = "strict") -> dict:
-    """phi_j of a knot, as ``{j: phi_j}`` (zeros dropped), for L-space and thin knots.
+    """phi_j of a knot, as ``{j: phi_j}`` (zeros dropped), for any knot.
 
-    L-space knots use Proposition 1.5 (from the Alexander polynomial); homologically thin knots use
-    Proposition 1.4 (phi_1 = tau). A general knot needs the standard-complex reduction, not built.
+    Computed from the knot Floer complex over F2[U, V]/(UV): its standard complex is decided by
+    local maps and phi_j read off it (Definition 7.1). Raises if no standard complex certifies
+    within the genus-sized search bound. The closed forms ``phi_thin`` and ``phi_from_lspace_alexander``
+    reproduce it on thin and L-space knots.
     """
     from . import compute
-    from ..errors import TetradromeError
+    from ..diagrams.morse import morse_diagram
+    from ..engines.bordered import standard_complex
+    from ..engines.bordered.knot import knot_complex
 
-    floer = compute(knot, "knot_floer_homology", validate=validate).value
-    thin = len({maslov - alexander for maslov, alexander in floer}) == 1
-    tau = compute(knot, "ozsvath_szabo_tau", validate=validate).value
-    l_space = compute(knot, "l_space_knot", validate=validate).value
-    if l_space:
-        alexander = compute(knot, "alexander_polynomial", validate=validate).value
-        try:
-            return phi_from_lspace_alexander(alexander)
-        except ValueError:
-            # The mirror of an L-space knot is an L-space knot with the reversed staircase.
-            mirror = phi_from_lspace_alexander(alexander[::-1])
-            return mirror
-    if thin:
-        return phi_thin(tau)
-    raise TetradromeError(
-        "phi_j for this knot needs the standard-complex reduction of the knot Floer complex, "
-        "which is not built; only L-space and homologically thin knots are handled.")
+    compute(knot, "knot_floer_homology", validate=validate)  # validate the underlying HFK
+    return standard_complex.phi(knot_complex(morse_diagram(knot.pd_code)))

@@ -70,7 +70,7 @@ def nakanishi_lower_bound(knot: NormalizedDiagram) -> int:
 
 
 def phi(knot: NormalizedDiagram) -> dict:
-    """The DHST phi_j concordance homomorphisms as ``{j: phi_j}`` (L-space and thin knots)."""
+    """The DHST phi_j concordance homomorphisms as ``{j: phi_j}``, from the knot's standard complex."""
     from .invariants.phi import phi as _phi
 
     return _phi(knot, validate="off")

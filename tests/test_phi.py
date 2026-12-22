@@ -36,13 +36,35 @@ def test_a_non_l_space_alexander_is_rejected():
         phi_from_lspace_alexander(_alexander("6_1"))
 
 
-def test_phi_dispatches_on_the_knot_class():
-    # Torus knots are L-space; alternating non-L-space knots are thin (phi_1 = tau).
-    assert knots.phi(knots.from_name("8_19")) == {1: 1, 2: 1}
-    assert knots.phi(knots.from_name("5_2")) == {1: 1}   # alternating, tau = 1
-    assert knots.phi(knots.from_name("4_1")) == {}       # alternating, tau = 0
+def test_phi_from_the_standard_complex():
+    # Computed via the general standard-complex route, not the closed forms.
+    assert knots.phi(knots.from_name("8_19")) == {1: 1, 2: 1}   # T(3,4)
+    assert knots.phi(knots.from_name("5_2")) == {1: 1}          # alternating, tau = 1
+    assert knots.phi(knots.from_name("4_1")) == {}              # alternating, tau = 0
 
 
-def test_phi_additive_shape_for_the_unknot():
-    # phi vanishes on the unknot (tau 0, thin).
-    assert phi_thin(0) == {}
+def test_phi_vanishes_on_conway_and_kinoshita_terasaka():
+    # Both are topologically slice with trivial Alexander polynomial; phi_j all vanish.
+    assert knots.phi(knots.from_name("11n_34")) == {}   # Conway
+    assert knots.phi(knots.from_name("11n_42")) == {}   # Kinoshita-Terasaka
+
+
+def test_phi_vanishes_on_a_thick_knot():
+    assert knots.phi(knots.from_name("9_42")) == {}     # neither L-space nor thin
+
+
+def test_phi_is_additive_under_connected_sum():
+    trefoil = knots.from_name("3_1")
+    figure_eight = knots.from_name("4_1")
+    assert knots.phi(knots.connected_sum(trefoil, trefoil)) == {1: 2}
+    assert knots.phi(knots.connected_sum(trefoil, figure_eight)) == {1: 1}
+
+
+@pytest.mark.parametrize("name,tau", [("6_2", 1), ("6_1", 0), ("7_4", 1)])
+def test_general_phi_matches_the_thin_closed_form(name, tau):
+    assert knots.phi(knots.from_name(name)) == phi_thin(tau)
+
+
+@pytest.mark.parametrize("name", ["3_1", "5_1", "7_1", "8_19"])
+def test_general_phi_matches_the_l_space_closed_form(name):
+    assert knots.phi(knots.from_name(name)) == phi_from_lspace_alexander(_alexander(name))
