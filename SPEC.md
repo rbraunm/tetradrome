@@ -70,7 +70,7 @@ src/tetradrome/
   fourmanifolds/  intersection forms; the branched double cover of an alternating knot; knot traces
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites; adequacy, positivity, Turaev genus;
-                  link components and linking numbers;
+                  link components and linking numbers; classical invariants of a link from a braid;
                   Seifert structure of a PD
   invariants/     compute(), compute_all, compute_many, list_supported;
   reports.py      Markdown report of a knot, its invariants, obstructions and 4-genus bounds

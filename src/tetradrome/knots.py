@@ -11,6 +11,7 @@ from .diagrams import (
     from_name,
     from_pd,
 )
+from .diagrams.braid_closure import link_pd_from_braid as _link_pd_from_braid
 from .diagrams.braiding import braid_from_pd
 from .diagrams.codes import dt_code as _dt_code
 from .diagrams.codes import gauss_code as _gauss_code
@@ -22,7 +23,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "linking_matrix", "linking_numbers", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
 ]
 
 
@@ -48,6 +49,13 @@ def linking_numbers(knot: NormalizedDiagram) -> dict:
 def linking_matrix(knot: NormalizedDiagram) -> list:
     """The symmetric linking matrix; the diagonal is zero."""
     return _links.linking_matrix(knot.pd_code)
+
+
+def link_from_braid(braid) -> NormalizedDiagram:
+    """A link (one or more components) given by a braid word, by its closure."""
+    word = tuple(int(generator) for generator in braid)
+    return NormalizedDiagram(pd_code=_link_pd_from_braid(word), source_notation="braid_word",
+                             braid=word)
 
 
 def adequacy(knot: NormalizedDiagram) -> Witness:
