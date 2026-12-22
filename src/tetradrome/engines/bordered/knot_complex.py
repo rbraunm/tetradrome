@@ -232,6 +232,38 @@ class KnotComplex:
             ranks[level] = size - 2 * boundary
         return ranks
 
+    def _v_at(self, s: int) -> int:
+        """The local h-invariant V_s: half the top even grading of H_*(A_s), where A_s is graded
+        by ``key = 2 max(0, A - s) - M``. The tower of a large surgery sits at ``key = 2 V_s``."""
+        out = self._a_hat(s)
+        key = [2 * max(0, alexander - s) - maslov for maslov, alexander in self.gradings]
+        members: dict = defaultdict(list)
+        for generator, value in enumerate(key):
+            members[value].append(generator)
+        place = {g: position for group in members.values() for position, g in enumerate(group)}
+        dimensions = {value: len(group) for value, group in members.items()}
+        maps = {}
+        for value, group in members.items():
+            columns = [[place[t] for t in out.get(g, ())] for g in group]
+            if any(columns):
+                maps[value] = columns
+        tower = [value for value, rank in homology(GradedComplex(dimensions, maps)).items()
+                 if rank and value >= 0 and value % 2 == 0]
+        return max(tower) // 2 if tower else 0
+
+    def local_h_invariants(self) -> list:
+        """``[V_0, V_1, ...]`` down to the last nonzero one, the knot's local h-invariants.
+
+        The correction terms of a large n-surgery are ``d(S^3_n(K), i) = d(L(n, 1), i) -
+        2 V_{min(i, n-i)}``; these V_i are read from the large-surgery complexes A_s and hold for
+        every knot, not only L-space or thin ones.
+        """
+        genus = max((alexander for _, alexander in self.gradings), default=0)
+        values = [self._v_at(s) for s in range(max(genus, 0) + 1)]
+        while len(values) > 1 and values[-1] == 0:
+            values.pop()
+        return values
+
     def is_l_space_knot(self) -> bool:
         """Whether a surgery on the knot or its mirror is an L-space."""
         return any(set(knot.large_surgery_ranks().values()) == {1}
