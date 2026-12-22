@@ -130,11 +130,12 @@ reports the exact version of every oracle it converged to.
 - `scripts/install_oracles.sh --check` -- dry run: report each oracle's version and update state, change nothing (nonzero exit only if any are missing).
 - `VERIFY=1 scripts/install_oracles.sh` -- additionally re-run every smoke even when converged.
 
-What it provisions, matching exactly what `scripts/comparison/adapters.py` probes for (PATH or
-import):
+What it provisions -- every oracle `scripts/comparison/adapters.py` probes for (PATH or import),
+plus yui-hfk, a validator-only oracle (`backends/registry.py`):
 - **pip (importable):** SnapPy (also pulls `knot_floer_homology`), Regina, Khoca. Runnable in the sandbox.
 - **KnotJob:** rolling jar + a `knotjob` PATH wrapper over `java -jar` (Temurin >= 23); the jar is swapped only when its content hash changes.
 - **Built from source:** JavaKh, kht++, knotkit, KhoHo -- each rebuilt only on an upstream change or a missing artifact, then smoked (e.g. trefoil s = +/-2, figure-eight volume 2.02988).
+- **Built from source (Rust):** yui-hfk (`yhf`: tau, Upsilon, surgery d-invariants from a grid) on a rustup toolchain under `ORACLE_HOME`; rebuilt on an upstream or toolchain change, smoked on tau(trefoil) = 1. Wired as a tau validator; the Upsilon and d-invariant checks are in `tests/test_yui_hfk_oracle.py`.
 - **SageMath:** the ONLY oracle not provisioned in the sandbox -- its multi-GB apt tree is CT 250 work (set `INSTALL_SAGE=1` there). So in the sandbox the adapter reports every oracle present except Sage.
 
 ## Testing
