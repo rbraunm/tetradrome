@@ -56,8 +56,8 @@ these.
 |---|---|
 | `knot_floer_homology` | equal |
 | KnotInfo | equal |
-| Regina | equal; its Jones exponents are doubled |
-| SageMath 9.5 | the mirror's: signature negated, Jones in t⁻¹, Khovanov at (−i, −j). It reads a PD clockwise. From 10.1 it reads counterclockwise, so after an upgrade run `scripts/verify_sage_conventions.py` |
+| Regina | equal; its Jones exponents are doubled, and its HOMFLY α is v⁻¹ |
+| SageMath 9.5 | the mirror's: signature negated, Jones in t⁻¹, HOMFLY in v⁻¹, Khovanov at (−i, −j). It reads a PD clockwise. From 10.1 it reads counterclockwise, so after an upgrade run `scripts/verify_sage_conventions.py` |
 | KnotJob, knotkit, JavaKh, KhoHo | equal |
 | Khoca | homological grading negated, (i, j) → (−i, j): it computes homology, not cohomology, so integral torsion also moves up one degree |
 | kht++ | a positive braid generator is `y`, a negative one `x`; its reduced F2 theory tensored with (q + q⁻¹) equals the native unreduced one. A `C_n` summand printed at (h, q) also has a generator at (h + 1, q + 2n) |
@@ -71,6 +71,8 @@ no nugatory crossings.
 | Convention | Value | How it is pinned |
 |---|---|---|
 | Jones variable | `jones.py` uses KnotInfo's *t*; relative to the Khovanov *q*, t = q² | reproduces KnotInfo's Jones polynomial, chirality included |
+| HOMFLY | v⁻¹P(L₊) − vP(L₋) = zP(L₀), P = 1 on the unknot | KnotInfo; v = 1 gives Conway's polynomial, and v = t, z = t^½ − t^−½ gives Jones |
+| Kauffman polynomial | a^(−writhe) times the regular isotopy invariant with L₊ + L₋ = z(L₀ + L∞) and a for a positive curl; Q(x) is its value at a = 1, z = x | KnotInfo; a = −t^(−¾), z = t^¼ + t^(−¼) gives Jones |
 | Khovanov gradings | i = \|s\| − n₋, j = (#₊ − #₋) + \|s\| + n₊ − 2n₋, where \|s\| counts 1-smoothings | graded Euler characteristic of the cube = (q + q⁻¹) · V(q²) |
 | Crossing sign and smoothings | positive when the overstrand turns counterclockwise onto the understrand; the 0-smoothing of (a, b, c, d) joins a to b and c to d | a positive braid's closure has positive crossings and s = 2g; F2 and ℚ tables against KnotInfo |
 | Khovanov over F2 from KnotInfo | derived from the stored integral vector by universal coefficients | |

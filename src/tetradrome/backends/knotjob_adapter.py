@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tempfile
 
+from . import khovanov_groups
+
 _COVERED = {
     "khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
     "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
@@ -57,20 +59,6 @@ def _groups(text: str, heading: str) -> dict:
     if not found:
         raise ValueError(f"no {heading!r} line in knotjob output")
     return groups
-
-
-def _over_q(groups: dict) -> dict:
-    return {key: free for key, (free, _) in groups.items() if free}
-
-
-def _over_f2(groups: dict) -> dict:
-    """By universal coefficients: Z/2^k gives a class at its degree and one below."""
-    ranks: dict = {}
-    for (h, q), (free, orders) in groups.items():
-        even = sum(1 for order in orders if order % 2 == 0)
-        ranks[h, q] = ranks.get((h, q), 0) + free + even
-        ranks[h - 1, q] = ranks.get((h - 1, q), 0) + even
-    return {key: rank for key, rank in ranks.items() if rank}
 
 
 def _monomial(term: str) -> tuple[tuple[int, int], int]:
@@ -148,8 +136,7 @@ class KnotJobValidator:
         reduced = invariant.startswith("reduced")
         groups = _groups(text, "Integral reduced" if reduced else "Integral unreduced")
         if invariant == "khovanov_width":
-            diagonals = {q - 2 * h for h, q in groups}
-            return (max(diagonals) - min(diagonals)) // 2 + 1
+            return khovanov_groups.width(groups)
         if "integral" in invariant:
             return groups
-        return _over_q(groups) if "rational" in invariant else _over_f2(groups)
+        return (khovanov_groups.over_q if "rational" in invariant else khovanov_groups.over_f2)(groups)

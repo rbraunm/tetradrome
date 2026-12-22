@@ -62,6 +62,12 @@ FRONT ENDS (one per theory)
   growth^width summed over the levels of the presentation they read, so `diagrams/sweeping.py`
   searches the orders in which a line can sweep up the crossings, from every starting crossing, for
   a narrow one. The order changes the cost and never the answer.
+- **The skein engine** (`engines/skein.py`) scans the same presentation for the HOMFLY and Kauffman
+  polynomials and the bracket. What lies below a line is a combination of stacks of arcs, each arc
+  wholly above the next. The order of the arcs' least endpoints fixes the stack, so a line of 2k
+  points needs (2k − 1)!! of them for Kauffman's polynomial, k! for HOMFLY and the Catalan number
+  for the bracket. A polynomial is one integer with a field for each pair of exponents, wide
+  enough for a bound found by a first pass that adds absolute values.
 - **The bordered engine** (`engines/bordered/`) is Ozsváth and Szabó's bordered-algebra
   algorithm for HFK-hat (arXiv:1603.06559), the family Szabó's calculator implements. It does
   not pay n!. It is a class (A) route ("Speedups" below): a separate fast path that must agree with the
@@ -88,10 +94,12 @@ src/tetradrome/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
     signature_function.py the Levine-Tristram signature function
     jones.py              Kauffman bracket -> Jones
+    skein_polynomials.py  HOMFLY, Kauffman, Q
     calculations.py       what computes each invariant, and its jobs
     compute.py            running, validation, provenance
   engines/
     cube.py               resolution cube: states, smoothings, circles
+    skein.py              skein polynomials by scanning
     khovanov/             scan.py, cobordisms.py (the scanning engine); gradings, differential (F2
                           and signed Q), homology, lee.py, rasmussen.py (the cube)
     floer/                grid.py, gradings.py, differential.py, generation.py, homology.py

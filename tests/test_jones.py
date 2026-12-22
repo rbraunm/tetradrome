@@ -46,7 +46,9 @@ def test_jones_validates_against_knotinfo(name):
 def test_jones_via_compute_value_and_provenance():
     result = invariants.compute(knots.from_name("3_1"), "jones_polynomial")
     assert result.value == (1, (1, 0, 1, -1))
-    assert result.provenance.method == "kauffman_bracket"
+    assert result.provenance.method == "bracket_scan"
+    by_cube = invariants.compute(knots.from_name("3_1"), "jones_polynomial", engine="cube")
+    assert (by_cube.value, by_cube.provenance.method) == (result.value, "kauffman_bracket")
     assert result.provenance.inputs == "pd_code"
 
 

@@ -9,10 +9,10 @@ if shutil.which("knotjob") is None:
     pytest.skip("knotjob binary not on PATH", allow_module_level=True)
 
 from tetradrome import invariants, knots
+from tetradrome.backends.khovanov_groups import over_f2
 from tetradrome.backends.knotjob_adapter import (
     KnotJobValidator,
     _groups,
-    _over_f2,
     _parse_khovanov,
 )
 
@@ -60,7 +60,7 @@ def test_parse_khovanov_and_uct():
     with pytest.raises(ValueError):
         _parse_khovanov("")
     # A Z/2 summand at (h, q) contributes F2 classes at (h, q) and (h-1, q).
-    assert _over_f2({(0, 1): (1, ()), (3, 9): (0, (2,))}) == {(0, 1): 1, (3, 9): 1, (2, 9): 1}
+    assert over_f2({(0, 1): (1, ()), (3, 9): (0, (2,))}) == {(0, 1): 1, (3, 9): 1, (2, 9): 1}
 
 
 def test_end_to_end_strict_records_knotjob():

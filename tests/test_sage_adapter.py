@@ -20,6 +20,7 @@ def test_verdicts_are_transcribed_and_resolve_to_transforms():
     # SageMath 9.5, from scripts/verify_sage_conventions.py.
     assert verdicts["signature"] == "NEGATED"
     assert verdicts["jones_polynomial"] == "NEGATED_EXPONENTS"
+    assert verdicts["homfly_polynomial"] == "MIRRORED"
     assert verdicts["determinant"] == "DIRECT"
     assert verdicts["alexander_polynomial"] == "CANONICAL"
     assert verdicts["arf_invariant"] == "DIRECT"

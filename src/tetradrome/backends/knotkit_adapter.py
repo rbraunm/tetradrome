@@ -10,6 +10,8 @@ import shutil
 import subprocess
 
 _COVERED = {"rasmussen_s"}
+# It packs a resolution into 32 bits and aborts on a larger diagram.
+_MOST_CROSSINGS = 32
 _S_LINE = re.compile(r"^s\(.*\) = (-?\d+)$")
 
 
@@ -58,6 +60,6 @@ class KnotkitValidator:
 
     def known_value(self, knot, invariant: str):
         """knotkit's value, or None when it cannot check this input."""
-        if invariant not in _COVERED or not knot.pd_code:
+        if invariant not in _COVERED or not 0 < len(knot.pd_code) <= _MOST_CROSSINGS:
             return None
         return parse_s(raw_knotkit_s(knot))

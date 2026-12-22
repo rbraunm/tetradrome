@@ -494,12 +494,12 @@ def test_signature_function_guard_rejects_a_sample_that_is_not_the_signature():
 
 
 def test_sage_target_fields_parse_from_tagged_output():
-    out = ("HOMFLY '-L^4 + L^2*M^2 - 2*L^2'\nHOMFLY_SECONDS 0.1345\n"
+    out = ("HOMFLY {(-2, 2): 1, (-2, 0): 2, (-4, 0): -1}\nHOMFLY_SECONDS 0.1345\n"
            "OMEGA_SIGNATURE [0, 1, 2, 2, 2, 2]\nOMEGA_SECONDS 1.1867\nSIGNATURE 2\n"
            "ARF 1\nARF_SECONDS 0.0164\nnoise line\n")
     fields = adapters._parseSageFields(out, adapters._SAGE_TARGET_TAGS)
     assert set(fields) == set(adapters._SAGE_TARGET_TAGS)
-    assert fields["HOMFLY"] == "-L^4 + L^2*M^2 - 2*L^2"
+    assert fields["HOMFLY"] == {(-2, 2): 1, (-2, 0): 2, (-4, 0): -1}
     assert fields["OMEGA_SIGNATURE"] == [0, 1, 2, 2, 2, 2]
     assert fields["ARF"] == 1
 

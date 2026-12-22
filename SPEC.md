@@ -99,7 +99,9 @@ docs/             engines, scheduler, conventions, validation, how the bordered 
 class Provenance:
     backend: str                  # "tetradrome-native"
     backend_version: str
-    method: str                   # "seifert_form" | "seifert_form_by_braid" | "kauffman_bracket" | "khovanov_scan_f2" | "khovanov_scan_q"
+    method: str                   # "seifert_form" | "seifert_form_by_braid" | "bracket_scan" | "kauffman_bracket"
+                                  # | "homfly_scan" | "kauffman_scan" | "kauffman_scan_q"
+                                  # | "khovanov_scan_f2" | "khovanov_scan_q"
                                   # | "khovanov_scan_z" | "khovanov_scan_z_width"
                                   # | "reduced_khovanov_scan_f2" | "..._q" | "..._z"
                                   # | "bar_natan_scan_q" | "khovanov_cube_f2" | "khovanov_cube_q"
@@ -153,6 +155,9 @@ class InvariantResult:
 | `arf_invariant` | 0 or 1 |
 | `signature_function` | tuple of `SignatureBreak`: every root e^(iθ) of the Alexander polynomial with 0 < θ < π, θ/π to ten places, the value before, at and after it, the form's nullity there, and the root exactly (a factor in 2 cos θ and an isolating interval) |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
+| `homfly_polynomial` | `{(v exponent, z exponent): coefficient}` |
+| `kauffman_polynomial` | `{(a exponent, z exponent): coefficient}` |
+| `q_polynomial` | `(low_exponent, coefficients)` in *x*, ascending |
 | `khovanov_homology`, `rational_khovanov_homology`, and their `reduced_` forms | `{(i, j): dimension}` |
 | `integral_khovanov_homology`, `reduced_integral_khovanov_homology` | `{(i, j): (free rank, torsion orders)}`, the orders prime powers, ascending |
 | `khovanov_width` | `int`: the diagonals j − 2i that carry integral homology, torsion included |
@@ -196,6 +201,9 @@ class Validator(Protocol):
 | `soft` | Uses the computed oracle when it is installed. Otherwise falls back to KnotInfo and logs that `strict` would have raised. |
 | `off` | No validation. The result still carries its provenance and an empty validation record. |
 
+`compute(..., oracles=(...))` asks only the computed oracles it names. A large diagram is beyond
+some of them, and the others are left out of the record. `strict` still needs one that agrees.
+
 In `strict` and `soft` an oracle that runs and disagrees raises, and a result with no oracle
 agreeing raises `UnvalidatedResult` instead of being returned.
 
@@ -225,6 +233,9 @@ column against `compute()`.
 |---|---|---|---|
 | `alexander_polynomial` | yes | `alexander_polynomial` | — |
 | `jones_polynomial` | yes | `jones_polynomial` | — |
+| `homfly_polynomial` | yes | `homfly_polynomial_vector` | — |
+| `kauffman_polynomial` | yes | `kauffman_polynomial_vector` | — |
+| `q_polynomial` | yes | `q_polynomial` | — |
 | `signature` | yes | `signature` | — |
 | `determinant` | yes | `determinant` | — |
 | `conway_polynomial` | yes | `conway_polynomial_vector` | — |

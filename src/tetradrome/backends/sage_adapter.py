@@ -14,7 +14,7 @@ from math import floor
 
 _COVERED = {
     "signature", "determinant", "alexander_polynomial", "arf_invariant", "jones_polynomial",
-    "signature_function", "rational_khovanov_homology", "khovanov_homology",
+    "signature_function", "rational_khovanov_homology", "khovanov_homology", "homfly_polynomial",
 }
 _TESTED = {"signature_function"}
 
@@ -25,6 +25,7 @@ _VERIFIED_VERDICTS: dict[str, str] = {
     "alexander_polynomial": "CANONICAL",
     "arf_invariant": "DIRECT",
     "jones_polynomial": "NEGATED_EXPONENTS",
+    "homfly_polynomial": "MIRRORED",
     "rational_khovanov_homology": "MIRRORED",
     "khovanov_homology": "MIRRORED",
 }
@@ -35,6 +36,10 @@ _TAG_LINES = {
     "JONES": (
         "J = L.jones_polynomial()\n"
         'print("JONES", {int(e): int(c) for c, e in J.coefficients()})'
+    ),
+    "HOMFLY": (
+        'P = L.homfly_polynomial(normalization="vz")\n'
+        'print("HOMFLY", {(int(v), int(z)): int(c) for (v, z), c in P.dict().items()})'
     ),
     "ALEXANDER": (
         "A = L.alexander_polynomial()\n"
@@ -61,6 +66,7 @@ _NEEDED_TAGS = {
     "alexander_polynomial": ("ALEXANDER",),
     "arf_invariant": ("ARF",),
     "jones_polynomial": ("JONES",),
+    "homfly_polynomial": ("HOMFLY",),
     "rational_khovanov_homology": ("KHOVANOV",),
     "khovanov_homology": ("KHOVANOV",),
 }
@@ -140,6 +146,9 @@ _TRANSFORMS = {
     ("jones_polynomial", "NEGATED_EXPONENTS"): lambda f: _canonical_jones(
         {-e: c for e, c in f["JONES"].items()}
     ),
+    ("homfly_polynomial", "DIRECT"): lambda f: f["HOMFLY"],
+    ("homfly_polynomial", "MIRRORED"): lambda f: {
+        (-v, z): -c if z % 2 else c for (v, z), c in f["HOMFLY"].items()},
     ("rational_khovanov_homology", "DIRECT"): lambda f: _free_and_torsion(f["KHOVANOV"])[0],
     ("rational_khovanov_homology", "MIRRORED"): lambda f: _mirror_groups(
         _free_and_torsion(f["KHOVANOV"])[0]

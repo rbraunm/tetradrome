@@ -880,12 +880,14 @@ def _determinantFromAlexander(alexander):
 def reginaRun(knot, reps):
     """Jones (its exponents halved), HOMFLY-PT, Alexander and determinant."""
     import regina
+
+    from tetradrome.backends.regina_adapter import parse_two_variables
     try:
         pd = pdAsList(knot)
 
         def call():
             link = regina.Link.fromPD(pd)
-            return str(link.jones()), str(link.homfly())
+            return str(link.jones()), str(link.homflyAZ())
 
         (jonesText, homflyText), seconds = _best(call, reps)
         xPoly = _parseLaurent(jonesText, "x")
@@ -902,7 +904,9 @@ def reginaRun(knot, reps):
             agree=_agreeJones(knot, jones)),
         "homfly_polynomial": Measurement(
             value=homflyText.strip()[:40] or "?", seconds=None,
-            note="regina homfly(); oracle-only", agree="oracle"),
+            note="regina homflyAZ(); alpha = 1 / v",
+            agree=_agree(knot, "homfly_polynomial", {
+                (-alpha, z): c for (alpha, z), c in parse_two_variables(homflyText).items()})),
     }
     try:
         alexanderText, secondsAlexander = _best(
@@ -1064,8 +1068,8 @@ def _timed(f):
         elapsed = time.perf_counter() - start
         best = elapsed if best is None or elapsed < best else best
     return value, float(best)
-H, tH = _timed(lambda: L.homfly_polynomial())
-print("HOMFLY", repr(str(H)))
+H, tH = _timed(lambda: L.homfly_polynomial(normalization='vz'))
+print("HOMFLY", {(int(v), int(z)): int(c) for (v, z), c in H.dict().items()})
 print("HOMFLY_SECONDS", tH)
 W, tW = _timed(lambda: [int(L.omega_signature(exp(2*pi*I*k/12))) for k in range(1, 7)])
 print("OMEGA_SIGNATURE", W)
@@ -1118,8 +1122,10 @@ def _sageTargetRun(knot, reps):
     inside = "timed inside sage, runtime boot excluded"
     rows.update({
         "homfly_polynomial": Measurement(
-            value=fields["HOMFLY"][:40], seconds=fields["HOMFLY_SECONDS"],
-            note=f"sage homfly_polynomial() in (L, M); {inside}", agree="oracle"),
+            value=str(fields["HOMFLY"])[:40], seconds=fields["HOMFLY_SECONDS"],
+            note=f"sage homfly_polynomial() in (v, z), of the mirror; {inside}",
+            agree=_agree(knot, "homfly_polynomial", {
+                (-v, z): c for (v, z), c in fields["HOMFLY"].items()})),
         "signature_function": Measurement(
             value=f"k=1..6: {levineTristram}", seconds=fields["OMEGA_SECONDS"],
             note=f"sage omega_signature at e^(2 pi i k/12), negated to canonical; {inside}",

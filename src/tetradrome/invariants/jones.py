@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The Jones polynomial, via the Kauffman bracket over the resolution cube."""
+"""The Jones polynomial, from the Kauffman bracket."""
 from __future__ import annotations
 
 from ..diagrams import OrientedDiagram
 from ..diagrams.model import PDCode
-from ..engines import cube
+from ..engines import cube, skein
 
 # Laurent polynomials in A as {exponent: coefficient}, zero coefficients dropped.
 _ALaurent = dict[int, int]
@@ -75,15 +75,8 @@ def canonical_laurent(low: int, coeffs) -> tuple[int, tuple[int, ...]]:
     return (low, tuple(c[i:j]))
 
 
-def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
-    """Jones polynomial of the knot given by `pd`, as (low_exponent, coeffs) in t."""
-    # The unknot's PD is empty, which the cube cannot express.
-    if not pd:
-        return (0, (1,))
-
-    bracket = kauffman_bracket(pd)
-    w = OrientedDiagram.from_pd(pd).writhe
-
+def _from_bracket(bracket: _ALaurent, w: int) -> tuple[int, tuple[int, ...]]:
+    """(low_exponent, coeffs) in t, from the bracket of a diagram of writhe w."""
     sign = -1 if w % 2 else 1
     f: _ALaurent = {}
     for a_exp, coeff in bracket.items():
@@ -109,3 +102,19 @@ def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
     low = min(by_t)
     high = max(by_t)
     return canonical_laurent(low, [by_t.get(e, 0) for e in range(low, high + 1)])
+
+
+def jones_by_scan(morse) -> tuple[int, tuple[int, ...]]:
+    """Jones polynomial from the bracket of a Morse presentation."""
+    positive, negative = morse.crossing_signs()
+    bracket = {a: c for (a, _), c in skein.evaluate(skein.BRACKET, morse).items()}
+    return _from_bracket(bracket, positive - negative)
+
+
+def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
+    """Jones polynomial of the knot given by `pd`, over the resolution cube."""
+    # The unknot's PD is empty, which the cube cannot express.
+    if not pd:
+        return (0, (1,))
+
+    return _from_bracket(kauffman_bracket(pd), OrientedDiagram.from_pd(pd).writhe)

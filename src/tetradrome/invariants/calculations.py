@@ -7,6 +7,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from math import comb, factorial
 from operator import itemgetter
 from typing import Any
 
@@ -19,7 +20,7 @@ from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
 from ..engines.khovanov import scan
 from ..scheduler import ComputePath, Job, JobGraph, Placement
-from . import jones, seifert
+from . import jones, seifert, skein_polynomials
 from .signature_function import signature_function
 
 logger = logging.getLogger(__name__)
@@ -80,22 +81,50 @@ _CUBE = {
     "khovanov_cube_q": (khovanov.khovanov_homology_q, 40 * 1024),
     "lee_quantum_filtration": (khovanov.rasmussen_s, 40 * 1024),
 }
-# calculation: (function of the Morse presentation, growth, bytes per unit), a unit being
-# growth^width summed over the levels. Measured on knots of 9 to 13 crossings.
+
+
+def _strands(width: int) -> float:
+    return 2.0 ** width
+
+
+def _matchings(width: int) -> float:
+    return 3.0 ** (width / 2)
+
+
+# The number of pairings a skein scan keeps at a level; engines.skein says which.
+def _planar_pairings(width: int) -> int:
+    return comb(width, width // 2) // (width // 2 + 1)
+
+
+def _oriented_pairings(width: int) -> int:
+    return factorial(width // 2)
+
+
+def _pairings(width: int) -> int:
+    return factorial(width) // (2 ** (width // 2) * factorial(width // 2))
+
+
+# calculation: (function of the Morse presentation, units at a level of some width, bytes per
+# unit). Measured on knots of 9 to 13 crossings.
 _MORSE = {
-    "bordered_hfk_hat": (bordered.hfk_hat, 2, 7 * 1024),
-    "bordered_complex": (bordered.complex_invariants, 2, 6 * 1024),
-    "khovanov_scan_f2": (partial(scan.khovanov_ranks, characteristic=2), 3 ** 0.5, 4 * 1024),
-    "khovanov_scan_q": (partial(scan.khovanov_ranks, characteristic=None), 3 ** 0.5, 4 * 1024),
-    "khovanov_scan_z": (scan.integral_khovanov, 3 ** 0.5, 4 * 1024),
+    "bordered_hfk_hat": (bordered.hfk_hat, _strands, 7 * 1024),
+    "bordered_complex": (bordered.complex_invariants, _strands, 6 * 1024),
+    "khovanov_scan_f2": (partial(scan.khovanov_ranks, characteristic=2), _matchings, 4 * 1024),
+    "khovanov_scan_q": (partial(scan.khovanov_ranks, characteristic=None), _matchings, 4 * 1024),
+    "khovanov_scan_z": (scan.integral_khovanov, _matchings, 4 * 1024),
     "reduced_khovanov_scan_f2": (
-        partial(scan.khovanov_ranks, characteristic=2, reduced=True), 3 ** 0.5, 4 * 1024),
+        partial(scan.khovanov_ranks, characteristic=2, reduced=True), _matchings, 4 * 1024),
     "reduced_khovanov_scan_q": (
-        partial(scan.khovanov_ranks, characteristic=None, reduced=True), 3 ** 0.5, 4 * 1024),
+        partial(scan.khovanov_ranks, characteristic=None, reduced=True), _matchings, 4 * 1024),
     "reduced_khovanov_scan_z": (
-        partial(scan.integral_khovanov, reduced=True), 3 ** 0.5, 4 * 1024),
-    "bar_natan_scan_q": (partial(scan.rasmussen_s, characteristic=None), 3 ** 0.5, 4 * 1024),
+        partial(scan.integral_khovanov, reduced=True), _matchings, 4 * 1024),
+    "bar_natan_scan_q": (partial(scan.rasmussen_s, characteristic=None), _matchings, 4 * 1024),
+    "bracket_scan": (jones.jones_by_scan, _planar_pairings, 4 * 1024),
+    "homfly_scan": (skein_polynomials.homfly_polynomial, _oriented_pairings, 8 * 1024),
+    "kauffman_scan": (skein_polynomials.kauffman_polynomial, _pairings, 8 * 1024),
 }
+# The polynomials: no chain complex, so no d^2 to check.
+_POLYNOMIAL = {"kauffman_bracket", "bracket_scan", "homfly_scan", "kauffman_scan"}
 _GRID = {"grid_hfk_hat": floer.hfk_hat, "grid_filtered_tau": floer.tau}
 
 # invariant: {engine: (calculation, method, reading)}, the default engine first.
@@ -128,7 +157,12 @@ _ENGINES = {
         "scan": ("reduced_khovanov_scan_z", "reduced_khovanov_scan_z", _itself)},
     "rasmussen_s": {"scan": ("bar_natan_scan_q", "bar_natan_scan_q", _itself),
                     "cube": ("lee_quantum_filtration", "lee_quantum_filtration", _itself)},
-    "jones_polynomial": {"cube": ("kauffman_bracket", "kauffman_bracket", _itself)},
+    "jones_polynomial": {"scan": ("bracket_scan", "bracket_scan", _itself),
+                         "cube": ("kauffman_bracket", "kauffman_bracket", _itself)},
+    "homfly_polynomial": {"scan": ("homfly_scan", "homfly_scan", _itself)},
+    "kauffman_polynomial": {"scan": ("kauffman_scan", "kauffman_scan", _itself)},
+    "q_polynomial": {"scan": ("kauffman_scan", "kauffman_scan_q",
+                              skein_polynomials.q_from_kauffman)},
     **{invariant: {"diagram": (invariant, "seifert_form", _itself),
                    "braid": (f"{invariant}_by_braid", "seifert_form_by_braid", _itself)}
        for invariant in _SEIFERT},
@@ -186,7 +220,7 @@ def _cube_job(calculation: str, pd_code) -> Job:
 
 def _morse_job(calculation: str, morse) -> Job:
     _, growth, unit_bytes = _MORSE[calculation]
-    units = sum(growth ** width for width in morse.widths())
+    units = sum(map(growth, morse.widths()))
     return _job(calculation, _morse_run, (calculation, morse),
                 cost=units, working_bytes=int(units * unit_bytes))
 
@@ -221,6 +255,10 @@ def _numerical_libraries() -> tuple[str, ...]:
     return ("numpy", "numba") if HAVE_NUMBA else ("numpy",)
 
 
+def _d_squared(calculation: str) -> str:
+    return "not_applicable" if calculation in _POLYNOMIAL else "pass"
+
+
 def _engine_for(invariant: str, engine: str) -> str:
     if engine not in ENGINES:
         raise ValueError(f"engine must be one of {ENGINES}, got {engine!r}.")
@@ -249,12 +287,13 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if calculation in _CUBE:
         return Plan(invariant, method, diagram_input, job=_cube_job(calculation, knot.pd_code),
                     read=read, engine_choice=choice,
-                    d_squared="not_applicable" if calculation == "kauffman_bracket" else "pass")
+                    d_squared=_d_squared(calculation))
     if calculation in _MORSE:
         diagram = reduced(knot.pd_code)
         morse = morse_diagram(diagram)
         return Plan(invariant, method, diagram_input, job=_morse_job(calculation, morse),
-                    read=read, d_squared="pass", presentation=MorseSource(diagram, morse),
+                    read=read, d_squared=_d_squared(calculation),
+                    presentation=MorseSource(diagram, morse),
                     engine_choice=choice)
     located = grid_store.knot_grid(knot.pd_code)
     _warn_if_larger_than_known(knot, invariant, located)

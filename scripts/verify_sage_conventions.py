@@ -17,7 +17,7 @@ from tetradrome import invariants, knots  # noqa: E402
 from tetradrome.backends import sage_adapter  # noqa: E402
 
 CLASSICAL_INVARIANTS = [
-    "signature", "determinant", "alexander_polynomial", "jones_polynomial",
+    "signature", "determinant", "alexander_polynomial", "jones_polynomial", "homfly_polynomial",
 ]
 KHOVANOV_INVARIANTS = ["rational_khovanov_homology", "khovanov_homology"]
 CLASSICAL_SWEEP = ["3_1", "4_1", "5_2", "8_19", "10_124"]

@@ -44,6 +44,10 @@ def test_uncovered_invariant_returns_none():
     assert KnotkitValidator().known_value(knot, "jones_polynomial") is None
 
 
+def test_a_diagram_beyond_its_32_crossings_is_not_checked():
+    assert KnotkitValidator().known_value(knots.from_braid([1] * 33), "rasmussen_s") is None
+
+
 def test_parse_s_reads_exactly_one_line():
     assert parse_s("s(PD[X[1,5,2,4]]; Q) = 2\n") == 2
     for text in ("", "s(3_1; Q) = 2\ns(3_1; Q) = 2\n", "no s here\n"):

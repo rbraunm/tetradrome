@@ -182,16 +182,34 @@ def test_registry_reports_knotjob_wired_for_the_homological_three():
 def test_unwired_map_is_exactly_the_known_remaining_oracles():
     """Exact pin on the unwired map."""
     assert registry._UNWIRED == {
-        "khovanov_homology": ("javakh", "knotkit", "khtpp"),
-        "rational_khovanov_homology": ("javakh", "khoho", "knotkit"),
-        "integral_khovanov_homology": ("javakh",),
-        "khovanov_width": ("javakh", "khoca"),
+        "khovanov_homology": ("knotkit", "khtpp"),
+        "rational_khovanov_homology": ("khoho", "knotkit"),
+        "khovanov_width": ("khoca",),
         "reduced_khovanov_homology": ("knotkit", "khtpp"),
         "reduced_rational_khovanov_homology": ("knotkit",),
     }
 
 
 def test_registry_reports_nothing_for_an_unknown_invariant():
-    assert registry.wired_validators("homfly_polynomial") == ()
-    assert registry.unwired_oracles("homfly_polynomial") == ()
-    assert not registry.computed_oracle_exists("homfly_polynomial")
+    assert registry.wired_validators("no_such_invariant") == ()
+    assert registry.unwired_oracles("no_such_invariant") == ()
+    assert not registry.computed_oracle_exists("no_such_invariant")
+
+
+def test_only_the_oracles_named_are_asked(monkeypatch):
+    class Costly(_StubValidator):
+        name = "costly_oracle"
+
+        def known_value(self, knot, invariant):
+            raise AssertionError("asked although it was not named")
+
+    monkeypatch.setattr(registry, "_WIRED", (_StubValidator(value=3), Costly()))
+    knot = knots.from_name("3_1")
+    result = invariants.compute(knot, "determinant", oracles=("stub_oracle",))
+    assert [v.oracle for v in result.validation.validators] == ["stub_oracle", "knotinfo"]
+    together = invariants.compute_all(knot, ["determinant"], oracles=("stub_oracle",))
+    assert together["determinant"].validation == result.validation
+    with pytest.raises(UnvalidatedResult, match="stub_oracle, costly_oracle not among the oracles"):
+        invariants.compute(knot, "determinant", oracles=())
+    with pytest.raises(ValueError, match="no wired oracle is called costly; there are: stub_oracle"):
+        invariants.compute(knot, "determinant", oracles=("costly",))

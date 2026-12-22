@@ -68,7 +68,7 @@ def test_a_braid_reaches_every_engine():
 def test_unsupported_invariant_raises():
     k = knots.from_name("3_1")
     with pytest.raises(ValueError):
-        invariants.compute(k, "homfly_polynomial")
+        invariants.compute(k, "no_such_invariant")
 
 
 def test_an_unnamed_diagram_is_checked_by_the_computed_oracle():

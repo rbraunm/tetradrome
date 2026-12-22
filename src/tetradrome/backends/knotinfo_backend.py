@@ -44,6 +44,31 @@ _KHOVANOV_COLUMN = {
 }
 
 
+# column, and what one step of its exponents is
+_SKEIN_COLUMN = {"homfly_polynomial": ("homfly_polynomial_vector", 2),
+                 "kauffman_polynomial": ("kauffman_polynomial_vector", 1)}
+
+
+def _skein_polynomial(vector, step: int) -> dict:
+    """``[low, high, [low, high, coefficients...], ...]`` as ``{(v or a, z): coefficient}``."""
+    low, _, *rows = vector
+    return dict(sorted(((step * (first + k), step * (low + power)), c)
+                       for power, (first, _, *coefficients) in enumerate(rows)
+                       for k, c in enumerate(coefficients) if c))
+
+
+def _ascending(text: str) -> tuple[int, tuple[int, ...]]:
+    """A polynomial in x written out, as (lowest exponent, coefficients)."""
+    powers: dict = {}
+    for sign, size, variable, power in re.findall(r"([+-]?)(\d*)\*?(x?)(?:\^(\d+))?",
+                                                  text.replace(" ", "")):
+        if size or variable:
+            exponent = int(power) if power else len(variable)
+            powers[exponent] = int(f"{sign}{size or 1}")
+    low, high = min(powers), max(powers)
+    return low, tuple(powers.get(exponent, 0) for exponent in range(low, high + 1))
+
+
 def _khovanov_rows(name: str, invariant: str):
     """The stored [torsion order, multiplicity, i, j] rows, or None."""
     raw = lookup(name).get(_KHOVANOV_COLUMN[invariant])
@@ -210,6 +235,14 @@ def known_answer(name: str, invariant: str):
             return None
         vec = ast.literal_eval(str(raw))
         return (int(vec[0]), tuple(int(c) for c in vec[2:]))
+
+    if invariant in _SKEIN_COLUMN:
+        column, step = _SKEIN_COLUMN[invariant]
+        raw = lookup(name).get(column)
+        return None if _blank(raw) else _skein_polynomial(ast.literal_eval(str(raw)), step)
+    if invariant == "q_polynomial":
+        raw = lookup(name).get(invariant)
+        return None if _blank(raw) else _ascending(str(raw))
 
     if invariant in _KHOVANOV_COLUMN or invariant in ("khovanov_homology",
                                                       "rational_khovanov_homology"):

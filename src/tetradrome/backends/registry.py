@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from .hfk_adapter import HFKValidator
+from .javakh_adapter import JavaKhValidator
 from .khoca_adapter import KhocaValidator
 from .knotjob_adapter import KnotJobValidator
 from .knotkit_adapter import KnotkitValidator
@@ -42,19 +43,22 @@ def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any
 
 _WIRED: tuple[Validator, ...] = (
     HFKValidator(), ReginaValidator(), KnotJobValidator(), SageValidator(), KhocaValidator(),
-    KnotkitValidator(),
+    KnotkitValidator(), JavaKhValidator(),
 )
 
 # Oracles known to compute an invariant and left out of strict, which runs every wired one. Delete an
 # entry when its oracle is wired.
 _UNWIRED: dict[str, tuple[str, ...]] = {
-    "khovanov_homology": ("javakh", "knotkit", "khtpp"),
-    "rational_khovanov_homology": ("javakh", "khoho", "knotkit"),
-    "integral_khovanov_homology": ("javakh",),
-    "khovanov_width": ("javakh", "khoca"),
+    "khovanov_homology": ("knotkit", "khtpp"),
+    "rational_khovanov_homology": ("khoho", "knotkit"),
+    "khovanov_width": ("khoca",),
     "reduced_khovanov_homology": ("knotkit", "khtpp"),
     "reduced_rational_khovanov_homology": ("knotkit",),
 }
+
+
+def wired_names() -> tuple[str, ...]:
+    return tuple(v.name for v in _WIRED)
 
 
 def wired_validators(invariant: str) -> tuple[Validator, ...]:

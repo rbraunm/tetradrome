@@ -30,34 +30,39 @@ def compute(
     invariant: str,
     validate: ValidateMode = "strict",
     engine: Engine = "auto",
+    oracles: tuple[str, ...] | None = None,
 ) -> InvariantResult:
     """The invariant of a knot, validated and with its provenance.
 
     ``validate`` is "strict", "soft" or "off". ``engine`` names one: "bordered" (the default) or
     "grid" for the Floer invariants, "scan" (the default) or "cube" for the Khovanov family,
     "diagram" (the default) or "braid" for the Seifert form. One that does not compute the
-    invariant raises.
+    invariant raises. ``oracles`` names the computed oracles to ask, by default every wired one: a
+    large diagram is beyond some of them.
     """
     _check_mode(validate)
+    _check_oracles(oracles)
     with recording() as recorder:
         planned = plan(knot, invariant, engine)
         if planned.job is None:
             result = planned.run()
         else:
             result = run_to_result(JobGraph([planned.job]), planned.job.key)
-    return _finalize(knot, planned, planned.read(result), recorder.record(), validate)
+    return _finalize(knot, planned, planned.read(result), recorder.record(), validate, oracles)
 
 
 def compute_all(
     knot: NormalizedDiagram,
     invariants=None,
     validate: ValidateMode = "strict",
+    oracles: tuple[str, ...] | None = None,
 ) -> dict[str, InvariantResult]:
     """Several invariants of one knot, by default all of them, as one scheduler run.
 
     Invariants read from the same calculation share it. Any failure raises.
     """
     _check_mode(validate)
+    _check_oracles(oracles)
     plans = [plan(knot, name) for name in (supported() if invariants is None else invariants)]
     jobs = {planned.job.key[0]: planned.job for planned in plans}
     with recording() as recorder:
@@ -71,7 +76,7 @@ def compute_all(
         name = planned.job.key[0]
         computation = recorder.record(lambda key, name=name: key[0] == name)
         finalized[planned.invariant] = _finalize(
-            knot, planned, planned.read(results[name]), computation, validate)
+            knot, planned, planned.read(results[name]), computation, validate, oracles)
     return finalized
 
 
@@ -83,6 +88,13 @@ def _check_mode(validate) -> None:
         )
 
 
+def _check_oracles(oracles) -> None:
+    unknown = set(oracles or ()) - set(registry.wired_names())
+    if unknown:
+        raise ValueError(f"no wired oracle is called {', '.join(sorted(unknown))}; there are: "
+                         f"{', '.join(registry.wired_names())}.")
+
+
 def _library_versions(used: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
     """The interpreter's version and that of each library the calculation used."""
     import platform
@@ -92,7 +104,7 @@ def _library_versions(used: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
             *((name, _packageVersion(name)) for name in used))
 
 
-def _computed_oracle_gap(invariant, not_installed, could_not_check):
+def _computed_oracle_gap(invariant, not_installed, could_not_check, not_asked):
     """Why no computed oracle checked this result."""
     parts = []
     if not_installed:
@@ -101,22 +113,28 @@ def _computed_oracle_gap(invariant, not_installed, could_not_check):
         )
     if could_not_check:
         parts.append(f"{', '.join(could_not_check)} could not cross-check this input")
+    if not_asked:
+        parts.append(f"{', '.join(not_asked)} not among the oracles asked")
     unwired = registry.unwired_oracles(invariant)
     if unwired:
         parts.append(f"{', '.join(unwired)} not yet wired")
     return "; ".join(parts)
 
 
-def _finalize(knot, planned: Plan, value, computation, validate) -> InvariantResult:
+def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> InvariantResult:
     """Validate a value and attach its verdicts and provenance."""
     invariant = planned.invariant
     records: list[ValidatorRecord] = []
     known_values: dict[str, object] = {}
     not_installed: list[str] = []
     could_not_check: list[str] = []
+    not_asked: list[str] = []
 
     if validate != "off":
         for validator in registry.wired_validators(invariant):
+            if oracles is not None and validator.name not in oracles:
+                not_asked.append(validator.name)
+                continue
             if not validator.is_available():
                 not_installed.append(validator.name)
                 continue
@@ -186,7 +204,7 @@ def _finalize(knot, planned: Plan, value, computation, validate) -> InvariantRes
             f"(validators={tuple(records)})."
         )
 
-    gap = _computed_oracle_gap(invariant, not_installed, could_not_check)
+    gap = _computed_oracle_gap(invariant, not_installed, could_not_check, not_asked)
     if validate == "strict":
         raise UnvalidatedResult(
             f"{invariant} for {result.knot}: strict validation requires a computed "
