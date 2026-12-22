@@ -70,6 +70,7 @@ src/tetradrome/
   fourmanifolds/  intersection forms; the branched double cover of an alternating knot; knot traces
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites; adequacy, positivity, Turaev genus;
+                  link components and linking numbers;
                   Seifert structure of a PD
   invariants/     compute(), compute_all (one knot), compute_many (several knots), list_supported;
                   the Seifert-form engine; Jones

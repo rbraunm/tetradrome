@@ -95,6 +95,7 @@ no nugatory crossings.
 
 The signature function is σ(ω) of (1 − ω)V + (1 − ω̄)Vᵀ, so σ(−1) is the signature.
 
+| Link components and linking numbers | `diagrams/links.py`: components by strand continuity; linking numbers under the orientation each component is walked with, their magnitudes the unoriented invariant | component count and |lk| match LinkInfo on all 4188 proper links |
 | Diagram certificates | `diagrams/predicates.py`: adequacy, positivity (one-sided certificates) and the Turaev genus bound. A diagram having the property settles the knot's; not having it leaves the knot open | match KnotInfo's `adequate`, `positive` and `turaev_genus` on its own minimal diagrams |
 | Goeritz form | the reduced Laplacian of one checkerboard graph; positive definite for a reduced alternating diagram; minus it bounds the branched double cover | determinant and signature; the d-invariant at the spin structure is minus the signature over 4 |
 | Branched-cover d-invariants | from the Goeritz form by the Ozsvath-Szabo plumbing formula; the mirror image negates them | the trefoil's lens space L(3,1): 1/2, -1/6, -1/6 |

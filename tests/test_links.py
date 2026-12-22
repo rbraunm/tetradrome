@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: Apache-2.0
+
+import re
+
+import pytest
+
+import database_knotinfo
+from tetradrome import knots
+from tetradrome.diagrams import links, pd
+from tetradrome.diagrams.oriented import OrientedDiagram
+
+
+def _proper_links():
+    rows = [r for r in database_knotinfo.link_list(proper_links=True)
+            if isinstance(r, dict) and r.get("pd_notation_vector") and r.get("name") != "Name"]
+    return rows
+
+
+def _pd(vector: str):
+    numbers = [int(x) for x in re.findall(r"-?\d+", vector)]
+    return pd.normalize(tuple(tuple(numbers[i:i + 4]) for i in range(0, len(numbers), 4)))
+
+
+def _linkinfo_matrix(text: str):
+    return [[int(x) for x in re.findall(r"-?\d+", row)]
+            for row in re.findall(r"\{([^{}]*)\}", text)]
+
+
+def _off_diagonal(matrix):
+    return sorted(abs(matrix[i][j]) for i in range(len(matrix)) for j in range(i + 1, len(matrix)))
+
+
+ROWS = _proper_links()
+SAMPLE = ROWS[::90]
+
+
+@pytest.mark.parametrize("row", SAMPLE, ids=[r["name"] for r in SAMPLE])
+def test_components_and_absolute_linking_numbers_match_linkinfo(row):
+    diagram = _pd(row["pd_notation_vector"])
+    assert links.component_count(diagram) == int(row["components"])
+    assert _off_diagonal(links.linking_matrix(diagram)) == _off_diagonal(
+        _linkinfo_matrix(row["linking_matrix"]))
+
+
+def test_the_whole_table_agrees_on_components_and_absolute_linking():
+    """A full sweep: component count and linking-number magnitudes, which do not need orientation."""
+    checked = 0
+    for row in ROWS:
+        try:
+            diagram = _pd(row["pd_notation_vector"])
+        except ValueError:
+            continue
+        checked += 1
+        assert links.component_count(diagram) == int(row["components"])
+        assert _off_diagonal(links.linking_matrix(diagram)) == _off_diagonal(
+            _linkinfo_matrix(row["linking_matrix"]))
+    assert checked > 4000
+
+
+def test_the_hopf_links_have_linking_number_plus_or_minus_one():
+    positive = _pd("{{4,2,3,1},{2,4,1,3}}")
+    negative = _pd("{{4,1,3,2},{2,3,1,4}}")
+    assert links.component_count(positive) == 2
+    assert abs(links.linking_numbers(positive)[(0, 1)]) == 1
+    # The two orientations/mirrors differ in sign.
+    assert links.linking_numbers(positive)[(0, 1)] == -links.linking_numbers(negative)[(0, 1)]
+
+
+def test_a_split_union_has_linking_number_zero():
+    # Two unknots sharing no crossing: a disjoint 2-crossing diagram of two separate kinks.
+    diagram = pd.normalize(((1, 2, 2, 1), (3, 4, 4, 3)))
+    assert links.component_count(diagram) == 2
+    assert links.linking_numbers(diagram) == {}
+    assert links.linking_matrix(diagram) == [[0, 0], [0, 0]]
+
+
+def test_on_a_knot_the_link_signs_are_the_oriented_diagram_s():
+    for name in ("3_1", "8_19", "10_124"):
+        diagram = knots.from_name(name).pd_code
+        assert links.crossing_signs(diagram) == OrientedDiagram.from_pd(diagram).signs
+        assert knots.components(knots.from_name(name)) == 1
+        assert knots.linking_numbers(knots.from_name(name)) == {}
+
+
+def test_knots_surface_reaches_the_link_functions():
+    # L5a1{0}, a two-component link from LinkInfo.
+    row = next(r for r in ROWS if r["name"] == "L5a1{0}")
+    link = knots.from_pd(_pd(row["pd_notation_vector"]))
+    assert knots.components(link) == 2
+    matrix = knots.linking_matrix(link)
+    assert _off_diagonal(matrix) == _off_diagonal(_linkinfo_matrix(row["linking_matrix"]))

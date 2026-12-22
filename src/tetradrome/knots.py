@@ -14,6 +14,7 @@ from .diagrams import (
 from .diagrams.braiding import braid_from_pd
 from .diagrams.codes import dt_code as _dt_code
 from .diagrams.codes import gauss_code as _gauss_code
+from .diagrams import links as _links
 from .diagrams.predicates import Witness
 from .diagrams.predicates import adequacy as _adequacy
 from .diagrams.predicates import positivity as _positivity
@@ -21,7 +22,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "linking_matrix", "linking_numbers", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
 ]
 
 
@@ -32,6 +33,21 @@ def braid_word(knot: NormalizedDiagram) -> tuple[int, ...]:
 
 def _diagram(knot: NormalizedDiagram):
     return _reduced(knot.pd_code) if knot.pd_code else ()
+
+
+def components(knot: NormalizedDiagram) -> int:
+    """How many components the diagram has; 1 for a knot."""
+    return _links.component_count(knot.pd_code)
+
+
+def linking_numbers(knot: NormalizedDiagram) -> dict:
+    """``{(i, j): lk}`` between the components, under the diagram's own orientation."""
+    return _links.linking_numbers(knot.pd_code)
+
+
+def linking_matrix(knot: NormalizedDiagram) -> list:
+    """The symmetric linking matrix; the diagonal is zero."""
+    return _links.linking_matrix(knot.pd_code)
 
 
 def adequacy(knot: NormalizedDiagram) -> Witness:
