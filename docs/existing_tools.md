@@ -13,7 +13,17 @@ result, so no version is pinned here.
 | `knot_floer_homology` | GPLv2+ | imported in the validation path only |
 | Spherogram / SnapPy | GPLv2+ | measured in the benchmark; optional interop. |
 | yui-hfk (`yhf`) | MIT | built from source (Rust); the Upsilon and surgery-d-invariant oracle, run as a separate program |
-| Regina, Khoca, KnotJob, knotkit, JavaKh, KhoHo, kht++, SageMath | not recorded here | validators or measured oracles, imported in the validation path or run as separate programs |
+| Regina | GPLv2+ | validator, installed from the `regina` wheel (its declared licence) |
+| Khoca | GPLv2+ | validator, installed from the `khoca` wheel (its declared licence) |
+| SageMath | GPL | measured oracle, run as a separate program |
+| kht++ | AGPLv3 | validator, built from source (`LICENSE.md` in the repository) |
+| KnotJob | none stated | validator, run as a separate program; the jar and source are distributed freely from the author's page, which states no licence, and the distribution carries no licence file |
+| knotkit | none stated | validator, built from source; the repository carries no licence file |
+| JavaKh | none stated (upstream GPL) | validator, built from source; the `JavaKh-v2` repository states no licence, and its README says the code is taken as-is from the Knot Atlas (`katlas.org`), whose `KnotTheory` package is GPL |
+| KhoHo | none stated | validator, built from source; the repository carries no licence file |
 
-No third-party source or data is in the tree. The user installs the optional tools
-(`SPEC.md` section 9).
+No third-party source or data is in the tree: the user installs the optional tools themselves
+(`SPEC.md` section 9), so each tool's licence governs that user's install, not this repository. The
+four tools with no stated licence (KnotJob, knotkit, JavaKh, KhoHo) are academic calculators their
+authors distribute for use but without a formal licence; a user who needs clear terms should ask
+the author.
