@@ -85,6 +85,25 @@ def tau(grid) -> int:
     return int(_run_grid(grid, ["tau", "knot"]).strip())
 
 
+def hfk_ranks(grid) -> dict:
+    """yhf's HFK-hat ranks ``{(maslov, alexander): rank}`` of the grid's knot.
+
+    yhf prints a table with Alexander down the rows and Maslov across the columns, a dot for zero.
+    """
+    text = _run_grid(grid, ["hfk", "knot"])
+    lines = [line for line in text.splitlines() if line.strip()]
+    header, *rows = lines
+    maslov_columns = [int(token) for token in header.split()[1:]]
+    ranks = {}
+    for row in rows:
+        tokens = row.split()
+        alexander = int(tokens[0])
+        for maslov, entry in zip(maslov_columns, tokens[1:]):
+            if entry != ".":
+                ranks[(maslov, alexander)] = int(entry)
+    return ranks
+
+
 class YuiHfkValidator:
     """yui-hfk as a validator of tau, from the native grid (small grids only; n! generators)."""
 

@@ -5,6 +5,7 @@ from fractions import Fraction
 import pytest
 
 from tetradrome import knots
+from tetradrome.invariants import compute
 from tetradrome.backends import yui_hfk_adapter
 from tetradrome.engines.floer.grid_store import knot_grid
 from tetradrome.engines.floer.tmodified import upsilon_at
@@ -41,3 +42,11 @@ def test_large_surgery_d_invariants_match_yui_hfk(name, slope):
     grid = knot_grid(knot.pd_code).grid
     oracle = yui_hfk_adapter.d_invariants(grid, slope)
     assert {i: Fraction(v) for i, v in native.items()} == oracle
+
+
+@pytest.mark.parametrize("name", ["3_1", "5_2", "6_2", "7_4", "8_19"])
+def test_native_hfk_ranks_match_yui_hfk(name):
+    knot = knots.from_name(name)
+    native = compute(knot, "knot_floer_homology", validate="off").value
+    oracle = yui_hfk_adapter.hfk_ranks(knot_grid(knot.pd_code).grid)
+    assert {key: rank for key, rank in native.items() if rank} == oracle
