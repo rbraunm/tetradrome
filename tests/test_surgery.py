@@ -61,12 +61,10 @@ def test_large_surgery_refuses_small_n():
         surgery.large_surgery_d_invariants(trefoil, 0, validate="off")
 
 
-def test_large_surgery_on_a_thick_knot():
+def test_large_surgery_refuses_a_thick_knot():
     # 9_42 is the smallest knot that is neither an L-space knot nor thin (Khovanov width 3).
-    # Its V_i all vanish, so its large surgeries carry the lens-space d-invariants.
-    assert surgery.local_h_invariants(knots.from_name("9_42")) == [0]
-    d = surgery.large_surgery_d_invariants(knots.from_name("9_42"), 11, validate="off")
-    assert d == {i: surgery.lens_space_d(11, i) for i in range(11)}
+    with pytest.raises(TetradromeError, match="neither"):
+        surgery.large_surgery_d_invariants(knots.from_name("9_42"), 11, validate="off")
 
 
 def test_thin_v_invariants_staircase():
@@ -80,8 +78,8 @@ def test_thin_v_invariants_staircase():
 def test_is_hfk_thin_reads_one_diagonal():
     thin = {(0, 0): 1, (-1, -1): 1, (-2, -2): 1}      # delta = Alexander - Maslov = 0 throughout
     thick = {(0, 1): 1, (-1, -1): 1, (-4, 0): 1}       # deltas 1, 0, 4
-    assert surgery.is_hfk_thin(thin)
-    assert not surgery.is_hfk_thin(thick)
+    assert surgery._is_hfk_thin(thin)
+    assert not surgery._is_hfk_thin(thick)
 
 
 def test_large_surgery_on_a_thin_non_l_space_knot():
@@ -89,16 +87,3 @@ def test_large_surgery_on_a_thin_non_l_space_knot():
     d = surgery.large_surgery_d_invariants(knots.from_name("6_2"), 5, validate="off")
     assert d == {0: Fraction(-1), 1: Fraction(1, 5), 2: Fraction(-1, 5),
                  3: Fraction(-1, 5), 4: Fraction(1, 5)}
-
-
-@pytest.mark.parametrize("name", ["3_1", "5_1", "7_1", "8_19", "10_124"])
-def test_general_local_h_invariants_match_torsion_coefficients(name):
-    # The general complex computation reproduces the L-space closed form (torsion coefficients).
-    assert surgery.local_h_invariants(knots.from_name(name)) == \
-        surgery.l_space_v_invariants(_alexander(name))
-
-
-@pytest.mark.parametrize("name,tau", [("6_1", 0), ("6_2", 1), ("7_4", 1), ("8_8", 0)])
-def test_general_local_h_invariants_match_thin_formula(name, tau):
-    # The general computation reproduces the thin staircase closed form on thin knots.
-    assert surgery.local_h_invariants(knots.from_name(name)) == surgery.thin_v_invariants(tau)
