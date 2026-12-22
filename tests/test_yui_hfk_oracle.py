@@ -8,6 +8,7 @@ from tetradrome import knots
 from tetradrome.backends import yui_hfk_adapter
 from tetradrome.engines.floer.grid_store import knot_grid
 from tetradrome.engines.floer.tmodified import upsilon_at
+from tetradrome.fourmanifolds.surgery import large_surgery_d_invariants
 
 pytestmark = pytest.mark.skipif(not yui_hfk_adapter.is_available(),
                                 reason="yhf (yui-hfk) not on PATH")
@@ -28,3 +29,12 @@ def test_the_non_thin_knot_agrees_across_its_breakpoints():
     grid = knot_grid(knots.from_name("8_19").pd_code).grid
     for t in (Fraction(1, 3), Fraction(1, 2), Fraction(2, 3), Fraction(1), Fraction(4, 3)):
         assert upsilon_at(grid, t) == yui_hfk_adapter.upsilon_at(grid, t)
+
+
+@pytest.mark.parametrize("name,slope", [("3_1", 7), ("5_1", 9), ("8_19", 15)])
+def test_large_surgery_d_invariants_match_yui_hfk(name, slope):
+    knot = knots.from_name(name)
+    native = large_surgery_d_invariants(knot, slope, validate="off")
+    grid = knot_grid(knot.pd_code).grid
+    oracle = yui_hfk_adapter.d_invariants(grid, slope)
+    assert {i: Fraction(v) for i, v in native.items()} == oracle

@@ -31,15 +31,19 @@ def version_info() -> dict:
     return {"yui_hfk": (done.stdout or done.stderr).strip() or "unknown"}
 
 
-def _run(grid, command: str, extra=()) -> str:
+def _run_grid(grid, tail) -> str:
     with tempfile.TemporaryDirectory() as data:
         diagrams = os.path.join(data, "grid_diagrams")
         os.makedirs(diagrams)
         with open(os.path.join(diagrams, "knot.json"), "w") as handle:
             json.dump([list(grid.O), list(grid.X)], handle)
         environment = {**os.environ, "YUI_DATA_DIR": data}
-        return subprocess.run([_binary(), command, *extra, "knot"], check=True,
+        return subprocess.run([_binary(), *tail], check=True,
                               capture_output=True, text=True, env=environment).stdout
+
+
+def _run(grid, command: str, extra=()) -> str:
+    return _run_grid(grid, [command, *extra, "knot"])
 
 
 def upsilon_breakpoints(grid) -> list:
@@ -61,3 +65,16 @@ def upsilon_at(grid, t) -> Fraction:
         if t0 <= t <= t1:
             return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
     raise ValueError(f"t = {t} is outside the Upsilon breakpoints.")
+
+
+def d_invariants(grid, slope) -> dict:
+    """yhf's d-invariants of ``slope``-surgery on the grid's knot, as ``{spin_c: value}``."""
+    text = _run_grid(grid, ["d", "knot", str(slope)])
+    values = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if ":" not in line:
+            continue
+        index_text, value_text = line.split(":", 1)
+        values[int(index_text)] = Fraction(value_text.strip())
+    return values
