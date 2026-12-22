@@ -89,6 +89,7 @@ src/tetradrome/
     branched_double_covers.py  Goeritz forms and the double cover's d-invariants
     traces.py             the trace X_n(K), its intersection form, its trace invariants
     kirby.py              framed links, the linking matrix as intersection form, Kirby moves
+    surgery.py            d-invariants of large surgeries on an L-space knot
   diagrams/
     reduction.py          kinks and nugatory crossings removed; canonical labelling
     sweeping.py, morse.py a narrow Morse presentation
