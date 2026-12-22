@@ -89,3 +89,37 @@ def test_knots_surface_reaches_the_link_functions():
     assert knots.components(link) == 2
     matrix = knots.linking_matrix(link)
     assert _off_diagonal(matrix) == _off_diagonal(_linkinfo_matrix(row["linking_matrix"]))
+
+
+def test_from_link_matches_from_pd_on_knots():
+    """The link orientation reproduces the knot engine's Seifert circles and faces on knots."""
+    from tetradrome.diagrams.oriented import OrientedDiagram
+
+    def circle_partition(od):
+        groups = {}
+        for arc, representative in od.circle.items():
+            groups.setdefault(representative, set()).add(arc)
+        return frozenset(frozenset(members) for members in groups.values())
+
+    for name in ("3_1", "4_1", "5_2", "8_19", "10_124", "11n_34"):
+        diagram = knots.from_name(name).pd_code
+        by_pd = OrientedDiagram.from_pd(diagram)
+        by_link = OrientedDiagram.from_link(diagram)
+        assert by_link.signs == by_pd.signs
+        assert by_link.writhe == by_pd.writhe
+        assert by_link.seifert_circles == by_pd.seifert_circles
+        assert circle_partition(by_link) == circle_partition(by_pd)
+        assert frozenset(frozenset(f) for f in by_link.faces) == frozenset(
+            frozenset(f) for f in by_pd.faces)
+
+
+@pytest.mark.parametrize("row", SAMPLE, ids=[r["name"] for r in SAMPLE])
+def test_the_seifert_surface_of_a_link_has_nonnegative_genus(row):
+    from tetradrome.diagrams.oriented import OrientedDiagram
+
+    diagram = _pd(row["pd_notation_vector"])
+    oriented = OrientedDiagram.from_link(diagram)
+    # The connected Seifert surface: 2 genus = crossings - circles + components; even and >= 0.
+    doubled = len(diagram) - oriented.seifert_circles + links.component_count(diagram)
+    assert doubled >= 0 and doubled % 2 == 0
+    assert len(oriented.faces) == len(diagram) + 2

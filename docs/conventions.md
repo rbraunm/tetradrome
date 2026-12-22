@@ -95,6 +95,7 @@ no nugatory crossings.
 
 The signature function is σ(ω) of (1 − ω)V + (1 − ω̄)Vᵀ, so σ(−1) is the signature.
 
+| Link orientation | `OrientedDiagram.from_link` orients each component by `links`' walk and derives signs and the oriented smoothing with no knot-labelling assumption; the oriented smoothing joins each incoming strand to the adjacent outgoing one | reproduces the knot engine's signs, Seifert circles and faces on every knot |
 | Link components and linking numbers | `diagrams/links.py`: components by strand continuity; linking numbers under the orientation each component is walked with, their magnitudes the unoriented invariant | component count and |lk| match LinkInfo on all 4188 proper links |
 | Link labelling and reduction | `diagrams/link_reduction.py`: each component's arcs numbered consecutively, components in order, least over all starts, directions and orders; kinks and nugatory crossings removed. `reduced` dispatches here for more than one component | idempotent, and the reduced crossing number equals LinkInfo's minimal one on small links |
 | Diagram certificates | `diagrams/predicates.py`: adequacy, positivity (one-sided certificates) and the Turaev genus bound. A diagram having the property settles the knot's; not having it leaves the knot open | match KnotInfo's `adequate`, `positive` and `turaev_genus` on its own minimal diagrams |

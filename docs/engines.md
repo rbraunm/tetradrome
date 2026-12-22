@@ -93,7 +93,7 @@ src/tetradrome/
     sweeping.py, morse.py a narrow Morse presentation
     braid_closure.py      a braid's closure as a PD code
     braiding.py           a braid whose closure is a given knot (Vogel)
-    oriented.py           crossing signs, faces, Seifert circles
+    oriented.py           crossing signs, faces, Seifert circles; from_pd (knots), from_link (links)
     codes.py              Gauss and Dowker-Thistlethwaite codes
     links.py              components, orientations and linking numbers of a link diagram
     link_reduction.py     canonical labelling and reduction of a many-component diagram
