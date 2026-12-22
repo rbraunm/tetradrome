@@ -4,11 +4,14 @@
 
 For N >= 2 g(K) - 1 the correction terms of N-surgery are
 ``d(S^3_N(K), i) = d(L(N, 1), i) - 2 V_{min(|i|, N - |i|)}`` where the V_i are the knot's local
-h-invariants. For an L-space knot V_i is the i-th torsion coefficient of the Alexander polynomial;
-the general case needs the full knot Floer complex and is not built here.
+h-invariants. V_i comes from the knot's local class: for an L-space knot it is the i-th torsion
+coefficient of the Alexander polynomial; for a thin knot CFK is a tau-staircase plus acyclic boxes
+(Petkova), so V_i = max(0, ceil((tau - i) / 2)). A knot that is neither needs the full knot Floer
+complex (the V_k / G0 calculator), which is not built here.
 """
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from ..errors import TetradromeError
@@ -51,22 +54,51 @@ def l_space_v_invariants(alexander) -> list:
     return values
 
 
+def thin_v_invariants(tau: int) -> list:
+    """The local h-invariants V_i of a thin knot: ``V_i = max(0, ceil((tau - i) / 2))``.
+
+    A thin knot's CFK is a tau-staircase (as for the torus knot T(2, 2 tau + 1) when tau > 0, or
+    its mirror when tau < 0) plus boxes that do not change the tower, so its V_i are the staircase's.
+    """
+    if tau <= 0:
+        return [0]
+    return [math.ceil((tau - i) / 2) for i in range(tau)]
+
+
+def _is_hfk_thin(ranks: dict) -> bool:
+    """Whether knot Floer homology sits on one diagonal (delta = Alexander - Maslov constant)."""
+    diagonals = {alexander - maslov for (maslov, alexander), rank in ranks.items() if rank}
+    return len(diagonals) == 1
+
+
+def _local_h_invariants(knot, validate: str) -> list:
+    """``[V_0, V_1, ...]`` from the knot's local class: L-space torsion coefficients, else thin."""
+    from ..invariants import compute
+
+    if compute(knot, "l_space_knot", validate=validate).value:
+        alexander = compute(knot, "alexander_polynomial", validate=validate).value
+        return l_space_v_invariants(alexander)
+    ranks = compute(knot, "knot_floer_homology", validate=validate).value
+    if _is_hfk_thin(ranks):
+        tau = compute(knot, "ozsvath_szabo_tau", validate=validate).value
+        return thin_v_invariants(tau)
+    raise TetradromeError(
+        "large_surgery_d_invariants handles L-space and thin knots; this knot is neither, so its "
+        "V_i need the full knot Floer complex (the V_k / G0 calculator), which is not built here.")
+
+
 def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
-    """``{i: d(S^3_n(K), i)}`` for an L-space knot and ``n`` a large positive surgery.
+    """``{i: d(S^3_n(K), i)}`` for an L-space or thin knot and ``n`` a large positive surgery.
 
     ``n`` must be at least ``2 g(K) - 1`` (the large-surgery range).
     """
     from ..invariants import compute
 
-    if not compute(knot, "l_space_knot", validate=validate).value:
-        raise TetradromeError("large_surgery_d_invariants is implemented for L-space knots only; "
-                              "a general knot needs the full knot Floer complex.")
     genus = compute(knot, "three_genus", validate=validate).value
     if n < 2 * genus - 1 or n <= 0:
         raise TetradromeError(f"n = {n} is not a large surgery; it must be at least 2g - 1 = "
                               f"{2 * genus - 1} and positive.")
-    alexander = compute(knot, "alexander_polynomial", validate=validate).value
-    v = l_space_v_invariants(alexander)
+    v = _local_h_invariants(knot, validate)
 
     def value_at(i: int) -> int:
         return v[i] if i < len(v) else 0

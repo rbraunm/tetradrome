@@ -54,10 +54,36 @@ def test_large_surgery_on_the_trefoil():
     assert d[1] == surgery.lens_space_d(7, 1)
 
 
-def test_large_surgery_refuses_small_n_and_non_l_space():
+def test_large_surgery_refuses_small_n():
     trefoil = knots.from_name("3_1")
     # g(3_1) = 1, so 2g-1 = 1; n = 0 is not positive.
     with pytest.raises(TetradromeError, match="not a large surgery|positive"):
         surgery.large_surgery_d_invariants(trefoil, 0, validate="off")
-    with pytest.raises(TetradromeError, match="L-space knots only"):
-        surgery.large_surgery_d_invariants(knots.from_name("6_1"), 11, validate="off")
+
+
+def test_large_surgery_refuses_a_thick_knot():
+    # 9_42 is the smallest knot that is neither an L-space knot nor thin (Khovanov width 3).
+    with pytest.raises(TetradromeError, match="neither"):
+        surgery.large_surgery_d_invariants(knots.from_name("9_42"), 11, validate="off")
+
+
+def test_thin_v_invariants_staircase():
+    assert surgery.thin_v_invariants(0) == [0]
+    assert surgery.thin_v_invariants(1) == [1]
+    assert surgery.thin_v_invariants(2) == [1, 1]
+    assert surgery.thin_v_invariants(3) == [2, 1, 1]
+    assert surgery.thin_v_invariants(-2) == [0]
+
+
+def test_is_hfk_thin_reads_one_diagonal():
+    thin = {(0, 0): 1, (-1, -1): 1, (-2, -2): 1}      # delta = Alexander - Maslov = 0 throughout
+    thick = {(0, 1): 1, (-1, -1): 1, (-4, 0): 1}       # deltas 1, 0, 4
+    assert surgery._is_hfk_thin(thin)
+    assert not surgery._is_hfk_thin(thick)
+
+
+def test_large_surgery_on_a_thin_non_l_space_knot():
+    # 6_2 is thin (width 2), not an L-space knot; tau = 1 gives V = [1]. Matches yui-hfk's d.
+    d = surgery.large_surgery_d_invariants(knots.from_name("6_2"), 5, validate="off")
+    assert d == {0: Fraction(-1), 1: Fraction(1, 5), 2: Fraction(-1, 5),
+                 3: Fraction(-1, 5), 4: Fraction(1, 5)}
