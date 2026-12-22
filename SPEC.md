@@ -71,6 +71,7 @@ src/tetradrome/
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites; adequacy, positivity, Turaev genus;
                   link components and linking numbers; classical invariants of a link from a braid;
+                  the multivariable Alexander polynomial;
                   Seifert structure of a PD
   invariants/     compute(), compute_all, compute_many, list_supported;
   reports.py      Markdown report of a knot, its invariants, obstructions and 4-genus bounds

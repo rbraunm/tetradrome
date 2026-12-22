@@ -101,6 +101,7 @@ src/tetradrome/
     constructions.py      mirrors, connected sums, cables, Whitehead doubles
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
+    multivariable_alexander.py  the multivariable Alexander polynomial of a link (Wirtinger/Fox)
     link_form.py          classical invariants of a link from a braid closure's Seifert matrix
     signature_function.py the Levine-Tristram signature function
     branched_covers.py    homology of the cyclic branched covers
@@ -134,6 +135,8 @@ src/tetradrome/
     multimodular.py       rank over Q from ranks mod primes
     integer_matrices.py   Hermite and Smith forms, determinant, signature
     integral_complex.py   homology over the integers, with torsion
+    laurent.py            multivariate Laurent polynomials, determinant, exact division
+    polynomial_smith.py   invariant factors of a matrix over Q[t]
     real_roots.py         real roots of rational polynomials, isolated
     polynomial_smith.py   invariant factors of a matrix over Q[t]
     memory.py             size and cost prediction
