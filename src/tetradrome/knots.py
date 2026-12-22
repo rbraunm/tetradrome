@@ -14,15 +14,39 @@ from .diagrams import (
 from .diagrams.braiding import braid_from_pd
 from .diagrams.codes import dt_code as _dt_code
 from .diagrams.codes import gauss_code as _gauss_code
+from .diagrams.predicates import Witness
+from .diagrams.predicates import adequacy as _adequacy
+from .diagrams.predicates import positivity as _positivity
+from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
+from .diagrams.reduction import reduced as _reduced
 
-__all__ = ["NormalizedDiagram", "braid_word", "cable", "connected_sum", "dt_code", "from_braid",
-           "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "mirror",
-           "whitehead_double"]
+__all__ = [
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "mirror", "positivity", "turaev_genus_bound", "whitehead_double",
+]
 
 
 def braid_word(knot: NormalizedDiagram) -> tuple[int, ...]:
     """A braid whose closure is the knot: the one it was given as, or one made from its diagram."""
     return knot.braid if knot.braid is not None else braid_from_pd(knot.pd_code)
+
+
+def _diagram(knot: NormalizedDiagram):
+    return _reduced(knot.pd_code) if knot.pd_code else ()
+
+
+def adequacy(knot: NormalizedDiagram) -> Witness:
+    """Whether the knot's reduced diagram is adequate; an adequate one certifies the knot is."""
+    return _adequacy(_diagram(knot))
+
+
+def positivity(knot: NormalizedDiagram) -> Witness:
+    """Whether the reduced diagram has only positive crossings, which certifies a positive knot."""
+    return _positivity(_diagram(knot))
+
+
+def turaev_genus_bound(knot: NormalizedDiagram) -> int:
+    """An upper bound on the knot's Turaev genus, from its reduced diagram."""
+    return _turaev_genus_bound(_diagram(knot))
 
 
 def gauss_code(knot: NormalizedDiagram) -> tuple[tuple[int, ...], dict]:

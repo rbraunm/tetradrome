@@ -69,7 +69,7 @@ src/tetradrome/
   errors.py       public error types
   fourmanifolds/  intersection forms; the branched double cover of an alternating knot
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
-                  mirrors, sums and satellites;
+                  mirrors, sums and satellites; adequacy, positivity, Turaev genus;
                   Seifert structure of a PD
   invariants/     compute() (dispatch, scheduling, validation, provenance); the result schema;
                   the Seifert-form engine; Jones

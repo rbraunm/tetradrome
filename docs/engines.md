@@ -94,6 +94,7 @@ src/tetradrome/
     braiding.py           a braid whose closure is a given knot (Vogel)
     oriented.py           crossing signs, faces, Seifert circles
     codes.py              Gauss and Dowker-Thistlethwaite codes
+    predicates.py         adequacy, Turaev genus bound, positivity of a diagram
     constructions.py      mirrors, connected sums, cables, Whitehead doubles
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
