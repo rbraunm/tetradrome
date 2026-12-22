@@ -59,3 +59,49 @@ def test_an_embedding_realises_the_products():
 def test_a_non_positive_form_has_no_embedding():
     with pytest.raises(TetradromeError, match="positive definite"):
         IntegralForm([[-1]]).embedding(1)
+
+
+def _a(n):
+    return [[2 if i == j else -1 if abs(i - j) == 1 else 0 for j in range(n)] for i in range(n)]
+
+
+def test_isometry_of_definite_forms():
+    assert IntegralForm(E8).is_isometric_to(IntegralForm(E8))
+    # Both are unimodular of signature 8, but E8 is even and Z^8 is odd, so not isometric.
+    assert not IntegralForm(E8).is_isometric_to(standard(8))
+    # The unique odd unimodular rank-2 form: [[2,1],[1,1]] is a change of basis of the identity.
+    assert IntegralForm([[1, 0], [0, 1]]).is_isometric_to(IntegralForm([[2, 1], [1, 1]]))
+    assert IntegralForm([[1, 0], [0, 4]]).is_isometric_to(IntegralForm([[4, 0], [0, 1]]))
+
+
+def test_a_permuted_basis_is_isometric():
+    a3 = IntegralForm(_a(3))
+    permuted = IntegralForm([[_a(3)[p][q] for q in (2, 0, 1)] for p in (2, 0, 1)])
+    assert a3.is_isometric_to(permuted)
+    assert not a3.is_isometric_to(standard(3))
+
+
+def test_forms_with_the_same_determinant_but_different_discriminant_groups_are_not_isometric():
+    # Z/4 against (Z/2)^2: same order 4, different group, so not isometric.
+    assert IntegralForm([[4]]).rank == 1
+    diagonal4 = IntegralForm([[2, 0], [0, 2]])
+    assert diagonal4.discriminant_group() == (2, 2)
+    # A cyclic-cokernel rank-2 form of determinant 4.
+    cyclic = IntegralForm([[1, 0], [0, 4]])
+    assert cyclic.discriminant_group() == (4,)
+    assert not diagonal4.is_isometric_to(cyclic)
+
+
+def test_the_number_of_shortest_vectors():
+    # E8 has 240 roots (norm 2); the checkerboard D4 has 24.
+    assert len(IntegralForm(E8)._vectors_by_norm[2]) == 240
+    d4 = IntegralForm([[2, -1, -1, -1], [-1, 2, 0, 0], [-1, 0, 2, 0], [-1, 0, 0, 2]])
+    assert len(d4._vectors_by_norm[2]) == 24
+
+
+def test_the_discriminant_form_of_the_trefoil_lattice():
+    # <3> has discriminant form on Z/3 with values 0, 1/3, 1/3 (k^2 / 3 mod 1).
+    from fractions import Fraction
+
+    form = IntegralForm([[3]]).discriminant_form()
+    assert sorted(form[(i, i)] for i in range(3)) == [Fraction(0), Fraction(1, 3), Fraction(1, 3)]

@@ -85,7 +85,7 @@ FRONT ENDS (one per theory)
 ```text
 src/tetradrome/
   fourmanifolds/
-    forms.py              integral symmetric forms: signature, embeddings, nearest point
+    forms.py              integral symmetric forms: signature, embeddings, isometry, discriminant form
     branched_double_covers.py  Goeritz forms and the double cover's d-invariants
     traces.py             the trace X_n(K), its intersection form, its trace invariants
   diagrams/

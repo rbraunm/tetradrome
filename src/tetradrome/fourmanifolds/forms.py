@@ -187,6 +187,76 @@ class IntegralForm:
             return None
         return [found[order.index(k)] for k in range(self.rank)]
 
+    def discriminant_form(self) -> dict:
+        """The linking form on the cokernel: ``{(class i, class j): Q^-1(i, j) mod 1}``.
+
+        Classes are the covectors of ``cokernel_classes``; the value is a fraction in [0, 1).
+        """
+        if self.determinant == 0:
+            raise TetradromeError("a degenerate form has no finite discriminant form.")
+        classes = self.cokernel_classes()
+        form = {}
+        for i, one in enumerate(classes):
+            for j, other in enumerate(classes):
+                value = sum(a * sum(m * b for m, b in zip(row, other))
+                            for a, row in zip(one, self._inverse))
+                form[(i, j)] = value - value.numerator // value.denominator
+        return form
+
+    @cached_property
+    def _vectors_by_norm(self) -> dict:
+        """Short lattice vectors grouped by square length, up to the largest diagonal entry."""
+        if not self.is_positive_definite:
+            raise TetradromeError("only a positive definite form has finitely many short vectors.")
+        limit = max((self.matrix[k][k] for k in range(self.rank)), default=0)
+        diagonal, upper = self._diagonalized
+        import math
+
+        found: dict = {}
+        vector = [0] * self.rank
+
+        def search(i, left):
+            if i < 0:
+                found.setdefault(limit - left, []).append(tuple(vector))
+                return
+            shift = sum(upper[i][j] * vector[j] for j in range(i + 1, self.rank))
+            span = math.isqrt(int(left / diagonal[i])) + 1
+            for value in range(math.floor(-shift) - span, math.ceil(-shift) + span + 1):
+                cost = diagonal[i] * (value + shift) ** 2
+                if cost <= left:
+                    vector[i] = value
+                    search(i - 1, left - cost)
+            vector[i] = 0
+
+        search(self.rank - 1, Fraction(limit))
+        return found
+
+    def is_isometric_to(self, other: IntegralForm) -> bool:
+        """Whether a change of basis carries this positive definite form onto ``other``."""
+        if (self.rank != other.rank or self.determinant != other.determinant
+                or self.signature != other.signature or self.is_even != other.is_even
+                or self.discriminant_group() != other.discriminant_group()):
+            return False
+        target = [[other.matrix[i][j] for j in range(other.rank)] for i in range(other.rank)]
+        candidates = other._vectors_by_norm
+        chosen: list = []
+
+        def place(count):
+            if count == self.rank:
+                return True
+            wanted = self.matrix[count][count]
+            for vector in candidates.get(wanted, ()):
+                if all(sum(a * sum(m * b for m, b in zip(row, vector))
+                           for a, row in zip(earlier, target)) == self.matrix[count][index]
+                       for index, earlier in enumerate(chosen)):
+                    chosen.append(vector)
+                    if place(count + 1):
+                        return True
+                    chosen.pop()
+            return False
+
+        return place(0)
+
     def cokernel_classes(self) -> list:
         """A covector for each element of Z^rank modulo the form's image, 0 first."""
         if self.determinant == 0:
