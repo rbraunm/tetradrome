@@ -17,7 +17,7 @@ from tetradrome.invariants.seifert import (
     nonsingular,
     seifert_matrix_from_pd,
 )
-from tetradrome.reports import profile_conclusion, profile_table
+from tetradrome.reports import four_genus_report, profile_conclusion, profile_table
 
 
 def _product(factors):
@@ -123,3 +123,18 @@ def test_the_published_khovanov_homology_is_a_knot_s():
     assert sum(ranks.values()) == 264
     # At q = 1 the Euler characteristic is 2 V(1) = 2.
     assert sum((-1) ** h * r for (h, _), r in ranks.items()) == 2
+
+
+def test_four_genus_report_bounds_each_category_and_shows_knotinfo():
+    profile = obstruction_profile(knots.from_name("8_19"), validate="off")
+    text = four_genus_report(profile)
+    assert "### Smooth 4-genus" in text and "### Topological 4-genus" in text
+    assert f"At least **{profile.smooth_four_genus_at_least}**" in text
+    assert "`rasmussen_s`" in text and "Rasmussen" in text
+    # KnotInfo records 8_19's smooth 4-genus as 3.
+    assert "KnotInfo records 3" in text.split("### Smooth")[1]
+
+
+def test_four_genus_report_of_a_knot_with_no_obstruction():
+    text = four_genus_report(obstruction_profile(knots.from_name("11n_34"), validate="off"))
+    assert text.count("At least **0**") == 2

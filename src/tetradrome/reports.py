@@ -52,6 +52,32 @@ def profile_conclusion(profile: ObstructionProfile) -> str:
     return verdict
 
 
+def four_genus_report(profile: ObstructionProfile) -> str:
+    """The smooth and topological 4-genus, each bounded below by its obstructions.
+
+    Every obstruction that carries a bound is listed with its value and the theorem behind it; the
+    bound is their maximum, and KnotInfo's tabulated range stands beside it, never as the value.
+    """
+    lines = []
+    for category, tabulated in (("topological", profile.tabulated_topological),
+                                ("smooth", profile.tabulated_smooth)):
+        contributors = [o for o in profile.obstructions
+                        if (o.category == category or category == "smooth") and o.four_genus_at_least]
+        bound = max((o.four_genus_at_least for o in contributors), default=0)
+        lines.append(f"### {category.capitalize()} 4-genus")
+        lines.append(f"At least **{bound}**." + (
+            f" KnotInfo records {tabulated[0]}" + (f" to {tabulated[1]}" if tabulated[1] != tabulated[0] else "")
+            + "." if tabulated is not None else " KnotInfo has no value."))
+        if contributors:
+            lines.append("")
+            lines.append("| Obstruction | Bound | Theorem |")
+            lines.append("|---|---|---|")
+            lines += [f"| `{o.name}` | {o.four_genus_at_least} | {o.theorem.replace(chr(124), chr(92) + chr(124))} |"
+                      for o in sorted(contributors, key=lambda o: -o.four_genus_at_least)]
+        lines.append("")
+    return "\n".join(lines).rstrip()
+
+
 def environment(result: InvariantResult) -> str:
     """The software and machine behind a result."""
     provenance = result.provenance
