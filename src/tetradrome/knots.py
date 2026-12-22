@@ -23,7 +23,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "positivity", "turaev_genus_bound", "upsilon", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "phi", "positivity", "turaev_genus_bound", "upsilon", "whitehead_double",
 ]
 
 
@@ -67,6 +67,13 @@ def nakanishi_lower_bound(knot: NormalizedDiagram) -> int:
     from .invariants import seifert
 
     return seifert.nakanishi_lower_bound(seifert.seifert_matrix_from_pd(reduced(knot.pd_code)))
+
+
+def phi(knot: NormalizedDiagram) -> dict:
+    """The DHST phi_j concordance homomorphisms as ``{j: phi_j}`` (L-space and thin knots)."""
+    from .invariants.phi import phi as _phi
+
+    return _phi(knot, validate="off")
 
 
 def upsilon(knot: NormalizedDiagram, t) -> "Fraction":

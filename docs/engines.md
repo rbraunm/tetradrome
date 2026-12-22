@@ -103,6 +103,7 @@ src/tetradrome/
   invariants/
     seifert.py            Seifert-form engine: determinant, signature, Alexander, Conway, Arf
     multivariable_alexander.py  the multivariable Alexander polynomial of a link (Wirtinger/Fox)
+    phi.py                the DHST phi_j concordance homomorphisms (L-space and thin knots)
     link_form.py          classical invariants of a link from a braid closure's Seifert matrix
     signature_function.py the Levine-Tristram signature function
     branched_covers.py    homology of the cyclic branched covers
