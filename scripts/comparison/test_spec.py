@@ -13,4 +13,6 @@ from tetradrome.invariants import supported  # noqa: E402
 def test_benchmark_rows_cover_exactly_the_native_invariants():
     native_rows = [row.tetra[1] for row in spec.INVARIANTS if row.tetra is not None]
     assert len(native_rows) == len(set(native_rows))
-    assert sorted(native_rows) == sorted(supported())
+    # Measured on the integral row, which gives them.
+    folded = {"reduced_khovanov_homology", "reduced_rational_khovanov_homology"}
+    assert sorted(native_rows) == sorted(set(supported()) - folded)

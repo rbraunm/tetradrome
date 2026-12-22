@@ -22,7 +22,7 @@ _VALIDATE_MODES = ("strict", "soft", "off")
 _LABELS = {"name": "(name)", "pd": "(pd)", "braid_word": "(braid word)"}
 
 ValidateMode = Literal["strict", "soft", "off"]
-Engine = Literal["auto", "grid", "bordered"]
+Engine = Literal["auto", "bordered", "grid", "scan", "cube"]
 
 
 def compute(
@@ -33,9 +33,9 @@ def compute(
 ) -> InvariantResult:
     """The invariant of a knot, validated and with its provenance.
 
-    ``validate`` is "strict", "soft" or "off". ``engine`` applies to the Floer invariants: "auto"
-    is the bordered engine, "grid" runs on any knot, and either raises for an invariant it does
-    not compute.
+    ``validate`` is "strict", "soft" or "off". ``engine`` names one: "bordered" (the default) or
+    "grid" for the Floer invariants, "scan" (the default) or "cube" for the Khovanov family. One
+    that does not compute the invariant raises.
     """
     _check_mode(validate)
     with recording() as recorder:

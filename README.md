@@ -26,8 +26,8 @@ The motivating example is the Conway knot, whose smooth sliceness Lisa Piccirill
 
 | | |
 |---|---|
-| Computed and validated | determinant, signature, Levine–Tristram signature function, Arf invariant, Alexander, Conway and Jones polynomials, Khovanov homology over F2 and ℚ, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, fibredness, τ, ν, ε, the L-space test |
-| Limits | Khovanov, *s* and Jones build the whole cube of resolutions, so they stop around 12 crossings; the Floer invariants are checked through 12 crossings and go further on narrow diagrams; the grid engine stops at grid number 10 |
+| Computed and validated | determinant, signature, Levine–Tristram signature function, Arf invariant, Alexander, Conway and Jones polynomials, Khovanov homology over ℤ, ℚ and F2, reduced and unreduced, Rasmussen *s*, knot Floer homology (HFK-hat), three-genus, fibredness, τ, ν, ε, the L-space test |
+| Limits | the width of the diagram, not its crossings: T(4, 11), with 33 crossings, takes about a second for *s*. Jones still builds the whole cube of resolutions and stops around 14 crossings; the grid engine stops at grid number 10 |
 
 Every claim and its evidence: `docs/validation.md`. Interfaces may still change.
 
@@ -74,7 +74,10 @@ KnotInfo when the computed oracle is absent. `"off"` skips validation and still 
 provenance. Knots can also be given as PD codes with `td.knots.from_pd`; a braid word is closed and
 drawn, so every invariant and every oracle takes it too.
 
-The Floer invariants have two engines: the bordered-algebra engine and the grid engine.
+Khovanov homology and *s* have two engines: a scan that cancels as it goes, and the cube of
+resolutions, the reference it is checked against (`engine="cube"`).
+
+The Floer invariants also have two: the bordered-algebra engine and the grid engine.
 `compute()` takes the bordered one; `engine="grid"` runs the grid engine, an independent check of
 HFK-hat, three-genus, fibredness and τ, on any knot. The grid engine builds the knot's grid diagram once and keeps it beside
 the benchmark figures. The result's provenance names the engine and whether it was chosen or

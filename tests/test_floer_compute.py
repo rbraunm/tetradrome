@@ -141,7 +141,7 @@ def test_the_bordered_engine_records_its_morse_presentation():
 def test_naming_an_engine_that_cannot_answer_raises():
     with pytest.raises(ValueError, match="does not compute epsilon"):
         invariants.compute(knots.from_name("3_1"), "epsilon", engine="grid")
-    with pytest.raises(ValueError, match="has one engine"):
+    with pytest.raises(ValueError, match="does not compute jones_polynomial; it comes from: cube"):
         invariants.compute(knots.from_name("3_1"), "jones_polynomial", engine="grid")
     with pytest.raises(ValueError, match="engine must be one of"):
         invariants.compute(knots.from_name("3_1"), "knot_floer_homology", engine="szabo")

@@ -17,9 +17,9 @@ class Provenance:
     method: str  # e.g. "seifert_form"
     inputs: str  # e.g. "knotinfo:seifert_matrix"
     library_versions: tuple[tuple[str, str], ...] = ()  # (name, version), e.g. (("python", "3.12.3"),)
-    # Floer results: a grid_store.GridSource or a bordered.MorseSource.
+    # What the engine ran on: a grid_store.GridSource or a morse.MorseSource, else None.
     presentation: Any = None
-    # Floer results: "automatic" or "named".
+    # "automatic" or "named", for an invariant with more than one engine.
     engine_choice: str | None = None
     # A scheduler.ComputationRecord.
     computation: Any = None

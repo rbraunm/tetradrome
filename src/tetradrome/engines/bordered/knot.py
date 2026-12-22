@@ -4,10 +4,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
 
 from ...algebra.reduce_reference import homology
-from ...diagrams.model import PDCode
 from ...diagrams.morse import MorseDiagram
 from ...errors import TetradromeError
 from .algebra import Algebra, CurvedAlgebra
@@ -21,18 +19,6 @@ from .rotation import RotatedBimodule, rotated_algebra
 from .tensor import box
 from .terminal import hat_complexes
 from .type_d import TypeD
-
-
-@dataclass(frozen=True)
-class MorseSource:
-    """The reduced diagram and Morse presentation a result was computed from."""
-
-    diagram: PDCode
-    morse: MorseDiagram
-
-    @property
-    def widest(self) -> int:
-        return max(self.morse.widths())
 
 
 def _step(bimodule, typed: TypeD, cancel: bool) -> TypeD:

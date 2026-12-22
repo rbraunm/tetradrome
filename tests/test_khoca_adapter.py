@@ -8,11 +8,13 @@ khoca = pytest.importorskip("khoca", reason="khoca module not installed")
 from tetradrome import invariants, knots
 from tetradrome.backends.khoca_adapter import (
     KhocaValidator,
-    _unreduced_groups,
+    _groups,
     raw_khoca,
 )
 
-COVERED = ["khovanov_homology", "rational_khovanov_homology"]
+COVERED = ["khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
+           "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+           "reduced_integral_khovanov_homology"]
 SWEEP = ["3_1", "4_1", "5_2", "8_19"]
 
 
@@ -71,17 +73,17 @@ def test_uncovered_invariant_returns_none():
 
 def test_torsion_row_from_a_field_ring_fails_loud():
     with pytest.raises(ValueError, match="torsion row"):
-        _unreduced_groups([[], [[0, -1, 2, 1]]], 2)
+        _groups([[0, -1, 2, 1]], 2)
 
 
 def test_negative_aggregate_rank_fails_loud():
     with pytest.raises(ValueError, match="negative aggregate rank"):
-        _unreduced_groups([[], [[0, -1, 0, 1], [0, -1, 0, -3]]], 1)
+        _groups([[0, -1, 0, 1], [0, -1, 0, -3]], 1)
 
 
 def test_empty_homology_fails_loud():
     with pytest.raises(ValueError, match="empty Khovanov homology"):
-        _unreduced_groups([[], []], 1)
+        _groups([], 1)
 
 
 def test_end_to_end_strict_records_khoca():

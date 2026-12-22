@@ -35,10 +35,9 @@ A result with no validation path is a bug.
 | Signature function | KnotInfo's breaks to ten places, values and nullities, repeated roots included; SageMath by sampling |
 | Braiding a diagram | the closure has the diagram's Jones polynomial and writhe |
 | Jones | KnotInfo through 11 crossings; Regina, SageMath |
-| Khovanov over F2 | KnotInfo's ranks by universal coefficients on 8 knots; KnotJob, SageMath, Khoca |
-| Khovanov over ℚ | KnotInfo's free ranks; the signed complex reduced mod 2 gives the F2 answer; KnotJob, SageMath, Khoca |
+| Khovanov over ℤ, ℚ and F2, reduced and unreduced | KnotInfo; KnotJob, Khoca, and SageMath for the unreduced field theories; the cube engine; universal coefficients between the three |
 | Lee homology | dimension 2 for a knot (Lee's theorem), checked on every calculation |
-| Rasmussen *s* | KnotInfo at s = 0, ±2, ±4, ±6; KnotJob, knotkit |
+| Rasmussen *s* | KnotInfo; KnotJob, knotkit; the cube engine; torus knots; 14n19265, where s is 0 over ℚ and −2 over F2 |
 | HFK-hat and three-genus, bordered engine | KnotInfo on all 2,977 knots through 12 crossings; the grid engine |
 | HFK-hat, three-genus and τ, grid engine | KnotInfo on the 185 roster knots of grid number at most 10; `knot_floer_homology` |
 | The complex over F2[U, V]/(UV), and τ, ν, ε from it | `knot_floer_homology` on all 2,977 knots through 12 crossings; KnotInfo for τ and ε |
@@ -54,10 +53,8 @@ most 8, 41 at most 9, 185 at most 10. The default tests cover the first group an
 
 ## Limits of the evidence
 
-- On every KnotInfo row s = 2 tau, so agreement on `rasmussen_s` over the tabulated
-  knots does not tell s from 2 tau, or s over Q from s over F2. A check that does needs
-  an off-table knot such as 14n19265 (s over Q is 0, s over F2 is -2; arXiv:2610.37595,
-  Table 2).
+- On every KnotInfo row s = 2τ, so the tables cannot tell s from 2τ. No knot with s over ℚ different
+  from 2τ is in the tests.
 - KnotInfo's values change between releases (374 `unknotting_number` entries between
   2026.6.1 and 2026.11.2), which is why each result records the KnotInfo version it was
   compared with.

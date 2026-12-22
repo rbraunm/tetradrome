@@ -195,7 +195,9 @@ class SageValidator:
         """The signature function sampled once between breaks, where it differs; else None."""
         angles = [Fraction(0), *(Fraction(point.angle) for point in value), Fraction(1)]
         expected = [0, *(point.after for point in value)]
-        samples = [_between(low, high) for low, high in zip(angles, angles[1:])]
+        # The angles are rounded, so keep clear of them: 1/6 is a break written 0.1666666667.
+        margin = Fraction(1, 10 ** 8)
+        samples = [_between(low + margin, high - margin) for low, high in zip(angles, angles[1:])]
         points = ", ".join(f"pi*I*{at.numerator}/{at.denominator}" for at in samples)
         fields = _run(knot, {"OMEGA": f'print("OMEGA", [int(L.omega_signature(exp(x))) '
                                       f'for x in [{points}]])'})

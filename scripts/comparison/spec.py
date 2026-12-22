@@ -43,7 +43,8 @@ GROUPS = [
         "Khovanov-family homology -- vs KnotJob / Khoca / JavaKh / KhoHo / knotkit / kht++",
         "KnotJob (Schutz, Java); Khoca (C++/Python); JavaKh (Java); KhoHo (PARI/gp); "
         "knotkit (C++); kht++ (C++, fed KnotInfo braid words)",
-        "Native cube-of-resolutions over F2 and Q. KnotInfo's "
+        "Computed natively by scanning the diagram (Bar-Natan), with the cube of resolutions as the "
+        "independent reference. KnotInfo's "
         "Khovanov columns are themselves KnotJob output. Pure Python and one schema vs Java / "
         "Mathematica; reproducible across the acceleration tiers.",
     ),
@@ -97,27 +98,30 @@ INVARIANTS = [
               "PD / braid", "bool", "yes", ("compute", "l_space_knot")),
 
     Invariant("khovanov_homology", "Khovanov homology (F2)", "knotjob",
-              "Unreduced Khovanov over F2 from the cube of resolutions; d^2 = 0 checked.",
+              "Unreduced Khovanov over F2; d^2 = 0 checked.",
               "PD", "bigraded Betti numbers", "yes", ("compute", "khovanov_homology")),
     Invariant("rational_khovanov_homology", "Khovanov homology (Q)", "knotjob",
-              "Unreduced Khovanov over Q (exact rational reduction).",
+              "Unreduced Khovanov over Q, in exact arithmetic.",
               "PD", "bigraded Betti numbers", "yes",
               ("compute", "rational_khovanov_homology")),
     Invariant("rasmussen_s", "Rasmussen s", "knotjob",
-              "s read off the quantum filtration on Lee homology over Q (|s|/2 <= g4).",
+              "s over Q from reduced Bar-Natan homology (|s|/2 <= g4).",
               "PD", "even integer", "yes", ("compute", "rasmussen_s")),
     Invariant("khovanov_integral", "Khovanov homology (Z, torsion)", "knotjob",
               "Integral Khovanov including torsion.",
-              "PD", "bigraded groups + torsion", "yes", None),
+              "PD", "bigraded groups + torsion", "yes",
+              ("compute", "integral_khovanov_homology")),
     Invariant("khovanov_reduced", "Khovanov homology (reduced)", "knotjob",
-              "Basepoint-reduced Khovanov.",
-              "PD", "bigraded groups", "yes", None),
+              "Basepoint-reduced Khovanov over Z.",
+              "PD", "bigraded groups", "yes",
+              ("compute", "reduced_integral_khovanov_homology")),
     Invariant("khovanov_odd", "Odd Khovanov homology", "knotjob",
               "Odd Khovanov (Ozsvath-Rasmussen-Szabo).",
               "PD", "bigraded groups", "yes", None),
     Invariant("khovanov_width", "Homological width", "knotjob",
               "Width of (integral) Khovanov homology.",
-              "PD", "integer", "yes", None),
+              "PD", "integer", "no",
+              ("compute", "khovanov_width")),
 
     Invariant("jones_polynomial", "Jones polynomial", "sage",
               "Kauffman bracket over the resolution cube.",

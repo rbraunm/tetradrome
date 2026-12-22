@@ -36,44 +36,50 @@ def _blank(raw) -> bool:
     return raw is None or str(raw).strip() in ("", "does not exist")
 
 
-def _khovanov_integral_vector(name: str):
-    """Unreduced integral Khovanov as [torsion, multiplicity, i, j] rows, or None."""
-    raw = lookup(name).get("khovanov_unreduced_integral_vector")
-    if _blank(raw):
+_KHOVANOV_COLUMN = {
+    "integral_khovanov_homology": "khovanov_unreduced_integral_vector",
+    "reduced_integral_khovanov_homology": "khovanov_reduced_integral_vector",
+    "reduced_khovanov_homology": "khovanov_reduced_mod2_vector",
+    "reduced_rational_khovanov_homology": "khovanov_reduced_rational_vector",
+}
+
+
+def _khovanov_rows(name: str, invariant: str):
+    """The stored [torsion order, multiplicity, i, j] rows, or None."""
+    raw = lookup(name).get(_KHOVANOV_COLUMN[invariant])
+    return None if _blank(raw) else ast.literal_eval(str(raw))
+
+
+def _khovanov_groups(rows) -> dict:
+    """``{(i, j): (free rank, torsion orders)}``."""
+    groups: dict = {}
+    for order, times, i, j in rows:
+        free, torsion = groups.get((i, j), (0, ()))
+        groups[i, j] = ((free + times, torsion) if order == 0
+                        else (free, tuple(sorted(torsion + (order,) * times))))
+    return groups
+
+
+def _khovanov_answer(name: str, invariant: str):
+    """The unreduced theories over a field follow from the integral one."""
+    if invariant in _KHOVANOV_COLUMN:
+        rows = _khovanov_rows(name, invariant)
+        if rows is None:
+            return None
+        if "integral" in invariant:
+            return _khovanov_groups(rows)
+        return {(i, j): times for _, times, i, j in rows}
+    rows = _khovanov_rows(name, "integral_khovanov_homology")
+    if rows is None:
         return None
-    return ast.literal_eval(str(raw))
-
-
-def _khovanov_free_ranks(name: str):
-    """Rational (torsion-free) unreduced Khovanov: dim_Q Kh^{i,j} = the free summands."""
-    vec = _khovanov_integral_vector(name)
-    if vec is None:
-        return None
-    out: dict[tuple[int, int], int] = {}
-    for torsion, mult, i, j in vec:
-        if torsion == 0:
-            out[(i, j)] = out.get((i, j), 0) + mult
-    return out
-
-
-def _khovanov_mod2(name: str):
-    """Over F2: free rank, plus 2-torsion at (i, j) and at (i + 1, j)."""
-    vec = _khovanov_integral_vector(name)
-    if vec is None:
-        return None
-    free: dict[tuple[int, int], int] = {}
-    tor2: dict[tuple[int, int], int] = {}
-    for torsion, mult, i, j in vec:
-        if torsion == 0:
-            free[(i, j)] = free.get((i, j), 0) + mult
-        elif torsion % 2 == 0:
-            tor2[(i, j)] = tor2.get((i, j), 0) + mult
-    out: dict[tuple[int, int], int] = {}
-    for (i, j) in set(free) | set(tor2) | {(i - 1, j) for (i, j) in tor2}:
-        d = free.get((i, j), 0) + tor2.get((i, j), 0) + tor2.get((i + 1, j), 0)
-        if d:
-            out[(i, j)] = d
-    return out
+    ranks: dict = {}
+    for order, times, i, j in rows:
+        if order == 0:
+            ranks[i, j] = ranks.get((i, j), 0) + times
+        elif invariant == "khovanov_homology" and order % 2 == 0:
+            ranks[i, j] = ranks.get((i, j), 0) + times
+            ranks[i - 1, j] = ranks.get((i - 1, j), 0) + times
+    return ranks
 
 
 def _load():
@@ -205,11 +211,9 @@ def known_answer(name: str, invariant: str):
         vec = ast.literal_eval(str(raw))
         return (int(vec[0]), tuple(int(c) for c in vec[2:]))
 
-    if invariant == "khovanov_homology":
-        return _khovanov_mod2(name)
-
-    if invariant == "rational_khovanov_homology":
-        return _khovanov_free_ranks(name)
+    if invariant in _KHOVANOV_COLUMN or invariant in ("khovanov_homology",
+                                                      "rational_khovanov_homology"):
+        return _khovanov_answer(name, invariant)
 
     if invariant == "knot_floer_homology":
         try:

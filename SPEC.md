@@ -99,8 +99,11 @@ docs/             engines, scheduler, conventions, validation, how the bordered 
 class Provenance:
     backend: str                  # "tetradrome-native"
     backend_version: str
-    method: str                   # "seifert_form_from_braid" | "kauffman_bracket" | "khovanov_cube_f2"
-                                  # | "khovanov_cube_q" | "lee_quantum_filtration" | "grid_hfk_hat"
+    method: str                   # "seifert_form_from_braid" | "kauffman_bracket" | "khovanov_scan_f2" | "khovanov_scan_q"
+                                  # | "khovanov_scan_z" | "khovanov_scan_z_width"
+                                  # | "reduced_khovanov_scan_f2" | "..._q" | "..._z"
+                                  # | "bar_natan_scan_q" | "khovanov_cube_f2" | "khovanov_cube_q"
+                                  # | "lee_quantum_filtration" | "grid_hfk_hat"
                                   # | "grid_hfk_genus" | "grid_hfk_fibered"
                                   # | "grid_filtered_tau" | "bordered_hfk_hat"
                                   # | "bordered_hfk_genus" | "bordered_hfk_fibered"
@@ -109,12 +112,12 @@ class Provenance:
     inputs: str                   # "braid_word" | "pd_code"
     library_versions: tuple[tuple[str, str], ...]   # (name, version); the interpreter, then each
                                                     # computational library the caller declares
-    presentation: GridSource | MorseSource | None   # Floer results: what the engine ran on. The
+    presentation: GridSource | MorseSource | None   # what the engine ran on. The
                                   # grid, the reduced diagram it was built from, "built" or
                                   # "stored", when, by which code, and its file
                                   # (engines/floer/grid_store.py); or the reduced diagram and
-                                  # its Morse presentation (engines/bordered)
-    engine_choice: str | None     # Floer results: "automatic" or "named"
+                                  # its Morse presentation (diagrams/morse.py)
+    engine_choice: str | None     # "automatic" or "named", where there is a choice
     computation: ComputationRecord  # every scheduler job the calculation ran: kind (for a
                                     # reduction, the reducer), placement, CPUs, NUMA node, GPU,
                                     # seconds; the machine; the package source digest
@@ -150,7 +153,9 @@ class InvariantResult:
 | `arf_invariant` | 0 or 1 |
 | `signature_function` | tuple of `SignatureBreak`: every root e^(iθ) of the Alexander polynomial with 0 < θ < π, θ/π to ten places, the value before, at and after it, the form's nullity there, and the root exactly (a factor in 2 cos θ and an isolating interval) |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
-| `khovanov_homology`, `rational_khovanov_homology` | `{(i, j): dimension}` |
+| `khovanov_homology`, `rational_khovanov_homology`, and their `reduced_` forms | `{(i, j): dimension}` |
+| `integral_khovanov_homology`, `reduced_integral_khovanov_homology` | `{(i, j): (free rank, torsion orders)}`, the orders prime powers, ascending |
+| `khovanov_width` | `int`: the diagonals j − 2i that carry integral homology, torsion included |
 | `knot_floer_homology` | `{(Maslov, Alexander): rank}` |
 
 ## 6. Validators
@@ -211,7 +216,7 @@ column against `compute()`.
   where the invariant is standardly attributed. `rasmussen_s` keeps the letter the literature
   writes.
 - F2 is the unmarked coefficient field and every other ring is named: `khovanov_homology` is
-  over F2, `rational_khovanov_homology` over ℚ.
+  over F2, `rational_khovanov_homology` over ℚ, `integral_khovanov_homology` over ℤ.
 - Every other validator's spelling lives in its adapter. Renaming a canonical name is a change
   across `src/`, `scripts/` and `tests/`.
 - Knot identity and diagram notation are in `docs/conventions.md`.
@@ -236,6 +241,11 @@ column against `compute()`.
 | `l_space_knot` | yes | `l_space` | `L_space_knot` |
 | `khovanov_homology` (F2) | yes | `khovanov_unreduced_integral_vector` (mod 2 by universal coefficients) | — |
 | `rational_khovanov_homology` | yes | `khovanov_unreduced_integral_vector` (free part) | — |
+| `integral_khovanov_homology` | yes | `khovanov_unreduced_integral_vector` | — |
+| `reduced_khovanov_homology` (F2) | yes | `khovanov_reduced_mod2_vector` | — |
+| `reduced_rational_khovanov_homology` | yes | `khovanov_reduced_rational_vector` | — |
+| `reduced_integral_khovanov_homology` | yes | `khovanov_reduced_integral_vector` | — |
+| `khovanov_width` | yes | none (`width` is another invariant) | — |
 | `knot_floer_homology` | yes | `hfk_polynomial_vector` | `ranks` / `total_rank` |
 | `smoothly_slice` | — | none; slice exactly when `smooth_four_genus` is 0 | — |
 | `topologically_slice` | — | none; slice exactly when `topological_four_genus` is 0 | — |
@@ -253,9 +263,13 @@ td.invariants.compute(knot, invariant, validate="strict", engine="auto") -> Inva
 td.invariants.compute_all(knot, invariants=None, validate="strict") -> dict[str, InvariantResult]
 ```
 
-`engine` applies to the Floer invariants. `"auto"` is the bordered engine. `"grid"` runs the grid
-engine on any knot, for HFK-hat, three-genus, fibredness and τ. An engine named for an invariant it
-does not compute raises, and so does any but `"auto"` for a non-Floer invariant.
+`engine` names the engine where there is a choice; `"auto"` is the first listed. An engine named for
+an invariant it does not compute raises.
+
+| Invariants | Engines |
+|---|---|
+| HFK-hat, three-genus, fibredness, τ | `"bordered"`, `"grid"` |
+| Khovanov over F2 and ℚ, *s* | `"scan"`, `"cube"` |
 
 `compute_all` runs its calculations as one graph, and invariants read from one calculation share it:
 HFK-hat gives three-genus and fibredness, and the complex over F2[U, V]/(UV) gives τ, ν, ε and the

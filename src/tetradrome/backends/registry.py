@@ -50,6 +50,10 @@ _WIRED: tuple[Validator, ...] = (
 _UNWIRED: dict[str, tuple[str, ...]] = {
     "khovanov_homology": ("javakh", "knotkit", "khtpp"),
     "rational_khovanov_homology": ("javakh", "khoho", "knotkit"),
+    "integral_khovanov_homology": ("javakh",),
+    "khovanov_width": ("javakh", "khoca"),
+    "reduced_khovanov_homology": ("knotkit", "khtpp"),
+    "reduced_rational_khovanov_homology": ("knotkit",),
 }
 
 

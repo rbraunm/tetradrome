@@ -64,6 +64,25 @@ class MorseDiagram:
             raise TetradromeError("the Morse presentation has more than one component.")
         return [tuple(row) for row in upward]
 
+    def crossing_signs(self) -> tuple[int, int]:
+        """``(positive, negative)`` crossings."""
+        upward = self.directions()
+        signs = [piece[2] == (upward[level][piece[1]] == upward[level][piece[1] + 1])
+                 for level, piece in enumerate(self.pieces) if piece[0] == "cross"]
+        return sum(signs), len(signs) - sum(signs)
+
+
+@dataclass(frozen=True)
+class MorseSource:
+    """The reduced diagram and Morse presentation a result was computed from."""
+
+    diagram: PDCode
+    morse: MorseDiagram
+
+    @property
+    def widest(self) -> int:
+        return max(self.morse.widths())
+
 
 def morse_diagram(diagram: PDCode) -> MorseDiagram:
     """The Morse presentation of a reduced diagram (``reduction.reduced``)."""

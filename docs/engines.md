@@ -11,8 +11,9 @@ How calculations run is in [scheduler.md](scheduler.md). The project's rules are
 |---|---|---|---|
 | determinant, signature, signature function, Alexander, Conway, Arf | Seifert form (`invariants/seifert.py`, `signature_function.py`) | exact integer matrices (`algebra/integer_matrices.py`) | done |
 | Jones polynomial | Kauffman bracket over the resolution cube | none | done |
-| Khovanov homology over F2 and ℚ | Khovanov complex on the cube | shared reducer: F2 lane, exact ℚ lane | done |
-| Rasmussen *s* | Lee deformation of the signed cube | exact ℚ lane | done |
+| Khovanov homology over ℤ, ℚ and F2, reduced and unreduced; homological width | scanning (`khovanov/scan.py`) | cancels as it builds; Smith form over ℤ | done |
+| Rasmussen *s* | scanning, deformed to x² = hx | the same | done |
+| Khovanov homology over F2 and ℚ, *s*, by name | the cube of resolutions; its Lee deformation | shared reducer: F2 lane, exact ℚ lane | done; the reference for the scan |
 | HFK-hat, three-genus, fibredness, τ | grid homology | shared F2 reducer | done to grid number 10 |
 | HFK-hat, three-genus, fibredness | bordered algebras (`engines/bordered/`) | shared F2 reducer | done; equals KnotInfo on every knot through 12 crossings |
 | the complex over F2[U, V]/(UV), τ, ν, ε, the L-space test | curved bordered matching algebras (`engines/bordered/`) | its own F2 linear algebra | done; τ and ε equal KnotInfo, τ, ν and ε equal Szabó's program, on every knot through 12 crossings |
@@ -41,6 +42,14 @@ FRONT ENDS (one per theory)
   Manolescu–Ozsváth–Szabó–Thurston, arXiv:math/0610559).
 - **The back end** (`algebra/`) takes a graded complex and returns homology dimensions from
   ranks. Every reduction tier lives here, so every front end gets it.
+- **The scanning engine** (`engines/khovanov/scan.py`) is Bar-Natan's (arXiv:math/0606318). It reads
+  a Morse presentation from the bottom up. The part below the sweep line is a complex whose objects
+  are crossingless matchings of the strands the line cuts and whose maps are dotted cobordisms
+  (`cobordisms.py`). After each piece every invertible map is cancelled. Each step is a chain
+  homotopy equivalence, so the result is exact, and the complex stays small while the line is
+  narrow. Khovanov's theory sets x² = 0. With x² = hx over a field the finished complex is free over
+  F[h] plus torsion, and the one free generator of the reduced theory sits in q-degree *s*. Cutting
+  the knot open at the last maximum and setting the dot there to zero gives the reduced theory.
 - **The Seifert-form engine** is outside this. A diagram is braided by Vogel's algorithm
   (`diagrams/braiding.py`), Collins's formula gives the Seifert matrix of the closure, and a
   singular matrix is cut down to a nonsingular S-equivalent one, which every invariant is read
@@ -75,7 +84,8 @@ src/tetradrome/
     compute.py            running, validation, provenance
   engines/
     cube.py               resolution cube: states, smoothings, circles
-    khovanov/             gradings, differential (F2 and signed Q), homology, lee.py, rasmussen.py
+    khovanov/             scan.py, cobordisms.py (the scanning engine); gradings, differential (F2
+                          and signed Q), homology, lee.py, rasmussen.py (the cube)
     floer/                grid.py, gradings.py, differential.py, generation.py, homology.py
                           (HFK-hat, genus), tau.py, scheduling.py (job graphs), roster.py,
                           the compiled block kernels (*_jit.py) and prewarm.py;

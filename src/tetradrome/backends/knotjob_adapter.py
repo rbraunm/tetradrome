@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""KnotJob as a validator: Khovanov over F2 and Q, and Rasmussen s."""
+"""KnotJob as a validator: integral Khovanov and what follows from it, and Rasmussen s."""
 from __future__ import annotations
 
 import os
@@ -10,7 +10,11 @@ import shutil
 import subprocess
 import tempfile
 
-_COVERED = {"khovanov_homology", "rational_khovanov_homology", "rasmussen_s"}
+_COVERED = {
+    "khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
+    "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+    "reduced_integral_khovanov_homology", "khovanov_width", "rasmussen_s",
+}
 _JAR_RELATIVE_PATH = "knotjob/KnotJob/KnotJob.jar"
 
 
@@ -33,20 +37,40 @@ def _field_after_colon(text: str, marker: str) -> str | None:
     return None
 
 
-def _unreduced_even_torsion(text: str) -> dict[tuple[int, int], int]:
-    """Even torsion of the unreduced homology; the reduced section has its own."""
+def _groups(text: str, heading: str) -> dict:
+    """``{(h, q): (free rank, torsion orders)}`` of the homology under ``heading``."""
     torsion_line = re.compile(r"^Torsion of order (\d+)\s*:\s*(.*)$")
-    merged: dict[tuple[int, int], int] = {}
-    in_unreduced = False
+    groups: dict = {}
+    inside = found = False
     for line in (raw.strip() for raw in text.splitlines()):
         match = torsion_line.match(line)
-        if match:
-            if in_unreduced and int(match.group(1)) % 2 == 0:
-                for key, count in _parse_khovanov(match.group(2)).items():
-                    merged[key] = merged.get(key, 0) + count
+        if match and inside:
+            for key, count in _parse_khovanov(match.group(2)).items():
+                free, orders = groups.get(key, (0, ()))
+                groups[key] = (free, tuple(sorted(orders + (int(match.group(1)),) * count)))
         elif "Homology" in line:
-            in_unreduced = line.startswith("Integral unreduced Khovanov Homology")
-    return merged
+            inside = line.startswith(heading)
+            if inside:
+                found = True
+                for key, count in _parse_khovanov(line.split(":", 1)[1]).items():
+                    groups[key] = (count, ())
+    if not found:
+        raise ValueError(f"no {heading!r} line in knotjob output")
+    return groups
+
+
+def _over_q(groups: dict) -> dict:
+    return {key: free for key, (free, _) in groups.items() if free}
+
+
+def _over_f2(groups: dict) -> dict:
+    """By universal coefficients: Z/2^k gives a class at its degree and one below."""
+    ranks: dict = {}
+    for (h, q), (free, orders) in groups.items():
+        even = sum(1 for order in orders if order % 2 == 0)
+        ranks[h, q] = ranks.get((h, q), 0) + free + even
+        ranks[h - 1, q] = ranks.get((h - 1, q), 0) + even
+    return {key: rank for key, rank in ranks.items() if rank}
 
 
 def _monomial(term: str) -> tuple[tuple[int, int], int]:
@@ -74,15 +98,6 @@ def _parse_khovanov(text: str) -> dict[tuple[int, int], int]:
     if not groups:
         raise ValueError(f"empty or unparseable Khovanov polynomial: {text!r}")
     return groups
-
-
-def _f2_from_integral(free, torsion) -> dict[tuple[int, int], int]:
-    """F2 dimensions from integral free ranks and even torsion."""
-    f2 = dict(free)
-    for (h, q), count in torsion.items():
-        f2[(h, q)] = f2.get((h, q), 0) + count
-        f2[(h - 1, q)] = f2.get((h - 1, q), 0) + count
-    return {key: rank for key, rank in f2.items() if rank}
 
 
 def raw_knotjob(knot) -> str:
@@ -130,10 +145,11 @@ class KnotJobValidator:
             if s_text is None:
                 raise ValueError("no s-invariant line in knotjob output")
             return int(s_text)
-        free_text = _field_after_colon(text, "Integral unreduced Khovanov Homology")
-        if free_text is None:
-            raise ValueError("no integral Khovanov line in knotjob output")
-        free = _parse_khovanov(free_text)
-        if invariant == "rational_khovanov_homology":
-            return free
-        return _f2_from_integral(free, _unreduced_even_torsion(text))
+        reduced = invariant.startswith("reduced")
+        groups = _groups(text, "Integral reduced" if reduced else "Integral unreduced")
+        if invariant == "khovanov_width":
+            diagonals = {q - 2 * h for h, q in groups}
+            return (max(diagonals) - min(diagonals)) // 2 + 1
+        if "integral" in invariant:
+            return groups
+        return _over_q(groups) if "rational" in invariant else _over_f2(groups)

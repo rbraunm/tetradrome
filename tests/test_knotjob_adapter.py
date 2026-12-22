@@ -11,11 +11,14 @@ if shutil.which("knotjob") is None:
 from tetradrome import invariants, knots
 from tetradrome.backends.knotjob_adapter import (
     KnotJobValidator,
-    _f2_from_integral,
+    _groups,
+    _over_f2,
     _parse_khovanov,
 )
 
-COVERED = ["khovanov_homology", "rational_khovanov_homology", "rasmussen_s"]
+COVERED = ["khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
+           "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+           "reduced_integral_khovanov_homology", "khovanov_width", "rasmussen_s"]
 SWEEP = ["3_1", "4_1", "5_2", "8_19"]
 
 
@@ -57,9 +60,7 @@ def test_parse_khovanov_and_uct():
     with pytest.raises(ValueError):
         _parse_khovanov("")
     # A Z/2 summand at (h, q) contributes F2 classes at (h, q) and (h-1, q).
-    assert _f2_from_integral({(0, 1): 1}, {(3, 9): 1}) == {
-        (0, 1): 1, (3, 9): 1, (2, 9): 1,
-    }
+    assert _over_f2({(0, 1): (1, ()), (3, 9): (0, (2,))}) == {(0, 1): 1, (3, 9): 1, (2, 9): 1}
 
 
 def test_end_to_end_strict_records_knotjob():
@@ -69,10 +70,7 @@ def test_end_to_end_strict_records_knotjob():
     assert record.version.startswith("knotjob sha256:")
 
 
-def test_f2_torsion_reads_every_even_order_in_the_unreduced_section_only():
-    """KnotJob prints torsion per section and per order."""
-    from tetradrome.backends.knotjob_adapter import _unreduced_even_torsion
-
+def test_torsion_belongs_to_the_heading_above_it():
     text = (
         "Knot 1\n"
         "S-Invariant mod 0 : 2\n"
@@ -83,18 +81,8 @@ def test_f2_torsion_reads_every_even_order_in_the_unreduced_section_only():
         "Integral reduced Khovanov Homology : q^2\n"
         "Torsion of order 2 : t^5 q^11\n"
     )
-    assert _unreduced_even_torsion(text) == {(2, 5): 1, (3, 7): 1}
-
-
-def test_f2_torsion_on_real_output_matches_the_single_order_2_line():
-    from tetradrome.backends.knotjob_adapter import _unreduced_even_torsion
-
-    text = (
-        "Knot 1\n"
-        "S-Invariant mod 0 : 6\n"
-        "Integral unreduced Khovanov Homology : q^5 + q^7 + t^2 q^9 + t^3 q^13 + t^4 q^11"
-        " + t^4 q^13 + t^5 q^15 + t^5 q^17\n"
-        "Torsion of order 2 : t^3 q^11\n"
-        "Integral reduced Khovanov Homology : q^6 + t^2 q^10 + t^3 q^12 + t^4 q^12 + t^5 q^16\n"
-    )
-    assert _unreduced_even_torsion(text) == {(3, 11): 1}
+    assert _groups(text, "Integral unreduced") == {
+        (0, 1): (1, ()), (0, 3): (1, ()), (2, 5): (0, (2,)), (3, 7): (0, (4,)), (4, 9): (0, (3,))}
+    assert _groups(text, "Integral reduced") == {(0, 2): (1, ()), (5, 11): (0, (2,))}
+    with pytest.raises(ValueError, match="no 'Integral odd' line"):
+        _groups(text, "Integral odd")
