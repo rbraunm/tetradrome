@@ -50,6 +50,26 @@ input: name / PD code / braid word
 | Conventions and validation | `docs/conventions.md`, `docs/validation.md` |
 | What each oracle computes | `docs/backend_matrix.md` |
 
+## Install
+
+A PyPI release is pending; install from source:
+
+```bash
+git clone https://github.com/rbraunm/tetradrome
+pip install -e "tetradrome[accel]"
+```
+
+The `accel` extra pulls numpy, which the scheduled invariant engines (Khovanov, knot Floer) need
+today. A bare install runs in `soft` validation, falling back to KnotInfo; `scripts/install_oracles.sh`
+adds the computed validators that strict mode (the default) requires.
+
+Run computations from a guarded entry point — the engines spawn worker processes, so a script needs
+
+```python
+if __name__ == "__main__":
+    main()
+```
+
 ## Using it
 
 ```python
