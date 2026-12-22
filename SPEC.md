@@ -71,7 +71,7 @@ src/tetradrome/
   diagrams/       NormalizedDiagram; PD parsing; construction from name, PD, braid and code;
                   mirrors, sums and satellites; adequacy, positivity, Turaev genus;
                   Seifert structure of a PD
-  invariants/     compute() (dispatch, scheduling, validation, provenance); the result schema;
+  invariants/     compute(), compute_all (one knot), compute_many (several knots), list_supported;
                   the Seifert-form engine; Jones
   engines/        front ends, one per theory: cube.py, khovanov/, floer/, bordered/
   algebra/        shared graded-complex back end and its reduction tiers

@@ -13,7 +13,14 @@ from ..diagrams import NormalizedDiagram
 from ..errors import TetradromeError, UnvalidatedResult
 from ..scheduler import JobGraph, recording, run_many, run_to_result
 from . import jones, seifert
-from .calculations import Plan, plan, supported
+from .calculations import ENGINES, Plan, plan, supported
+
+
+def list_supported() -> dict:
+    """Every invariant compute() accepts, each with the engines that compute it."""
+    from .calculations import _ENGINES
+
+    return {name: tuple(_ENGINES[name]) for name in supported()}
 from .schema import InvariantResult, Provenance, ValidationStatus, ValidatorRecord
 
 logger = logging.getLogger(__name__)
@@ -77,6 +84,44 @@ def compute_all(
         finalized[planned.invariant] = _finalize(
             knot, planned, planned.read(results[name]), computation, validate, oracles)
     return finalized
+
+
+def compute_many(
+    knots,
+    invariants=None,
+    validate: ValidateMode = "strict",
+    oracles: tuple[str, ...] | None = None,
+) -> list[dict[str, InvariantResult]]:
+    """Several invariants of several knots, as one scheduler run that shares the whole machine.
+
+    Returns one dict per knot, aligned with ``knots``. Within a knot, invariants from the same
+    calculation share it; across knots nothing is shared, since the diagrams differ.
+    """
+    _check_mode(validate)
+    _check_oracles(oracles)
+    names = supported() if invariants is None else list(invariants)
+    plans = [[plan(knot, name) for name in names] for knot in knots]
+    parts = {}
+    for index, knot_plans in enumerate(plans):
+        for planned in knot_plans:
+            scope = (index, planned.job.key[0])
+            if scope not in parts:
+                parts[scope] = ([planned.job], planned.job.key)
+    with recording() as recorder:
+        results, failures = run_many(parts, what="compute_many")
+    if failures:
+        scope, reason = next(iter(failures.items()))
+        raise TetradromeError(f"knot {scope[0]} {scope[1]}: {reason}")
+    answers = []
+    for index, (knot, knot_plans) in enumerate(zip(knots, plans)):
+        finalized = {}
+        for planned in knot_plans:
+            scope = (index, planned.job.key[0])
+            computation = recorder.record(lambda key, scope=scope: key[0] == scope)
+            finalized[planned.invariant] = _finalize(
+                knot, planned, planned.read(results[scope]), computation, validate, oracles)
+        answers.append(finalized)
+    return answers
 
 
 def _check_mode(validate) -> None:

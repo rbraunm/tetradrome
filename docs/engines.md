@@ -104,7 +104,7 @@ src/tetradrome/
     jones.py              Kauffman bracket -> Jones
     skein_polynomials.py  HOMFLY, Kauffman, Q
     calculations.py       what computes each invariant, and its jobs
-    compute.py            running, validation, provenance
+    compute.py            compute, compute_all, compute_many, list_supported; validation, provenance
   engines/
     cube.py               resolution cube: states, smoothings, circles
     skein.py              skein polynomials by scanning
