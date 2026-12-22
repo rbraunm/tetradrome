@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The store of benchmark figures: used while the machine and the software are the ones measured,
-and says why not otherwise."""
 import json
 
 import pytest
@@ -92,7 +90,6 @@ def test_fixed_figures_are_not_moved_by_what_a_run_measures():
     assert calibration.handover(Placement.INLINE) == 0.0
     assert calibration.handover(Placement.CPU_UNPINNED) is None
     calibration.observe_overhead(Placement.CPU_UNPINNED, 0.04)
-    # With no figure of its own, a placement's hand-over is taken to be its whole dispatch.
     assert calibration.handover(Placement.CPU_UNPINNED) == 0.04
     assert calibration.rate(Placement.GPU, "slice") is None
 

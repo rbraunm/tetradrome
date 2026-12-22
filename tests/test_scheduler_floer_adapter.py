@@ -1,12 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The scheduled reduction must equal the in-process reduction, for every backend and knot.
-
-This pins the adapter against an independent oracle: the same per-grading f2_homology folded
-into the same Poincare count, computed directly in this process. If the scheduler's spawn,
-dependency passing, and assembly change any answer, this fails.
-"""
 import sys
 from collections import defaultdict
 
@@ -59,7 +53,6 @@ def test_all_backends_agree_through_the_scheduler():
 
 
 def test_reduction_jobs_carry_predicted_cost():
-    # each reduction job is priced with predict_cost of its complex; the assembly merge is free
     complexes = grid_complexes(staircase_grid(5))
     jobs, assemble_key = reduction_jobs(complexes, backend="bitint")
     by_key = {job.key: job for job in jobs}
@@ -69,13 +62,8 @@ def test_reduction_jobs_carry_predicted_cost():
 
 
 def test_generation_graph_matches_serial():
-    # Generation through the scheduler must reproduce the serial reference complex bit-for-bit, not
-    # merely agree on homology: positions within each (Alexander, degree) block depend on
-    # enumeration order, so this pins that the contiguous lexicographic slices, split by grading
-    # and folded per grading across spawned workers, reproduce grid_complexes exactly.
-    # slice_states is forced small so a tiny grid still splits into several slices and the merge
-    # ordering is tested.
-    grid = staircase_grid(5)                                  # 120 states
+    # Positions in a block depend on the enumeration order, so equality pins the merge order too.
+    grid = staircase_grid(5)
     graph, collect_key = generation_graph(grid, grading_histogram_reference(grid), slice_states=32)
     report = Scheduler(detect_machine()).run(graph)
     assert report.failures == []
@@ -99,8 +87,6 @@ def _bound_kernels(inputs, deps):
 @pytest.mark.skipif(sys.platform == "win32" or not HAVE_NUMBA,
                     reason="only a forkserver can hand its workers bound numba kernels")
 def test_workers_start_with_the_grid_kernels_bound():
-    # A worker that had to bind the kernels itself would pay about 0.6 s before any work; the
-    # forkserver binds them once (engines/floer/prewarm.py) and every fork inherits them.
     probe = Job(key="probe", run=_bound_kernels, inputs={},
                 paths=(ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=1 << 20),))
     report = Scheduler(detect_machine()).run(JobGraph([probe]))
@@ -109,9 +95,7 @@ def test_workers_start_with_the_grid_kernels_bound():
 
 
 def test_histogram_graph_matches_serial():
-    # The scheduled histogram counts each slice with the block grading kernel and sums the slices;
-    # the reference walks every state in pure Python. slice_states is forced small so a tiny grid
-    # still splits into several slices, one of them uneven (120 states over four slices of 30).
+    # Small slices, one of them uneven.
     grid = staircase_grid(5)
     graph, merge_key = histogram_graph(grid, slice_states=32)
     report = Scheduler(detect_machine()).run(graph)
@@ -122,9 +106,6 @@ def test_histogram_graph_matches_serial():
 
 @pytest.mark.parametrize("backend", _BACKENDS)
 def test_whole_knot_graph_matches_in_process(backend):
-    # The end-to-end graph -- generation slices split by Alexander grading, a merge per grading
-    # partitioned by degree, a rank per boundary map reading only its shard, and the assembly --
-    # must equal the in-process Poincare count: f2_homology of each grading's serial complex.
     grid = staircase_grid(5)
     graph, assemble_key = whole_knot_graph(grid, grading_histogram_reference(grid), backend=backend)
     report = Scheduler(detect_machine()).run(graph)

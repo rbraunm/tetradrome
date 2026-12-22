@@ -1,26 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The knot Floer complex over R = F2[U, V]/(UV) and the invariants read from it
-(arXiv:1707.00597, sections 1, 8.2 and 11).
-
-The complex is free over R on generators graded by (Maslov, Alexander). A term of the
-differential from g to h has coefficient 1, U^u or V^v. A U^u arrow is horizontal: A(h) = A(g)
-+ u and M(h) = M(g) - 1 + 2u. A V^v arrow is vertical: A(h) = A(g) - v and M(h) = M(g) - 1. A
-unit arrow keeps A and lowers M by one; it is both. ``from_type_d`` pairs the curved type D
-structure above the global minimum with the terminal module of section 8.2: U_s becomes U on
-the strand s that points up just above the global minimum and V on the other.
-
-tau and nu are the least s at which H_0 of the vertical subcomplex F_s = {A <= s},
-respectively of A-hat_s = C{max(i, j - s) = 0}, maps onto H_0 of the vertical complex, which is
-HF-hat of the three-sphere (Ozsvath and Szabo, "Knot Floer homology and the four-ball genus" and
-"Knot Floer homology and rational surgeries"). Only horizontal and vertical arrows reach A-hat_s,
-so it is the complex on all the generators with the unit arrows, the U arrows from A >= s and
-the V arrows from A <= s, in which g stands for U^{A(g) - s} g or V^{s - A(g)} g. The paper's own
-definitions (Definitions 1.5, 1.6 and 11.5) read the same groups from the horizontal complex
-and the largest s; for a knot the symmetry exchanging U and V and negating A makes the two
-equal, and both are computed and must agree. epsilon is (11.2), (tau - nu) - (tau' - nu'),
-primed on the dual complex Hom(C, R), which is the mirror's (Proposition 10.3).
-"""
+"""The knot Floer complex over F2[U, V]/(UV) (arXiv:1707.00597) and what it determines."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -52,9 +32,7 @@ def _reduced(columns) -> dict:
 
 
 class _Localized:
-    """C with one of U, V set to 0 and the other to 1: the F2 complex on the generators with the
-    arrows whose coefficient ``keep`` admits, graded by ``degree``. Its homology must be F2 in
-    degree 0, HF-hat of the three-sphere (Proposition 1.4)."""
+    """C with one of U, V set to 0 and the other to 1; its homology must be F2 in degree 0."""
 
     def __init__(self, complex_: KnotComplex, keep, degree):
         self.degree = [degree(maslov, alexander) for maslov, alexander in complex_.gradings]
@@ -92,8 +70,7 @@ def _first(levels, good) -> int:
 
 
 def _reaches(sources: list, out, rows: dict, image_of, target: _Localized) -> bool:
-    """Whether some cycle on ``sources``, whose differentials ``out`` land in ``rows``, maps by
-    ``image_of`` to a cycle of ``target`` in degree 0 that is not a boundary."""
+    """Whether a cycle on ``sources`` maps to a degree-0 cycle of ``target`` that bounds nothing."""
     columns = []
     for source in sources:
         if any(t not in rows for t in out(source)):
@@ -115,8 +92,7 @@ def _reaches(sources: list, out, rows: dict, image_of, target: _Localized) -> bo
 
 @dataclass(frozen=True)
 class KnotComplex:
-    """``gradings[g]`` is ``(maslov, alexander)``; ``arrows`` holds the terms of the
-    differential as ``(source, target, u, v)``, the coefficient U^u V^v with u v = 0."""
+    """Generators graded (maslov, alexander) and arrows ``(source, target, u, v)`` with u v = 0."""
 
     gradings: tuple
     arrows: tuple
@@ -238,9 +214,7 @@ class KnotComplex:
         return least, -largest
 
     def _reaches_at(self, level: int, from_below: bool) -> bool:
-        """Whether H_0 of A-hat at ``level`` maps onto HF-hat: into the vertical complex by
-        dropping the generators above ``level``, or into the horizontal one by dropping those
-        below."""
+        """Whether H_0 of A-hat at ``level`` maps onto HF-hat."""
         out = defaultdict(list)
         for source, target, u, v in self.arrows:
             alexander = self.gradings[source][1]
@@ -265,7 +239,7 @@ class KnotComplex:
         return least, -largest
 
     def tau(self) -> int:
-        """Ozsvath and Szabo's tau."""
+        """tau, by two definitions that must agree."""
         value, paper = self._tau_pair()
         if value != paper:
             raise TetradromeError(f"tau is {value} from the vertical complex and {paper} from "
@@ -273,7 +247,7 @@ class KnotComplex:
         return value
 
     def nu(self) -> int:
-        """Ozsvath and Szabo's nu."""
+        """nu, by two definitions that must agree."""
         value, paper = self._nu_pair()
         if value != paper:
             raise TetradromeError(f"nu is {value} from the vertical complex and {paper} from "

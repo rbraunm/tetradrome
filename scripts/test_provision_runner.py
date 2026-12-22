@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the sizing half of scripts/provision_runner.py: reading a node's layout and choosing
-the container's CPUs. These are pure functions over the text a node reports, so they run anywhere.
-
-    python -m pytest scripts/test_provision_runner.py -q
-"""
 import os
 import sys
 
@@ -15,8 +10,7 @@ import provision_runner as pr  # noqa: E402
 
 
 def two_socket_probe(cores_per_socket: int) -> str:
-    """Probe output for a 2-socket hyperthreaded node numbered the way Linux numbers a Dell
-    R730: node 0 holds the even CPUs, node 1 the odd ones, and CPU n's sibling is n + (all cores)."""
+    """A two-socket node numbered as Linux numbers it: even CPUs on node 0, siblings half-way up."""
     cores = 2 * cores_per_socket
     lines = [
         "node 0 " + ",".join(str(cpu) for cpu in range(0, 2 * cores, 2)),

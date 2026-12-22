@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The benchmark: it measures every kind of job compute() runs, once, and says when it does."""
 import logging
 
 import pytest
@@ -8,8 +7,7 @@ import pytest
 from tetradrome import calibrate
 from tetradrome.scheduler import Calibration, Placement, calibration_store, detect_machine
 
-# Every kind of job the engines build for compute(). A new kind belongs here and in its engine's
-# benchmark(), or its first runs are placed without a figure.
+# A kind missing here runs without a figure.
 _KINDS = [
     "f2.reduce.bitint",
     "floer.generation_merge",
@@ -67,7 +65,6 @@ def test_first_use_measures_each_worker_placement(first_use):
     _, _, figures, _ = first_use
     assert [entry["placement"] for entry in figures["overheads"]] == ["CPU_PINNED", "CPU_UNPINNED"]
     assert all(entry["seconds"] > 0 for entry in figures["overheads"])
-    # The scheduler's part of a hand-over is less than the wait for the worker's answer.
     assert all(0 < entry["scheduler_seconds"] < entry["seconds"] for entry in figures["overheads"])
 
 
@@ -90,7 +87,6 @@ def test_fit_that_would_go_negative_falls_back_to_the_overall_rate():
 def test_first_use_measures_starting_a_worker_apart_from_dispatching_to_one(first_use):
     _, _, figures, _ = first_use
     assert sorted(figures["worker"]) == ["context_vram", "ram_baseline", "start_seconds"]
-    # Starting a process costs more than handing a job to one that is waiting.
     assert figures["worker"]["start_seconds"] > figures["overheads"][0]["seconds"]
 
 

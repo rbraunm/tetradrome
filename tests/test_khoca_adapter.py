@@ -1,15 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tier-0+ checks for the Khoca validator (unreduced Khovanov over F2 and Q).
-
-Real ``khoca`` calls here; the file skips only if the module is not importable. The
-convention claim these lock (verified empirically on the chiral sweep before wiring):
-khoca's quantum grading is negated relative to canonical, so (h, q) -> (h, -q) lands on
-native's values exactly, while direct and full mirror do not. The sweep includes chiral
-knots, so a missed transform cannot pass. Each field ring is computed natively, so F2 is
-not a UCT derivation from an integral run -- unlike the KnotJob path.
-"""
 import pytest
 
 khoca = pytest.importorskip("khoca", reason="khoca module not installed")
@@ -44,8 +35,7 @@ def test_khoca_matches_native_canonical(name, invariant):
 
 
 def test_anchor_values_for_a_chiral_knot():
-    """Right-handed trefoil, both rings, pinned exactly. F2 carries two more classes
-    than Q -- the order-2 torsion showing up natively rather than through UCT."""
+    """Right-handed trefoil, both rings, pinned exactly."""
     knot = knots.from_name("3_1")
     validator = KhocaValidator()
     rational = validator.known_value(knot, "rational_khovanov_homology")
@@ -60,8 +50,6 @@ def test_anchor_values_for_a_chiral_knot():
 
 
 def test_q_negation_is_the_only_transform_that_lands():
-    """The wiring claim itself: direct and full mirror must both fail, or the adapter
-    would be applying a transform that merely happens to work on one symmetric knot."""
     knot = knots.from_name("3_1")
     native = invariants.compute(knot, "rational_khovanov_homology", validate="off").value
     rows = raw_khoca(knot, 1)[1]
@@ -82,8 +70,6 @@ def test_uncovered_invariant_and_pdless_knot_return_none():
 
 
 def test_torsion_row_from_a_field_ring_fails_loud():
-    """A field coefficient ring cannot produce torsion; if khoca ever emits one the
-    adapter must raise rather than silently dropping the row."""
     with pytest.raises(ValueError, match="torsion row"):
         _unreduced_groups([[], [[0, -1, 2, 1]]], 2)
 

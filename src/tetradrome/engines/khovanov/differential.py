@@ -1,34 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The Khovanov differential, assembled into one complex per quantum grading.
-
-Each edge of the cube flips a single crossing 0 -> 1, which (compared as partitions of
-the arc labels) either merges two circles into one or splits one into two. The induced
-map is the Frobenius algebra V = F[x]/(x^2) acting on the involved circles and the
-identity elsewhere:
-
-    m :  + (x) + -> + ,   + (x) - -> - ,   - (x) + -> - ,   - (x) - -> 0
-    D :  +      -> + (x) - + - (x) + ,      -      -> - (x) -
-
-(+ is the unit 1 of quantum degree +1, - is x of quantum degree -1.)
-
-Two lanes share this construction. Over F2 the cube edge signs vanish, so the
-differential is the plain F2 sum of these maps -- the fast lane, `khovanov_complexes`.
-Over Q the edges carry the standard sign assignment
-
-    sign(flip crossing c at state s) = (-1)^(number of 1-bits of s before position c),
-
-which makes every cube square anticommute (the unsigned squares commute by the Frobenius
-relations), hence d^2 = 0 over Z -- the rational lane, `khovanov_complexes_q`, needed by
-Lee / Rasmussen. The two agree mod 2 by construction.
-
-The differential preserves the quantum grading j and raises the homological grading i by
-1, so the complex splits as a direct sum over j of cochain complexes in i. Both lanes
-perform that split and return one complex per j for the back end to reduce;
-verify_d_squared() on each is the correctness check on the whole construction (and, over
-Q, on the sign assignment specifically).
-"""
+"""The Khovanov differential, assembled into one complex per quantum grading."""
 from __future__ import annotations
 
 import itertools
@@ -56,19 +29,11 @@ def _comultiply(s: int) -> tuple[tuple[int, int], ...]:
 
 
 def _edge_sign(state, c: int) -> int:
-    """Standard cube sign for flipping crossing c at `state`: (-1)^(1-bits before c)."""
     return -1 if (sum(state[:c]) & 1) else 1
 
 
 def _edge_targets(state, labeling, resolved, *, multiply=_multiply, comultiply=_comultiply):
-    """Apply the differential along every 0 -> 1 edge from `state`.
-
-    `labeling` maps each circle of `state` (a frozenset of arcs) to its sign; `resolved`
-    maps a state to its tuple of circles. `multiply` / `comultiply` are the Frobenius
-    maps (Khovanov by default; Lee passes its deformed pair). Yields (crossing, state',
-    labeling') for each target generator; the crossing is the flipped coordinate, so the
-    caller can sign it.
-    """
+    """Apply the differential along every 0 -> 1 edge from `state`."""
     n = len(state)
     A = set(resolved[state])
     for c in range(n):
@@ -79,14 +44,14 @@ def _edge_targets(state, labeling, resolved, *, multiply=_multiply, comultiply=_
         spectators = A & B
         a_only, b_only = A - B, B - A
         carried = {circ: labeling[circ] for circ in spectators}
-        if len(B) == len(A) - 1:                 # merge: two circles -> one
+        if len(B) == len(A) - 1:
             c1, c2 = tuple(a_only)
             (merged,) = tuple(b_only)
             label = multiply(labeling[c1], labeling[c2])
-            if label is None:                    # x . x = 0 (Khovanov), edge drops
+            if label is None:
                 continue
             yield c, s2, {**carried, merged: label}
-        elif len(B) == len(A) + 1:               # split: one circle -> two
+        elif len(B) == len(A) + 1:
             (split,) = tuple(a_only)
             c1, c2 = tuple(b_only)
             for l1, l2 in comultiply(labeling[split]):
@@ -99,12 +64,7 @@ def _edge_targets(state, labeling, resolved, *, multiply=_multiply, comultiply=_
 
 
 def _enumerate_generators(pd: PDCode):
-    """Enumerate the enhanced-state generators with their bigradings -- shared by the
-    Khovanov (split by (i, j)) and Lee (graded by i alone) front ends. Returns
-    (resolved, gens), where resolved maps a state to its circles and gens is a list of
-    (i, j, state, labeling, key): labeling is {circle: sign} and key is the canonical
-    hashable identity (state, frozenset(labeling.items())).
-    """
+    """``(resolved, gens)``: circles by state, and (i, j, state, labeling, key) per generator."""
     if not pd:
         raise ValueError(
             "Khovanov cube on an empty diagram. The crossingless unknot is handled at "
@@ -125,12 +85,7 @@ def _enumerate_generators(pd: PDCode):
 
 
 def _raw_differential(pd: PDCode):
-    """Shared scaffolding for both Khovanov lanes: index the enhanced generators by
-    (i, j), then for each generator collect its differential targets as (target_index,
-    crossing) pairs. The crossing lets the rational lane sign each contribution; the F2
-    lane ignores it. Returns (by_grading, raw), where by_grading[(i,j)] lists the
-    generator keys in index order and raw[key] is the list of (target_index, crossing).
-    """
+    """Generators by (i, j), and each one's targets as (target_index, crossing) pairs."""
     resolved, gens = _enumerate_generators(pd)
     by_grading: dict[tuple[int, int], list] = {}
     index: dict[tuple, tuple[int, int, int]] = {}
@@ -162,9 +117,7 @@ def _quantum_gradings(by_grading) -> list[int]:
 
 
 def khovanov_complexes(pd: PDCode) -> dict[int, GradedComplex]:
-    """The Khovanov cochain complex over F2 (the fast lane), one GradedComplex per
-    quantum grading. Edge signs vanish mod 2, so a column is the parity of its targets.
-    """
+    """The Khovanov complex over F2, by quantum grading."""
     by_grading, raw = _raw_differential(pd)
     complexes: dict[int, GradedComplex] = {}
     for j in _quantum_gradings(by_grading):
@@ -176,7 +129,7 @@ def khovanov_complexes(pd: PDCode) -> dict[int, GradedComplex]:
             for key in by_grading[(i, j)]:
                 acc: set[int] = set()
                 for idx2, _c in raw[key]:
-                    acc ^= {idx2}                # F2: equal targets cancel in pairs
+                    acc ^= {idx2}
                 columns.append(frozenset(acc))
             maps[i] = columns
         complexes[j] = GradedComplex(dims, maps)
@@ -184,10 +137,7 @@ def khovanov_complexes(pd: PDCode) -> dict[int, GradedComplex]:
 
 
 def khovanov_complexes_q(pd: PDCode) -> dict[int, RationalComplex]:
-    """The Khovanov cochain complex over Q (the rational lane), one RationalComplex per
-    quantum grading. Each target is weighted by the standard cube edge sign, so a column
-    is the signed sum of its targets; d^2 = 0 over Q certifies the sign assignment.
-    """
+    """The Khovanov complex over Q, by quantum grading."""
     by_grading, raw = _raw_differential(pd)
     complexes: dict[int, RationalComplex] = {}
     for j in _quantum_gradings(by_grading):

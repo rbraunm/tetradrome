@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The Sage validator: verified transforms, wired, CT 250-installed only.
-
-The sandbox-runnable half pins the transcription (every verdict label resolves to a
-real transform), the contract, and the sage-less host's honest states. The
-sage-required half runs wherever sage is installed (CT 250): regression pins for the
-verified transforms against native, and the end-to-end strict signature result the
-whole sage arc existed to unlock.
-"""
 import shutil
 
 import pytest
@@ -20,14 +12,12 @@ from tetradrome.backends.sage_adapter import SageValidator
 SAGE_PRESENT = shutil.which("sage") is not None
 
 
-# --- sandbox-runnable: transcription, contract, and sage-less states ---
-
 def test_verdicts_are_transcribed_and_resolve_to_transforms():
     verdicts = sage_adapter._VERIFIED_VERDICTS
     assert set(verdicts) == sage_adapter._COVERED
     for invariant, label in verdicts.items():
         assert (invariant, label) in sage_adapter._TRANSFORMS
-    # The CT 250 probe's verdicts, verbatim (2026-08-17, SageMath version 9.5).
+    # SageMath 9.5, from scripts/verify_sage_conventions.py.
     assert verdicts["signature"] == "NEGATED"
     assert verdicts["jones_polynomial"] == "NEGATED_EXPONENTS"
     assert verdicts["determinant"] == "DIRECT"
@@ -54,7 +44,7 @@ def test_contract_shape():
 def test_uncovered_invariant_and_pdless_knot_return_none():
     validator = SageValidator()
     assert validator.known_value(knots.from_name("3_1"), "three_genus") is None
-    braid_only = knots.from_braid([1, 1, 1])  # no PD diagram
+    braid_only = knots.from_braid([1, 1, 1])
     assert validator.known_value(braid_only, "signature") is None
 
 
@@ -75,15 +65,13 @@ def test_sageless_host_states():
     assert validator.version_info() == {"sage": "absent"}
 
 
-# --- sage-required (CT 250): verified transforms against native, end to end ---
-
 CLASSICAL = ["signature", "determinant", "alexander_polynomial", "jones_polynomial"]
 
 pytestmark_sage = pytest.mark.skipif(not SAGE_PRESENT, reason="sage not installed")
 
 
 @pytestmark_sage
-@pytest.mark.parametrize("name", ["3_1", "4_1"])  # chiral + amphichiral
+@pytest.mark.parametrize("name", ["3_1", "4_1"])
 @pytest.mark.parametrize("invariant", CLASSICAL)
 def test_sage_matches_native_canonical_classical(name, invariant):
     knot = knots.from_name(name)
@@ -96,7 +84,7 @@ def test_sage_matches_native_canonical_classical(name, invariant):
     "invariant", ["rational_khovanov_homology", "khovanov_homology"]
 )
 def test_sage_matches_native_canonical_khovanov(invariant):
-    knot = knots.from_name("3_1")  # chiral: a missing mirror cannot pass
+    knot = knots.from_name("3_1")
     native = invariants.compute(knot, invariant, validate="off").value
     assert SageValidator().known_value(knot, invariant) == native
 

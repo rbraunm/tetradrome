@@ -1,15 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The global minimum: the terminal module paired with the type D structure above it
-(arXiv:1603.06559, sections 9.4 and 11.2).
-
-Above the global minimum the algebra is B(2, 1, S). The associated graded terminal module has
-generators X over the idempotent {1} and Y over the other, and only idempotents act on it, so
-its box tensor product with a type D structure is the complex on X (x) y with differential the
-arrows whose coefficient is the identity. That complex is C-hat of the diagram; its generators
-carry the (Maslov, Alexander) bigrading of the type D structure. Every type D structure here
-avoids positions 0 and 2, so only X appears.
-"""
+"""The terminal module at the global minimum (arXiv:1603.06559, sections 9.4 and 11.2)."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -22,8 +13,7 @@ _ONE = 1 << 1
 
 
 def hat_complexes(typed: TypeD) -> dict:
-    """C-hat split by Alexander grading: ``{alexander: GradedComplex}``, the complex's degree
-    being minus the Maslov grading so that its differential raises it."""
+    """C-hat as ``{alexander: GradedComplex}``, graded by minus Maslov."""
     algebra = typed.algebra
     if algebra.strands != 2 or algebra.occupied != 1:
         raise TetradromeError(f"the terminal module pairs with B(2, 1, S), not {algebra}.")

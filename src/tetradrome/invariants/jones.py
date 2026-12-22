@@ -1,25 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The Jones polynomial, via the Kauffman bracket over the resolution cube.
-
-State sum: <L> = sum over states s of  A^(a(s)-b(s)) * delta^(|s|-1),  where a/b are
-the counts of A-/B-smoothings, |s| the number of circles, and delta = -A^2 - A^-2.
-Then V_L(t) = (-A^3)^(-w) <L> with A = t^(1/4), where w is the writhe.
-
-Conventions (A-smoothing, substitution direction, writhe sign) are pinned to KnotInfo
-empirically: this reproduces KnotInfo's Jones polynomial -- chirality included -- for
-every knot through 11 crossings.
-
-The polynomial is returned canonically as `(low_exponent, coeffs)` with coeffs the
-integer coefficients ascending from t^low_exponent and no leading/trailing zeros. The
-Jones polynomial is a genuine invariant (V(unknot) = 1), so there is no unit ambiguity
-to normalize away -- the representation is exact.
-
-This computation is exponential in the crossing number (the cube has 2^n states); it
-is the Phase 0 warm-up that exercises the cube skeleton, validated on small knots, not
-a large-knot engine.
-"""
+"""The Jones polynomial, via the Kauffman bracket over the resolution cube."""
 from __future__ import annotations
 
 from ..diagrams import seifert_structure
@@ -63,7 +45,7 @@ def _pow(p: _ALaurent, k: int) -> _ALaurent:
 
 
 def kauffman_bracket(pd: PDCode) -> _ALaurent:
-    """The (unnormalized-by-writhe) Kauffman bracket as a Laurent polynomial in A."""
+    """The Kauffman bracket as a Laurent polynomial in A."""
     if not pd:
         raise ValueError(
             "kauffman_bracket: empty diagram. The crossingless unknot has no arcs, so "
@@ -74,15 +56,14 @@ def kauffman_bracket(pd: PDCode) -> _ALaurent:
     total: _ALaurent = {}
     for state in cube.states(n):
         circles = cube.circle_count(pd, state)
-        b = sum(state)              # number of B-smoothings
-        sigma = (n - b) - b         # a - b
+        b = sum(state)
+        sigma = (n - b) - b
         total = _add(total, _mul({sigma: 1}, _pow(_DELTA, circles - 1)))
     return total
 
 
 def canonical_laurent(low: int, coeffs) -> tuple[int, tuple[int, ...]]:
-    """Strip leading/trailing zeros from `coeffs` (ascending from t^low), adjusting
-    `low`. Returns (low, coeffs); the zero polynomial returns (0, ())."""
+    """Strip leading/trailing zeros from `coeffs` (ascending from t^low), adjusting `low`."""
     c = [int(x) for x in coeffs]
     i = 0
     while i < len(c) and c[i] == 0:
@@ -96,24 +77,20 @@ def canonical_laurent(low: int, coeffs) -> tuple[int, tuple[int, ...]]:
 
 def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
     """Jones polynomial of the knot given by `pd`, as (low_exponent, coeffs) in t."""
-    # The crossingless unknot: V = 1. The one sanctioned special case -- its PD is
-    # empty, so the cube/bracket path (which needs circles >= 1) can't express it;
-    # like every link library, we short-circuit it here, not in the kernel.
+    # The unknot's PD is empty, which the cube cannot express.
     if not pd:
         return (0, (1,))
 
     bracket = kauffman_bracket(pd)
     w = seifert_structure(pd).writhe
 
-    # f = (-A^3)^(-w) <L> = (-1)^w * A^(-3w) * <L>.
     sign = -1 if w % 2 else 1
     f: _ALaurent = {}
     for a_exp, coeff in bracket.items():
         e = a_exp - 3 * w
         f[e] = f.get(e, 0) + sign * coeff
 
-    # Substitute A = t^(1/4): A^e -> t^(e/4). For a knot every exponent is a multiple
-    # of 4 (integer t-powers); anything else means a non-knot input or a bug.
+    # A = t^(1/4). For a knot every exponent is a multiple of 4.
     by_t: dict[int, int] = {}
     for a_exp, coeff in f.items():
         if a_exp % 4 != 0:

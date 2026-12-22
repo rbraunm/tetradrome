@@ -1,31 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The DA bimodules P^i and N^i of a crossing (arXiv:1603.06559, sections 5.2 to 5.6).
-
-The crossing is between strands s and s + 1, the paper's i and i + 1, so its middle position is
-s + 1. The input algebra is the upper slice's; the output's upward set swaps the two strands.
-P^i is the crossing that is positive when both strands point up (the braid orientation).
-
-P^i's operations come from the local model by Definitions 5.7 and 5.12: an input is replaced by
-its type ``type_of``, the local terms are looked up, and each local term ``(word, kind)`` gives
-the global element b running from the source's left idempotent to the target's, whose weight is
-fixed by (5.10); it is kept when b exists and its type is the local word. C's off the two
-strands pass through. N^i is the opposite bimodule: delta^1 of N^i on Y with inputs
-o(a_l), ..., o(a_1) holds o(b) (x) X exactly when delta^1 of P^i on X with inputs a_1, ..., a_l
-holds b (x) Y. Its gradings are the negatives of P^i's.
-
-Generator gradings: the Alexander grading is (5.13) with the output's upward set. The Maslov
-grading is -sign on the quadrant between the two outgoing ends and 0 on the other three, sign
-being the crossing's sign as a knot crossing; this is (5.2) with the zero chosen as Figure 2
-does, so that a state's grading is the sum of the local contributions of its quadrants.
-
-Over a curved algebra (arXiv:1707.00597, sections 3.2 and 13) the output matching is the input's
-with the two strands exchanged, and the operations are those above on C-free inputs, which are
-the gamma operations of the paper's (13.1), except that when the two strands are not matched
-to each other gamma_0 of S gains U_beta R_i (x) W + U_alpha L_{i+1} (x) E: the C-free parts of
-delta^1_2(S, C_{i+1, beta}) and delta^1_2(S, C_{i, alpha}) in (3.11). N^i reverses them with
-the rest.
-"""
+"""The DA bimodules P^i and N^i of a crossing (arXiv:1603.06559, sections 5.2 to 5.6)."""
 from __future__ import annotations
 
 from ...errors import TetradromeError
@@ -105,8 +80,6 @@ class CrossingBimodule:
             return True
         if len(inputs) > 1 or (generator.kind == "S") != self.positive:
             return False
-        # Every input pair of the list of section 5.1 moves or carries U's on the two strands in
-        # each input, beyond powers of U1 U2 and the C's.
         word = self.type_of(inputs[0])
         return word.letters != "1" or word.u1 != word.u2
 
@@ -131,8 +104,7 @@ class CrossingBimodule:
         return terms
 
     def type_of(self, element: Element) -> Word:
-        """The type t(a) of section 5.2 extended to C's (section 5.4): what a looks like near the
-        crossing."""
+        """The type t(a) of sections 5.2 and 5.4: what a looks like near the crossing."""
         found = self._types.get(element)
         if found is not None:
             return found
@@ -155,8 +127,7 @@ class CrossingBimodule:
         return found
 
     def _positive(self, generator: Generator, inputs: tuple, only: str | None) -> set:
-        """delta^1 of P^i on ``generator`` with ``inputs``; with ``only``, just the terms ending
-        at generators of that kind."""
+        """delta^1 of P^i; with ``only``, the terms ending at that kind of generator."""
         if not inputs and generator.kind == "S" and self._south_moves is not None:
             return self._curved_south(generator, only)
         local = local_delta(generator.kind, tuple(self.type_of(a) for a in inputs))
@@ -174,7 +145,7 @@ class CrossingBimodule:
                 return set()
             outside |= through
             weights += a.weights
-        # The strand at the left above leaves at the right below, and the other way round.
+        # The strand at the left above leaves at the right below.
         first = weights >> shift & FIELD_MASK
         second = weights >> shift + FIELD & FIELD_MASK
         rest = weights & ~self._pair_fields
@@ -200,8 +171,7 @@ class CrossingBimodule:
         return terms
 
     def _curved_south(self, generator: Generator, only: str | None) -> set:
-        """gamma_0 of S when the crossing's strands are not matched: U_beta R_i (x) W +
-        U_alpha L_{i+1} (x) E, alpha and beta the strands matched to i and i + 1 above."""
+        """gamma_0 of S when the crossing's strands are not matched."""
         targets = {target.kind: target for target in self.generators(generator.right)}
         terms: set = set()
         for kind, weights in self._south_moves:

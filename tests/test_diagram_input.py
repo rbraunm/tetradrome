@@ -12,7 +12,7 @@ from tetradrome.errors import UnknownKnot
     [
         ("3_1", "3_1", 3),
         ("4_1", "4_1", 4),
-        ("K11n34", "11n_34", 11),  # Spherogram-style name normalizes to KnotInfo's
+        ("K11n34", "11n_34", 11),
         ("11n34", "11n_34", 11),
     ],
 )

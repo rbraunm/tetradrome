@@ -1,13 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Integration tests for tools/generate_benchmarks.py git-safety.
-
-Each test stands up a throwaway bare "origin" and one or two working clones (no network), points
-the script's git() at a working clone by setting REPO_ROOT, and drives the real sync / push
-helpers through the cases the artifact push actually hits: up to date, behind, diverged, remote
-branch absent, a push race, and a conflicting race. git is the only dependency.
-"""
 import os
 import subprocess
 import sys
@@ -33,7 +26,6 @@ def commit_file(repo, name, content, message):
 
 
 def make_origin_and_clone(tmp):
-    """A bare origin holding branches main and claude, plus a working clone checked out on claude."""
     origin = os.path.join(tmp, "origin.git")
     run(tmp, "git", "init", "--bare", origin)
     work = os.path.join(tmp, "work")
@@ -91,12 +83,10 @@ def test_sync_behind_fast_forwards():
 def test_sync_diverged_rebases():
     with tempfile.TemporaryDirectory() as tmp:
         origin, work = make_origin_and_clone(tmp)
-        commit_file(work, "local.txt", "L\n", "local unpushed work")     # local ahead by 1
-        clone_and_advance(tmp, origin, "claude", "remote.txt", "R\n")    # origin ahead by 1
+        commit_file(work, "local.txt", "L\n", "local unpushed work")
+        clone_and_advance(tmp, origin, "claude", "remote.txt", "R\n")
         gb.REPO_ROOT = work
         gb.sync_with_remote("claude")
-        # our unpushed commit is replayed on top of origin's tip: both files present, origin is
-        # now an ancestor of HEAD, and HEAD is one commit ahead of origin.
         assert os.path.exists(os.path.join(work, "local.txt"))
         assert os.path.exists(os.path.join(work, "remote.txt"))
         assert is_ancestor(work, "origin/claude", "HEAD")
@@ -106,34 +96,33 @@ def test_sync_diverged_rebases():
 def test_sync_absent_remote_branch_is_skipped():
     with tempfile.TemporaryDirectory() as tmp:
         _origin, work = make_origin_and_clone(tmp)
-        run(work, "git", "checkout", "-b", "feature-x")                  # never pushed
+        run(work, "git", "checkout", "-b", "feature-x")
         before = out(work, "git", "rev-parse", "HEAD")
         gb.REPO_ROOT = work
-        gb.sync_with_remote("feature-x")                                 # must not raise
+        gb.sync_with_remote("feature-x")
         assert out(work, "git", "rev-parse", "HEAD") == before
 
 
 def test_push_with_resync_retries_on_race():
     with tempfile.TemporaryDirectory() as tmp:
         origin, work = make_origin_and_clone(tmp)
-        commit_file(work, "artifact.txt", "A\n", "artifact")             # our commit to push
-        clone_and_advance(tmp, origin, "claude", "other.txt", "O\n")     # origin raced ahead
+        commit_file(work, "artifact.txt", "A\n", "artifact")
+        clone_and_advance(tmp, origin, "claude", "other.txt", "O\n")
         gb.REPO_ROOT = work
         assert gb._push_with_resync("claude") is True
         head = out(work, "git", "rev-parse", "HEAD")
-        assert remote_sha(work, "claude") == head                        # push landed (ff)
+        assert remote_sha(work, "claude") == head
         assert os.path.exists(os.path.join(work, "artifact.txt"))
-        assert os.path.exists(os.path.join(work, "other.txt"))           # rebased onto the race
+        assert os.path.exists(os.path.join(work, "other.txt"))
 
 
 def test_push_with_resync_returns_false_on_conflicting_race():
     with tempfile.TemporaryDirectory() as tmp:
         origin, work = make_origin_and_clone(tmp)
         commit_file(work, "artifact.txt", "ours\n", "artifact ours")
-        clone_and_advance(tmp, origin, "claude", "artifact.txt", "theirs\n")   # same file, conflict
+        clone_and_advance(tmp, origin, "claude", "artifact.txt", "theirs\n")
         gb.REPO_ROOT = work
         assert gb._push_with_resync("claude") is False
-        # rebase aborted: our commit is intact and unpushed, working tree not left mid-rebase.
         with open(os.path.join(work, "artifact.txt")) as handle:
             assert handle.read() == "ours\n"
         assert not os.path.isdir(os.path.join(work, ".git", "rebase-merge"))

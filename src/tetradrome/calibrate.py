@@ -1,24 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Measure this machine once, so every later calculation starts out knowing what its jobs cost.
-
-    python -m tetradrome.calibrate
-
-The benchmark runs each engine's small representative calculations and records, for this machine
-and this software:
-
-- what every kind of job costs: a fixed part per job and seconds per cost unit;
-- how much slower each kind runs when two jobs share a physical core's two hyperthreads, which
-  decides whether the scheduler uses a core's second thread for that kind;
-- what each worker placement costs to dispatch to a waiting worker, how much of that is the
-  scheduler's own time, and what starting a worker adds;
-- what a fresh worker holds before it does any work (its RAM baseline and a GPU context's VRAM).
-
-The figures are kept by ``scheduler.calibration_store`` and are measured again only when the
-machine's processors or GPUs change, when the code or its numerical libraries change, or when this
-command is run. The first calculation on a machine with no current figures runs the benchmark
-itself, and says so.
-"""
+"""Measures what each kind of job costs on this machine: ``python -m tetradrome.calibrate``."""
 from __future__ import annotations
 
 import importlib
@@ -50,8 +32,7 @@ _DISPATCH_SAMPLES = 8
 _HANDOVER_JOBS = 64
 # Other work on the machine can only slow a pass down, so the fastest of a few is the estimate.
 _PASSES = 3
-# A shared-core measurement repeats its job until it has run about this long, so that two workers
-# released together stay on the core together.
+# Long enough that two workers released together stay on the core together.
 _SHARED_SECONDS = 0.25
 _SHARED_REPEATS_MOST = 10000
 
@@ -61,25 +42,21 @@ def _nothing(inputs, deps):
 
 
 def _engines():
-    """Each engine's ``benchmark(run)``: it runs that engine's representative calculations by
-    calling ``run(graph, key)``, which returns the result stored under ``key``."""
-    # By module path: the invariants package exports a function named like its compute module.
+    """Each engine's ``benchmark(run)``, which calls ``run(graph, key)`` for its calculations."""
+    # By module path: the invariants package exports a function with its compute module's name.
     return tuple(importlib.import_module(module).benchmark
                  for module in ("tetradrome.invariants.compute",
                                 "tetradrome.engines.floer.scheduling"))
 
 
 def fit(points) -> tuple:
-    """``(fixed, per_unit)`` seconds for one kind from its jobs' ``(cost, seconds)``: the line
-    that predicts each job's time with the least relative error, so small jobs count as much as
-    large ones. A kind whose jobs are all one size, or whose line would give a negative part, is
-    given no fixed part and its total seconds over its total cost."""
+    """``(fixed, per_unit)`` seconds of least relative error over ``(cost, seconds)`` pairs."""
     weight = [1.0 / max(seconds, 1e-9) ** 2 for _, seconds in points]
     total = sum(weight)
     cost_sum = sum(w * cost for w, (cost, _) in zip(weight, points))
     time_sum = sum(w * seconds for w, (_, seconds) in zip(weight, points))
     spread = total * sum(w * cost * cost for w, (cost, _) in zip(weight, points)) - cost_sum ** 2
-    if spread > 1e-9 * cost_sum ** 2:           # the jobs are not all one size
+    if spread > 1e-9 * cost_sum ** 2:
         per_unit = (total * sum(w * cost * seconds for w, (cost, seconds) in zip(weight, points))
                     - cost_sum * time_sum) / spread
         fixed = (time_sum - per_unit * cost_sum) / total
@@ -89,10 +66,8 @@ def fit(points) -> tuple:
 
 
 def _work_rates(machine, worker, pool) -> dict:
-    """``(fixed, per_unit)`` seconds of every kind the engines' benchmarks run through the
-    scheduler on ``machine``, fitted to each job's fastest time over ``_PASSES``. A Scheduler
-    with nothing measured gives every job a physical core of its own."""
-    fastest: dict = defaultdict(dict)       # kind -> {(which graph, job key): (cost, seconds)}
+    """``(fixed, per_unit)`` seconds of every kind, from each job's fastest time."""
+    fastest: dict = defaultdict(dict)
     for _ in range(_PASSES):
         graphs = iter(range(10 ** 9))
 
@@ -117,9 +92,7 @@ def _work_rates(machine, worker, pool) -> dict:
 
 
 def _samples() -> dict:
-    """For each kind, the costliest of its jobs in the engines' benchmark calculations, as
-    ``(cost, run, inputs, deps)``. Found by running those calculations in this process, each job
-    after the ones it depends on."""
+    """The costliest benchmark job of each kind, as ``(cost, run, inputs, deps)``."""
     samples: dict = {}
 
     def run(graph, key):
@@ -152,8 +125,7 @@ def _repeat_main(run, inputs, deps, cpu, repeats, barrier, done):
 
 
 def _seconds_on(cpus, run, inputs, deps, repeats) -> float:
-    """Mean seconds per repeat of one job when a worker pinned to each of ``cpus`` runs it
-    ``repeats`` times, all released together."""
+    """Mean seconds of a job when workers pinned to each of ``cpus`` run it together."""
     context = _start_context()
     barrier = context.Barrier(len(cpus))
     done = context.Queue()
@@ -174,10 +146,7 @@ def _seconds_on(cpus, run, inputs, deps, repeats) -> float:
 
 
 def _sibling_factors(machine, rates) -> list:
-    """For each kind, its time with a physical core's two threads both running it, over its time
-    with the core to itself. Both are measured on one core while the rest of the machine is idle,
-    since a processor runs each core faster the fewer of them are working. Empty when no core here
-    has two threads the scheduler may use."""
+    """Per kind, its time with both threads of a core running it over its time alone."""
     pair = next((sorted(core)[:2] for node in machine.nodes for core in node.physical_cores
                  if len(core) >= 2), None)
     if pair is None:
@@ -194,10 +163,7 @@ def _sibling_factors(machine, rates) -> list:
 
 
 def _dispatch_seconds(machine, placement, worker) -> tuple:
-    """``(start, dispatch)`` for ``placement``: the seconds that starting a worker adds to a
-    job's dispatch when none is waiting, and the median seconds to hand a job with nothing to do
-    to a waiting worker and reap it. From one run of such jobs in a chain: the first starts the
-    worker and the rest reuse it."""
+    """``(start, dispatch)``: seconds to start a worker, and to hand a waiting one a job."""
     jobs = [Job(key=("dispatch", index), run=_nothing, inputs={},
                 paths=(ComputePath(placement, cores=1, ram_bytes=1),),
                 dependencies=[("dispatch", index - 1)] if index else [])
@@ -212,9 +178,7 @@ def _dispatch_seconds(machine, placement, worker) -> tuple:
 
 
 def _handover_seconds(machine, placement, worker, pool) -> float:
-    """The scheduler's own CPU seconds per job when it hands a burst of jobs with nothing to do
-    to ``placement`` and takes their results back. The burst is run twice and the second timed,
-    so the workers it needs are already waiting."""
+    """The scheduler's own CPU seconds per job over a burst of empty jobs."""
     jobs = [Job(key=("handover", index), run=_nothing, inputs={},
                 paths=(ComputePath(placement, cores=1, ram_bytes=1),))
             for index in range(_HANDOVER_JOBS)]
@@ -234,8 +198,7 @@ def measure(machine) -> dict:
     ram_baseline, context_vram = Scheduler(machine).worker_overhead()
     worker = {"worker_ram_baseline": ram_baseline, "context_vram_reserve": context_vram}
     placements = (Placement.CPU_PINNED, Placement.CPU_UNPINNED)
-    # One pool for the benchmark's runs, as a session has; the dispatch measurement makes its
-    # own, since it times a worker's start.
+    # The dispatch measurement makes its own pool, since it times a worker's start.
     pool = WorkerPool()
     try:
         rates = _work_rates(machine, worker, pool)
@@ -258,8 +221,7 @@ def measure(machine) -> dict:
 
 
 def ensure(calibration: Calibration, machine) -> dict:
-    """Give ``calibration`` this machine's figures, measuring them first if none are current.
-    Returns the figures."""
+    """Give ``calibration`` this machine's figures, measuring them first if none are current."""
     directory = calibration_store.store_directory()
     figures, why_not = calibration_store.read(machine, directory)
     if figures is None:

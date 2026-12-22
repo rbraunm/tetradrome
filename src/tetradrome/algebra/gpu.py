@@ -1,15 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""GPU detection, auto-configuration, and enablement guidance for the reduction tiers.
-
-Detection is layered and side-effect-free: an NVIDIA driver via ``nvidia-smi`` (no Python
-dependency), then ``cupy`` plus a usable CUDA device, then the device specifications. From
-that the GPU tier auto-configures -- enabled only when a device is actually usable, with a
-VRAM budget derived from the card -- and, when the hardware is present but the CUDA Python
-stack is not, it produces concrete install steps. Nothing about any particular card is
-assumed: name, compute capability, and memory are all queried at runtime.
-"""
+"""Detects an NVIDIA GPU and whether cupy can use it."""
 from __future__ import annotations
 
 import dataclasses
@@ -17,7 +9,7 @@ import re
 import shutil
 import subprocess
 
-_VRAM_BUDGET_FRACTION = 0.8         # leave headroom; the router won't fill the whole card
+_VRAM_BUDGET_FRACTION = 0.8
 
 
 @dataclasses.dataclass(frozen=True)
@@ -31,13 +23,13 @@ class GpuDevice:
 
 @dataclasses.dataclass(frozen=True)
 class GpuInfo:
-    driver_present: bool                # nvidia-smi found and responded
+    driver_present: bool
     driver_version: str | None
-    driver_cuda_version: str | None     # max CUDA the driver supports (nvidia-smi header)
+    driver_cuda_version: str | None
     cupy_installed: bool
-    device_usable: bool                 # cupy can actually run on a device
+    device_usable: bool
     devices: tuple[GpuDevice, ...]
-    detail: str | None                  # why unusable, when applicable
+    detail: str | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,9 +56,7 @@ def _to_int(s):
 
 
 def _probe_nvidia_smi():
-    """``(devices, driver_version, driver_cuda_version)`` from nvidia-smi, or None when the
-    driver tool is absent. Works without cupy, so it can spot a GPU whose software stack
-    is incomplete."""
+    """``(devices, driver_version, driver_cuda_version)``, or None without the driver tool."""
     if not shutil.which("nvidia-smi"):
         return None
     devices: list[GpuDevice] = []
@@ -127,7 +117,7 @@ def _probe_cupy():
 
 
 def detect_gpu() -> GpuInfo:
-    """Probe driver, cupy, and device specs into a single GpuInfo. Never raises."""
+    """Probe driver, cupy, and device specs into a single GpuInfo."""
     smi = _probe_nvidia_smi()
     smi_devices, driver_version, driver_cuda = smi if smi else ([], None, None)
     cupy_installed, device_usable, detail, cupy_devices = _probe_cupy()
@@ -144,8 +134,7 @@ def detect_gpu() -> GpuInfo:
 
 
 def usable_cupy():
-    """The cupy module iff a CUDA device is actually usable, else None -- the single
-    availability check the GPU tier relies on."""
+    """The cupy module when a CUDA device is usable, else None."""
     try:
         import cupy
     except ImportError:
@@ -159,8 +148,7 @@ def usable_cupy():
 
 
 def gpu_config(info: GpuInfo | None = None) -> GpuConfig:
-    """Auto-configuration from the detected hardware -- enabled only when usable, with the
-    device of most free memory chosen and a VRAM budget derived from it. No model assumed."""
+    """Settings for the device with the most free memory, with a VRAM budget derived from it."""
     if info is None:
         info = detect_gpu()
     if not info.device_usable or not info.devices:
@@ -183,8 +171,7 @@ def _cupy_wheel(cuda_version: str | None) -> str | None:
 
 
 def enablement_instructions(info: GpuInfo | None = None) -> str | None:
-    """Actionable steps to turn the GPU tier on, or None when it is already usable or no
-    NVIDIA hardware is present (CPU tiers cover that case)."""
+    """Steps to turn the GPU tier on, or None when it is usable or no NVIDIA GPU is present."""
     if info is None:
         info = detect_gpu()
     if info.device_usable:

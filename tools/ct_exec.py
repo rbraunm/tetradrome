@@ -1,21 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Run a command on a provision_runner.py container over SSH, using the generated key.
+"""Run a command on a provisioned container over SSH, with the key and login beside the provisioner.
 
-Reuses what scripts/provision_runner.py already wrote beside itself -- the private key
-(scripts/ctNNN-ssh-key) and the login file (scripts/ctNNN-ssh-credentials.txt, for the
-address and user) -- so there is no password and no per-command boilerplate. Point it at a
-CTID and a command; the command's combined output streams live and this exits with the
-remote command's status, so it composes and fails loud.
-
-    python tools/ct_exec.py -- nproc
-    python tools/ct_exec.py --ctid 250 -- numactl --hardware
-    python tools/ct_exec.py -- "cd /opt/tetradrome/src && /opt/tetradrome/venv/bin/python -m pytest -q"
-    python tools/ct_exec.py --host 10.0.0.5 --user tetradrome -- uptime
-
-Put the command after `--` (so argparse does not eat its dashes) or pass it as one quoted
-string. Address/user come from the credentials file unless --host/--user override them; the
-key defaults to scripts/ctNNN-ssh-key unless --key overrides it.
+    python tools/ct_exec.py -- "cd /opt/tetradrome/src && venv/bin/python -m pytest -q"
 """
 from __future__ import annotations
 
@@ -34,9 +21,7 @@ except ImportError:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
 
-# A streamed remote command can emit non-ASCII (e.g. status emoji from a generated report).
-# A Windows console codepage (cp1252) cannot encode those and would crash sys.stdout.write
-# mid-stream, so make our stdout/stderr UTF-8 here. POSIX is already UTF-8; this is a no-op there.
+# A remote command can print what a Windows console codepage cannot encode.
 for _stream in (sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8")
@@ -61,13 +46,12 @@ def read_credentials(ctid: int) -> dict:
 
 
 def resolve_target(args) -> tuple[str, str, str]:
-    """Resolve (host, user, key_path) from --flags, falling back to the credentials file.
-    Fails loud rather than guessing when a required value is missing or unusable."""
+    """Resolve (host, user, key_path) from --flags, falling back to the credentials file."""
     creds = read_credentials(args.ctid)
     host = args.host or creds.get("address", "")
     user = args.user or creds.get("user", "")
     key_path = args.key or os.path.join(SCRIPTS, f"ct{args.ctid}-ssh-key")
-    if not host or host.startswith("("):   # "(unknown -- run: ...)" sentinel from provisioning
+    if not host or host.startswith("("):
         sys.exit(f"no usable address for CT {args.ctid} (creds say {host!r}); pass --host.")
     if not user:
         sys.exit(f"no user for CT {args.ctid}; pass --user.")

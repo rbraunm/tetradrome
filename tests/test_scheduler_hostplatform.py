@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the host-platform axis: the /sys parsers (exact), the memory-ceiling logic, and the
-per-OS platform classes (structural / live)."""
 import pytest
 
 from tetradrome.scheduler.hostplatform import (
@@ -59,28 +57,23 @@ def test_parse_cgroup_limit_max_is_none():
 
 
 def test_tightest_ceiling_container_cap_binds():
-    # In a container, physical is the host node-sum (300), but /proc/meminfo is virtualized to
-    # the 200 cap and the cgroup agrees. The cap, not host RAM, is the real ceiling.
+    # In a container /sys shows the host's 300; /proc/meminfo shows the 200 cap.
     assert tightest_ceiling(physical_total_bytes=300, meminfo_total_bytes=200,
                             cgroup_limit_bytes=200) == 200
 
 
 def test_tightest_ceiling_meminfo_binds_without_cgroup():
-    # cgroup limit absent ('max' -> None), but the virtualized /proc/meminfo still carries the
-    # container cap below host RAM.
     assert tightest_ceiling(physical_total_bytes=300, meminfo_total_bytes=200,
                             cgroup_limit_bytes=None) == 200
 
 
 def test_tightest_ceiling_bare_metal_is_physical():
-    # No container: the three sources agree, cgroup unlimited. Physical RAM is the ceiling.
     assert tightest_ceiling(physical_total_bytes=300, meminfo_total_bytes=300,
                             cgroup_limit_bytes=None) == 300
 
 
 def test_tightest_ceiling_cgroup_sentinel_dropped_by_min():
-    # A cgroup-v1 'unlimited' sentinel sits far above physical; min() ignores it without a
-    # special case, so physical (matching meminfo on bare metal) remains the ceiling.
+    # cgroup v1's 'unlimited' is a number far above physical RAM.
     assert tightest_ceiling(physical_total_bytes=300, meminfo_total_bytes=300,
                             cgroup_limit_bytes=9223372036854771712) == 300
 
@@ -91,13 +84,11 @@ def test_for_host_picks_the_right_platform():
     if sys.platform == "win32":
         assert isinstance(platform, WindowsHostPlatform)
     else:
-        # our container is Ubuntu; debian-family would be the shim, anything else would raise
         assert isinstance(platform, UbuntuHostPlatform)
         assert platform.name in ("ubuntu", "debian")
 
 
 def test_windows_platform_constructs_and_names_itself_anywhere():
-    # constructible on any OS since the ctypes calls are lazy; only its primitives need Windows
     assert WindowsHostPlatform().name == "windows"
 
 
@@ -117,7 +108,6 @@ def test_windows_platform_primitives_on_windows():
 
 
 def test_debian_is_the_ubuntu_shim_but_names_itself_debian():
-    # reuses Ubuntu's implementation (it is a subclass) but reports 'debian' so logs show the shim
     platform = DebianHostPlatform()
     assert isinstance(platform, UbuntuHostPlatform)
     assert platform.name == "debian"
@@ -134,10 +124,9 @@ def test_ubuntu_platform_topology_and_primitives():
     assert len(nodes) >= 1
     assert all(node.cores for node in nodes)
     assert platform.mem_cap_bytes(sum(n.ram_bytes for n in nodes)) > 0
-    # sampling our own process reports some private memory; a dead pid reports None
     assert platform.private_bytes(os.getpid()) > 0
     assert platform.private_bytes(2 ** 31) is None
-    platform.pin(os.sched_getaffinity(0))      # pinning to our own allowed set is a no-op-safe call
+    platform.pin(os.sched_getaffinity(0))
 
 
 def test_group_siblings_pairs_hyperthreads_lowest_cpu_first():

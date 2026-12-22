@@ -1,24 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""PD-code normalization and validation.
-
-Fails loudly on malformed input -- we never repair or guess a PD code
-(no silent fallbacks).
-"""
+"""PD-code normalization and validation."""
 from __future__ import annotations
 
 from .model import PDCode
 
 
 def normalize(raw) -> PDCode:
-    """Coerce a PD code to a tuple of 4-int tuples and validate its structure.
-
-    A PD code for an n-crossing diagram has n entries, each a 4-tuple of arc
-    labels, with every label appearing exactly twice across all entries, and the
-    labels forming a contiguous run of 2n values (0-based, as Spherogram emits, or
-    1-based). Anything else raises ValueError.
-    """
+    """Coerce a PD code to a tuple of 4-int tuples and validate its structure."""
     try:
         entries = [tuple(int(x) for x in entry) for entry in raw]
     except (TypeError, ValueError) as exc:

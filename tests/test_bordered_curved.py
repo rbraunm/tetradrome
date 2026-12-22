@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The curved algebras and bimodules of arXiv:1707.00597 (in the curved form of its section 13
-and arXiv:1912.01657): the curvature, the curved type D relation, the curved DA structure
-relations of every bimodule on short input sequences, strict unitality, homogeneity, and the
-operations the papers write out."""
 import random
 from itertools import product
 
@@ -50,10 +46,7 @@ def _delta(bimodule, generator, inputs):
 
 
 def _relation(bimodule, generator, inputs):
-    """The left side of the curved DA structure relation (arXiv:1912.01657,
-    (eq:CurvedDAbimoduleRelation1) and (eq:CurvedDAbimoduleRelation2)); zero for a curved DA
-    bimodule. The input curvature goes in at every gap of the inputs, the output curvature
-    only when there are none."""
+    """The left side of the curved DA structure relation: zero for a curved bimodule."""
     upper, lower = bimodule.upper, bimodule.lower
     total = set()
     for index in range(len(inputs) - 1):
@@ -76,8 +69,6 @@ def _relation(bimodule, generator, inputs):
 
 
 def _sequences(bimodule, states, elements, sampler, count, longest):
-    """Random generators with input sequences, each input chosen mostly among those that keep
-    an operation alive."""
     by_left: dict = {}
     for element in elements:
         by_left.setdefault(element.left, []).append(element)
@@ -115,8 +106,6 @@ def _homogeneous(bimodule, generator, inputs, terms):
 
 
 def _check(bimodule, states, most, count, longest, seed):
-    """Check the relation and homogeneity on random sequences; return how many had a nonzero
-    operation, so a test can see it exercised something."""
     sampler = random.Random(seed)
     elements = _elements(bimodule.upper, most, states)
     busy = 0
@@ -129,8 +118,6 @@ def _check(bimodule, states, most, count, longest, seed):
 
 
 def _paths(bimodule, states, elements, longest):
-    """Every generator with every input sequence of at most ``longest`` inputs that keeps an
-    operation alive after each input."""
     by_left: dict = {}
     for element in elements:
         by_left.setdefault(element.left, []).append(element)
@@ -154,8 +141,6 @@ def _no_ends(algebra):
     top = 1 << algebra.strands
     return [state for state in algebra.states() if not state & 1 and not state & top]
 
-
-# --- the curved algebra -------------------------------------------------------------------
 
 def test_a_matching_must_pair_every_strand_once():
     with pytest.raises(TetradromeError, match="not a matching"):
@@ -225,8 +210,6 @@ def test_the_uncurved_algebra_still_checks_without_curvature():
     typed.check()
 
 
-# --- crossings ----------------------------------------------------------------------------
-
 # (strands, occupied, upward, partner, crossing strand): the crossing's strands matched to each
 # other or not, at both ends and in the middle.
 _CROSSINGS = [(4, 2, (0, 1), (2, 3, 0, 1), 1), (4, 2, (0, 1), (3, 2, 1, 0), 1),
@@ -291,8 +274,6 @@ def test_n_gamma_zero_reverses_p_s():
                                            (lower.left_move(right, 3), east)}
 
 
-# --- maxima -------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("strand,left_upward,upward", [
     (0, True, (1,)), (1, False, (0,)), (2, True, (1,)), (1, True, (0,)), (0, False, (1,))])
 def test_the_curved_maximum_satisfies_the_curved_structure_relation(strand, left_upward,
@@ -320,8 +301,6 @@ def test_the_global_maximum_is_one_generator_with_no_arrows():
     assert _delta(bimodule, generator, ()) == set()
     assert _relation(bimodule, generator, ()) == set()
 
-
-# --- minima -------------------------------------------------------------------------------
 
 # (strands, occupied, upward, partner, largest exponent, longest path, operations reached)
 _MINIMA = [(4, 2, (0, 3), (2, 3, 0, 1), 3, 6, 91), (4, 2, (1, 2), (2, 3, 0, 1), 3, 6, 91),

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the resource ledger: free derivation, per-node vs global RAM, max(peak,actual)."""
 import pytest
 
 from tetradrome.scheduler import GPU, Allocation, Ledger, Machine, NumaNode, Placement
@@ -35,7 +34,7 @@ def test_pinned_alloc_consumes_node_and_global():
     assert led.free_cores(0) == frozenset({1})
     assert led.committed_ram_node(0) == 30
     assert led.free_ram_node(0) == 70
-    assert led.committed_ram_node(1) == 0          # other node untouched
+    assert led.committed_ram_node(1) == 0
     assert led.global_committed_ram() == 30
     assert led.global_free_ram() == 220
 
@@ -43,15 +42,15 @@ def test_pinned_alloc_consumes_node_and_global():
 def test_charge_uses_max_peak_when_actual_lower():
     led = Ledger(_machine())
     led.add(_pinned("a", node_index=0, cores={0}, ram=30))
-    led.set_actual("a", ram_bytes=10)              # ramping below the declared peak
-    assert led.free_ram_node(0) == 70              # still charged the 30 peak
+    led.set_actual("a", ram_bytes=10)
+    assert led.free_ram_node(0) == 70
     assert led.global_free_ram() == 220
 
 
 def test_charge_uses_actual_when_it_exceeds_peak():
     led = Ledger(_machine())
     led.add(_pinned("a", node_index=0, cores={0}, ram=30))
-    led.set_actual("a", ram_bytes=80)              # under-predicted: reality is higher
+    led.set_actual("a", ram_bytes=80)
     assert led.free_ram_node(0) == 20
     assert led.global_free_ram() == 170
 
@@ -59,10 +58,10 @@ def test_charge_uses_actual_when_it_exceeds_peak():
 def test_unpinned_alloc_hits_global_not_node():
     led = Ledger(_machine())
     led.add(Allocation("u", Placement.CPU_UNPINNED, frozenset({0, 2}), declared_ram=40))
-    assert led.committed_ram_node(0) == 0          # not charged to any node pool
+    assert led.committed_ram_node(0) == 0
     assert led.committed_ram_node(1) == 0
-    assert led.global_free_ram() == 210            # but it does hit the global ceiling
-    assert led.free_cores(0) == frozenset({1})     # its cores still leave their nodes
+    assert led.global_free_ram() == 210
+    assert led.free_cores(0) == frozenset({1})
     assert led.free_cores(1) == frozenset({3})
 
 
@@ -71,9 +70,9 @@ def test_vram_per_device():
     led.add(Allocation("g", Placement.GPU, frozenset({0}), declared_ram=10,
                        gpu_index=0, declared_vram=40))
     assert led.free_vram(0) == 60
-    assert led.free_vram(1) == 50                  # other device untouched
+    assert led.free_vram(1) == 50
     led.set_actual("g", ram_bytes=10, vram_bytes=70)
-    assert led.free_vram(0) == 30                  # max(40, 70)
+    assert led.free_vram(0) == 30
 
 
 def test_remove_frees():

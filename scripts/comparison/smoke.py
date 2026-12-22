@@ -2,19 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Run one roster oracle's measurement directly on named knots and print every row.
-
-Artifact generation is the slow, all-oracle path; this is the quick check that a single
-oracle's run function works on a host before spending a generation on it -- the only way
-to exercise an oracle provisioned on CT 250 but not in the sandbox (Sage):
-
-    git pull ; python tools/ct_exec.py -- "cd /opt/tetradrome/src && \\
-        git fetch --depth 1 origin claude && git reset --hard FETCH_HEAD && \\
-        /opt/tetradrome/venv/bin/python scripts/comparison/smoke.py sage 3_1 4_1 8_19"
-
-Exit codes compose with ct_exec: 0 = every row produced a value (n/a with a stated reason
-counts), 1 = at least one row reported an error, 2 = unknown or unavailable oracle.
-"""
+"""Runs one oracle's measurement on named knots and prints its rows."""
 from __future__ import annotations
 
 import os

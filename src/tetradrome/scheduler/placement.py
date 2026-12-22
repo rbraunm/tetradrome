@@ -1,32 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The placement decision: for one ready job, choose the path it runs on, then admit or wait.
-
-Capability versus contention is the core distinction. A path is *capable* if the machine could
-ever serve it -- the resource type exists and total capacity, less the reserved margin, could
-satisfy it -- regardless of what is busy now. The scheduler picks one capable path:
-
-- if its resources are free now, admit it there (carrying a degradation note when a path
-  declared faster was skipped because it is not capable on this box -- never because it was
-  merely busy);
-- if its resources exist but are busy, wait for them (contention never degrades a job);
-- if no declared path is capable, the job is infeasible and fails loud.
-
-Which capable path is picked follows measurement where there is one. A job runs inline when its
-predicted run time is no more than what dispatching a worker costs, because the inline call is
-then done before the worker would have started; past that an inline call only holds up the loop
-and every other job, so a worker path wins. Among worker paths the smallest predicted
-run-plus-dispatch time wins. Wherever a figure is still unmeasured the declared order decides:
-the builder lists a job's paths fastest first.
-
-``margin`` is a fraction of each node's RAM and of the cap held back from scheduling, so that
-several jobs under-predicting at once still have slack before anything approaches a real limit.
-It is folded into both capability and fit so a job that needs more than the schedulable share
-is reported infeasible rather than waiting on memory that policy will never hand out. The
-function is pure: it reads the ledger and returns a Decision; the loop mutates the ledger on
-ADMIT.
-"""
+"""Chooses the path a ready job runs on, then admits it or makes it wait."""
 from __future__ import annotations
 
 import dataclasses
@@ -45,17 +20,15 @@ class Outcome(enum.Enum):
 
 class InfeasibilityAxis(enum.Enum):
     """Why one declared path cannot be served by the bare machine."""
-    NO_DEVICE = "no_device"          # the placement's hardware is absent (a GPU path, no GPU)
-    EXCEEDS_VRAM = "exceeds_vram"    # the path's VRAM is larger than any device
-    EXCEEDS_RAM = "exceeds_ram"      # the path's RAM is larger than the schedulable ceiling
-    EXCEEDS_CORES = "exceeds_cores"  # the path needs more cores than exist
+    NO_DEVICE = "no_device"  # a GPU path and no GPU
+    EXCEEDS_VRAM = "exceeds_vram"  # more VRAM than any device
+    EXCEEDS_RAM = "exceeds_ram"  # more RAM than the ceiling
+    EXCEEDS_CORES = "exceeds_cores"  # more cores than exist
 
 
 @dataclasses.dataclass(frozen=True)
 class PathGap:
-    """One reason a path is unservable on the bare machine: which path, which axis, and the
-    numbers (needed versus available) so the message says exactly what to change. ``available`` is
-    0 for NO_DEVICE, since there is no such device at all."""
+    """Why the bare machine cannot serve a path: which resource, needed and available."""
     placement: Placement
     axis: InfeasibilityAxis
     needed: int
@@ -83,10 +56,7 @@ def _fmt_gap(gap: PathGap) -> str:
 
 
 class InfeasibleJobError(Exception):
-    """A job no declared path of which the bare machine can serve. Carries one PathGap per path so
-    the message names exactly what to change. The scheduler collects these and reports them; it
-    does not raise them itself, so one infeasible job does not sink an otherwise feasible batch. A
-    caller wanting strictness can raise one from the report."""
+    """A job no declared path of which the bare machine can serve."""
 
     def __init__(self, job_key, gaps):
         self.job_key = job_key
@@ -110,15 +80,12 @@ class Decision:
     outcome: Outcome
     placed: Placed | None = None
     reason: str | None = None
-    # For a WAIT: True when the chosen path found no CPUs for it on any node, whatever the memory.
-    # CPUs only get scarcer while a pass admits jobs, so a like job need not be tried again in it.
+    # For a WAIT: no CPUs for the path on any node. They only get scarcer during a pass.
     short_of_cpus: bool = False
 
 
 def _capability_gap(machine: Machine, path: ComputePath, margin: float) -> "PathGap | None":
-    """None if the bare machine could ever serve this path; else a typed PathGap saying why. This
-    is capability, not contention: it reads only the machine's totals less the reserved margin,
-    never the ledger, so the verdict is independent of what is running now."""
+    """None if the bare machine could ever serve this path; else a typed PathGap saying why."""
     schedulable_cap = machine.mem_cap_bytes - int(margin * machine.mem_cap_bytes)
     if path.placement is Placement.GPU:
         if not machine.gpus:
@@ -156,7 +123,6 @@ def _capability_gap(machine: Machine, path: ComputePath, margin: float) -> "Path
             return PathGap(path.placement, InfeasibilityAxis.EXCEEDS_RAM,
                            path.ram_bytes, schedulable_cap)
         return None
-    # CPU_UNPINNED
     if machine.total_cores < path.cores:
         return PathGap(path.placement, InfeasibilityAxis.EXCEEDS_CORES,
                        path.cores, machine.total_cores)
@@ -168,12 +134,7 @@ def _capability_gap(machine: Machine, path: ComputePath, margin: float) -> "Path
 
 def _pick_cpus(nodes, ledger: Ledger, count: int, kind: str, shares,
                whole_only: bool = False) -> "frozenset | None":
-    """``count`` CPUs on ``nodes`` for a job of ``kind``, or None if they are not free now.
-
-    One CPU of each wholly free physical core comes first, lowest first. Unless ``whole_only``,
-    the rest are second threads: those of the cores just taken, which slows no other job, and
-    those of busy cores when ``shares`` says both this kind and every kind already on the core do
-    more sharing a core than one of them does alone."""
+    """``count`` CPUs on ``nodes`` for a job of ``kind``, or None if they are not free now."""
     free = frozenset().union(*(ledger.free_cores(node.index) for node in nodes))
     physical = [core for node in nodes for core in node.physical_cores]
     whole = [core for core in physical if core <= free][:count]
@@ -194,15 +155,14 @@ def _pick_cpus(nodes, ledger: Ledger, count: int, kind: str, shares,
 
 def _place_now(machine: Machine, ledger: Ledger, path: ComputePath, note: str | None,
                margin: float, kind: str = "", shares=None) -> tuple:
-    """``(placed, short_of_cpus)``: a concrete Placed if the path's resources are free right now,
-    else None with whether CPUs were what it lacked, on every node and whatever the memory."""
+    """``(placed, short_of_cpus)``: a Placed if the path fits now, else None and why."""
     enough_ram = ledger.global_free_ram() - int(margin * machine.mem_cap_bytes) >= path.ram_bytes
     if path.placement is Placement.INLINE:
-        # The scheduler's own thread: no worker core to grant, only its RAM to fit.
+        # No worker core to grant, only RAM to fit.
         return (Placed(path=path, cores=frozenset(), note=note) if enough_ram else None), False
     if path.placement is Placement.CPU_PINNED:
         found_cpus = False
-        # A wholly free core on any node is better than a second thread on the first node.
+        # A free core on any node beats a second thread on the first.
         for whole_only in (True, False):
             for node in machine.nodes:
                 cpus = _pick_cpus((node,), ledger, path.cores, kind, shares, whole_only)
@@ -231,16 +191,12 @@ def _gap_summary(skipped: list) -> str:
 
 
 def job_feasibility(machine: Machine, job: Job, margin: float = 0.0) -> "InfeasibleJobError | None":
-    """The pre-flight verdict for one job: an InfeasibleJobError if the bare machine can serve no
-    declared path, else None. The error carries one PathGap per path so the report says exactly
-    why. Pass the job with its admission-augmented paths, so the verdict matches what the loop will
-    actually try to place: a job that fits bare but not once its own per-process overhead is folded
-    in could never be admitted, and must be caught here rather than stalling the loop."""
+    """An InfeasibleJobError if the bare machine can serve none of the job's paths."""
     gaps = []
     for path in job.paths:
         gap = _capability_gap(machine, path, margin)
         if gap is None:
-            return None                  # at least one path is servable -> the job is feasible
+            return None
         gaps.append(gap)
     return InfeasibleJobError(job.key, tuple(gaps))
 
@@ -253,8 +209,7 @@ def _degradation_note(chosen: ComputePath, skipped: list) -> str | None:
 
 
 def _choose(capable: list, estimate) -> ComputePath:
-    """The path to run on, from the capable ones in declared order. ``estimate(path)`` returns
-    ``(run_seconds, dispatch_seconds)``, either None while unmeasured."""
+    """The path to run on, from the capable ones in declared order."""
     if estimate is None or len(capable) == 1:
         return capable[0]
     figures = [estimate(path) for path in capable]
@@ -280,10 +235,7 @@ def _choose(capable: list, estimate) -> ComputePath:
 
 def plan_placement(machine: Machine, ledger: Ledger, job: Job, margin: float = 0.0,
                    estimate=None, shares=None) -> Decision:
-    """Decide where (if anywhere) ``job`` should run, given current ledger state and margin.
-    ``estimate``, when given, maps a path to its measured ``(run_seconds, dispatch_seconds)``.
-    ``shares``, when given, says whether a kind of job may take the second thread of a busy
-    physical core; without it a job waits for a core of its own."""
+    """Decide where (if anywhere) ``job`` should run, given current ledger state and margin."""
     skipped: list = []
     capable: list = []
     for path in job.paths:
@@ -291,13 +243,10 @@ def plan_placement(machine: Machine, ledger: Ledger, job: Job, margin: float = 0
         if gap is None:
             capable.append(path)
         elif not capable:
-            skipped.append(gap)         # a declared-faster path this machine cannot serve
+            skipped.append(gap)
     chosen = _choose(capable, estimate) if capable else None
     if chosen is None:
-        # Unreachable: the pre-flight feasibility pass removes every job the machine cannot serve
-        # before the loop runs, so a job reaching placement always has a capable path. If this
-        # fires, feasibility and placement have diverged, which is a scheduler bug, not a user
-        # error, so fail loud rather than silently waiting forever.
+        # Pre-flight feasibility removed every job this machine cannot serve, so this is a scheduler bug.
         raise TetradromeError(
             f"job {job.key!r} reached placement with no capable path ({_gap_summary(skipped)}); "
             f"the feasibility pre-flight should have excluded it")

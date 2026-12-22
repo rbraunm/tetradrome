@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The grid store: a knot's grid is built once, kept under its reduced diagram, and built again
-only when the code that builds grids changes. And the braid closure the Floer path takes a
-braid-presented knot through."""
 import ast
 import json
 

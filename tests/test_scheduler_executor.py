@@ -1,11 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Integration tests for the executor: real spawn workers on a machine built from real cores.
-
-The job callables are module-level so they pickle to spawned workers. DAG ordering is forced by
-dependencies, so these are deterministic regardless of how many cores the host actually has.
-"""
 import os
 import pickle
 import signal
@@ -34,7 +29,7 @@ _SMALL = 1 << 20
 
 
 def _machine():
-    # Real cores, so os.sched_setaffinity in the worker always gets a valid mask.
+    # Real CPUs, so that pinning a worker succeeds.
     cores = frozenset(os.sched_getaffinity(0))
     return Machine(nodes=(NumaNode(0, cores, 8 * _GIB),), gpus=(), mem_cap_bytes=8 * _GIB)
 
@@ -43,7 +38,7 @@ def _cpu():
     return ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=_SMALL)
 
 
-# -- module-level job callables (picklable for spawn) --
+# At module level so that they pickle.
 
 def produce(inputs, deps):
     return inputs["value"]
@@ -76,8 +71,8 @@ def test_single_job_runs_and_returns():
 def test_dependency_results_flow_down_a_chain():
     jobs = [
         _job("gen", produce, {"value": 10}),
-        _job("mid", passthrough, {"add": 5}, deps=("gen",)),    # 10 + 5
-        _job("end", passthrough, {"add": 1}, deps=("mid",)),    # 15 + 1
+        _job("mid", passthrough, {"add": 5}, deps=("gen",)),
+        _job("end", passthrough, {"add": 1}, deps=("mid",)),
     ]
     report = Scheduler(_machine()).run(JobGraph(jobs))
     assert report.results["end"] == 16
@@ -86,9 +81,9 @@ def test_dependency_results_flow_down_a_chain():
 def test_fan_out_then_fan_in():
     jobs = [
         _job("gen", produce, {"value": 3}),
-        _job("r1", passthrough, {"add": 1}, deps=("gen",)),     # 4
-        _job("r2", passthrough, {"add": 2}, deps=("gen",)),     # 5
-        _job("asm", passthrough, {"add": 0}, deps=("r1", "r2")),  # 4 + 5
+        _job("r1", passthrough, {"add": 1}, deps=("gen",)),
+        _job("r2", passthrough, {"add": 2}, deps=("gen",)),
+        _job("asm", passthrough, {"add": 0}, deps=("r1", "r2")),
     ]
     report = Scheduler(_machine()).run(JobGraph(jobs))
     assert report.results["asm"] == 9
@@ -101,12 +96,12 @@ def test_failure_abandons_its_component_only():
         _job("boom", boom, {}, deps=("genX",)),
         _job("endX", passthrough, {"add": 0}, deps=("boom",)),
         _job("genY", produce, {"value": 7}),
-        _job("midY", passthrough, {"add": 2}, deps=("genY",)),   # 9, independent component
+        _job("midY", passthrough, {"add": 2}, deps=("genY",)),
     ]
     report = Scheduler(_machine()).run(JobGraph(jobs))
-    assert report.results.get("midY") == 9                       # other component finishes
+    assert report.results.get("midY") == 9
     for key in ("genX", "boom", "endX"):
-        assert key not in report.results                         # whole X component dropped
+        assert key not in report.results
     assert {"genX", "boom", "endX"} <= report.cancelled
     assert len(report.failures) == 1
     component, failed_key, _ = report.failures[0]
@@ -119,15 +114,13 @@ def test_job_too_big_for_machine_is_infeasible():
               paths=(ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=1 << 40),))
     report = Scheduler(_machine()).run(JobGraph([big]))
     assert "big" not in report.results
-    assert not report.failures                       # not a runtime failure; caught up front
+    assert not report.failures
     assert [e.job_key for e in report.infeasible] == ["big"]
     assert report.infeasible[0].gaps[0].axis is InfeasibilityAxis.EXCEEDS_RAM
     assert "big" in report.cancelled
 
 
 def test_report_records_run_time():
-    # the recorded time covers the run itself: at least the sleep, and not wildly more, since
-    # worker startup and affinity setup happen outside the measured window
     seconds = 0.2
     job = Job(key="n", run=nap, inputs={"seconds": seconds}, paths=(_cpu(),), cost=1000.0)
     report = Scheduler(_machine()).run(JobGraph([job]))
@@ -137,10 +130,8 @@ def test_report_records_run_time():
 
 def test_failed_job_carries_no_timing():
     report = Scheduler(_machine()).run(JobGraph([_job("boom", boom, {})]))
-    assert "boom" not in report.timings        # a job that did not finish has no usable runtime
+    assert "boom" not in report.timings
 
-
-# -- warm worker: persistent, serial, frees between jobs --
 
 from tetradrome.scheduler.executor import (                            # noqa: E402
     Held, WarmWorker, WorkerPool, _augment_for_admission, _fetch, _overhead_probe_main,
@@ -148,8 +139,7 @@ from tetradrome.scheduler.executor import (                            # noqa: E
 from tetradrome.scheduler.routing import Execution                     # noqa: E402
 from tetradrome.scheduler.hostplatform import for_host                    # noqa: E402
 
-# State lives in the worker process. setup flips it once; between increments after each job. A
-# fresh process per job would reset it, so an accumulating count is proof of process reuse.
+# A new process for each job would reset this.
 _warm_state = {"setup": False, "betweens": 0}
 
 
@@ -181,8 +171,6 @@ def test_warm_worker_runs_jobs_serially_in_one_process():
             results[key] = _fetch(payload)
     finally:
         worker.shutdown()
-    # setup ran once before any job; between ran once per finished job, so the count climbs 0,1,2.
-    # A new process each time would have shown (True, 0) all three times.
     assert results["a"] == (True, 0)
     assert results["b"] == (True, 1)
     assert results["c"] == (True, 2)
@@ -203,10 +191,8 @@ def test_warm_worker_survives_a_failing_job():
     finally:
         worker.shutdown()
     assert outcomes["bad"][0] == "error"
-    assert outcomes["good"] == ("ok", 7)        # the worker kept serving after the failure
+    assert outcomes["good"] == ("ok", 7)
 
-
-# -- GPU execution routing wired through the loop (fabricated device, CPU stand-in callables) --
 
 def _gpu_machine():
     cores = frozenset(os.sched_getaffinity(0))
@@ -220,22 +206,17 @@ def _gpu(vram):
 
 
 def test_small_gpu_jobs_route_warm_and_serialize_in_one_worker():
-    # three small-vram GPU jobs, uncalibrated, so the gate sends them warm. The hooked warm
-    # worker's between-count climbs 0,1,2 across one reused process; if any had gone fresh it
-    # would have reset to 0, so distinct climbing counts prove warm + serial + single process.
     jobs = [Job(key=k, run=report_warm_state, inputs={}, paths=(_gpu(_GIB // 10),), cost=1000)
             for k in ("a", "b", "c")]
     report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
                        context_vram_reserve=0).run(JobGraph(jobs))
     setups = {report.results[k][0] for k in ("a", "b", "c")}
     counts = sorted(report.results[k][1] for k in ("a", "b", "c"))
-    assert setups == {True}             # every job ran in the worker that ran setup once
-    assert counts == [0, 1, 2]          # one process, serial, freed between each
+    assert setups == {True}
+    assert counts == [0, 1, 2]
 
 
 def test_big_gpu_job_routes_fresh():
-    # vram at 60% of the budget trips the firm trigger; a fresh worker never runs warm_setup, so
-    # the state it reports is the module default rather than the hooked-worker's True.
     job = Job(key="big", run=report_warm_state, inputs={},
               paths=(_gpu(6 * _GIB // 10),), cost=1000)
     report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
@@ -249,12 +230,10 @@ def test_calibration_accumulates_a_gpu_rate():
     report = Scheduler(_gpu_machine()).run(JobGraph(jobs))
     assert report.results == {"a": "a", "b": "b"}
     rate = report.calibration.rate(Placement.GPU)
-    assert rate is not None and rate > 0.0          # observed seconds/cost folded in
+    assert rate is not None and rate > 0.0
 
 
 def test_failing_warm_job_does_not_kill_the_shared_worker():
-    # two independent components, both small so both route warm; one fails. The shared worker
-    # must still complete the other, proving one component's failure stays isolated.
     bad = Job(key="bad", run=boom, inputs={}, paths=(_gpu(_GIB // 10),), cost=1000)
     good = Job(key="good", run=produce, inputs={"value": 42}, paths=(_gpu(_GIB // 10),), cost=1000)
     report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
@@ -264,10 +243,8 @@ def test_failing_warm_job_does_not_kill_the_shared_worker():
     assert any(failed == "bad" for _component, failed, _err in report.failures)
 
 
-# -- per-process overhead in the admission view (pure, no processes spawned) --
-
-_CTX = 100 * _SMALL          # 100 MiB: what a CUDA context costs in VRAM
-_BASE = 500 * _SMALL         # 500 MiB: what a spawned worker's cold imports cost in RAM
+_CTX = 100 * _SMALL  # a CUDA context's VRAM
+_BASE = 500 * _SMALL  # a spawned worker's imports
 
 
 def _aug(paths, *, shared, gpu_budget=_GIB, predicted=None):
@@ -280,31 +257,31 @@ def _aug(paths, *, shared, gpu_budget=_GIB, predicted=None):
 def test_spawn_charges_baseline_to_a_fresh_cpu_path():
     cpu = ComputePath(Placement.CPU_PINNED, cores=2, ram_bytes=_SMALL)
     (aug,), gpu_exec = _aug((cpu,), shared=False)
-    assert aug.ram_bytes == _SMALL + _BASE      # the cold-import baseline a spawned worker pays
+    assert aug.ram_bytes == _SMALL + _BASE
     assert aug.vram_bytes == 0
-    assert gpu_exec is None                     # no GPU path present
+    assert gpu_exec is None
 
 
 def test_fork_charges_no_cpu_baseline():
     cpu = ComputePath(Placement.CPU_PINNED, cores=2, ram_bytes=_SMALL)
     (aug,), _ = _aug((cpu,), shared=True)
-    assert aug.ram_bytes == _SMALL              # forked workers share the imports; nothing added
+    assert aug.ram_bytes == _SMALL
 
 
 def test_fresh_gpu_path_charges_context_and_baseline():
-    big = _gpu(6 * _GIB // 10)                  # 60% of the 1 GiB budget -> routes fresh
+    big = _gpu(6 * _GIB // 10)
     (aug,), gpu_exec = _aug((big,), shared=False)
     assert gpu_exec is Execution.FRESH
-    assert aug.vram_bytes == big.vram_bytes + _CTX     # its own CUDA context
-    assert aug.ram_bytes == big.ram_bytes + _BASE      # plus the spawn baseline
+    assert aug.vram_bytes == big.vram_bytes + _CTX
+    assert aug.ram_bytes == big.ram_bytes + _BASE
 
 
 def test_warm_gpu_path_adds_no_overhead():
-    small = _gpu(_GIB // 10)                     # 10% of budget -> routes warm
+    small = _gpu(_GIB // 10)
     (aug,), gpu_exec = _aug((small,), shared=False)
     assert gpu_exec is Execution.WARM
-    assert aug.vram_bytes == small.vram_bytes    # shares the standing warm worker's context
-    assert aug.ram_bytes == small.ram_bytes      # and its baseline
+    assert aug.vram_bytes == small.vram_bytes
+    assert aug.ram_bytes == small.ram_bytes
 
 
 def test_fresh_gpu_under_fork_charges_context_only():
@@ -312,7 +289,7 @@ def test_fresh_gpu_under_fork_charges_context_only():
     (aug,), gpu_exec = _aug((big,), shared=True)
     assert gpu_exec is Execution.FRESH
     assert aug.vram_bytes == big.vram_bytes + _CTX
-    assert aug.ram_bytes == big.ram_bytes        # fork shares imports; no RAM baseline
+    assert aug.ram_bytes == big.ram_bytes
 
 
 def test_no_device_leaves_gpu_path_untouched():
@@ -323,9 +300,6 @@ def test_no_device_leaves_gpu_path_untouched():
 
 
 def test_overhead_probe_reports_real_private_memory():
-    # The probe runs a real worker process and reads back a positive private footprint; with no
-    # accelerator it reports zero context VRAM. That round-trip is what the per-process charge
-    # depends on. (The charge itself is zero under fork, where imports are shared.)
     ctx = _start_context()
     q = ctx.Queue()
     proc = ctx.Process(target=_overhead_probe_main, args=(q, for_host(), None, None))
@@ -341,36 +315,29 @@ def test_overhead_probe_reports_real_private_memory():
 
 
 def test_infeasible_job_does_not_sink_the_batch():
-    # One feasible component (a -> b) and one independent job whose only path needs more RAM than
-    # the whole machine. Pre-flight abandons only the infeasible job's lineage; the feasible
-    # component still completes, and the infeasible job is reported, not raised.
-    m = _machine()                                       # 8 GiB ceiling
+    m = _machine()
     feasible_a = _job("a", produce, {"value": 7})
     feasible_b = _job("b", passthrough, {"add": 3}, deps=("a",))
     huge = ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=64 * _GIB)
     bad = Job(key="bad", run=produce, inputs={"value": 1}, paths=(huge,))
     report = Scheduler(m).run(JobGraph([feasible_a, feasible_b, bad]))
 
-    assert report.results["b"] == 10                     # feasible component ran to its terminal
-    assert "bad" in report.cancelled                     # the infeasible job's lineage abandoned
+    assert report.results["b"] == 10
+    assert "bad" in report.cancelled
     assert [e.job_key for e in report.infeasible] == ["bad"]
     assert report.infeasible[0].gaps[0].axis is InfeasibilityAxis.EXCEEDS_RAM
 
 
 def test_intermediate_results_freed_terminals_kept():
-    # A producer consumed by one terminal. After the run, the terminal's result remains but the
-    # intermediate's is dropped, freed when its last consumer was dispatched.
     a = _job("a", produce, {"value": 5})
     b = _job("b", passthrough, {"add": 1}, deps=("a",))
     report = Scheduler(_machine()).run(JobGraph([a, b]))
-    assert report.results["b"] == 6                  # terminal kept
-    assert "a" not in report.results                 # intermediate freed on b's dispatch
+    assert report.results["b"] == 6
+    assert "a" not in report.results
 
 
 def test_output_over_budget_warns(caplog):
     import logging
-    # declares a 1-byte output but returns a list that pickles far larger: the measured result
-    # exceeds the declaration, so the same kind of warning the working set throws fires for tuning.
     big_output = Job(key="x", run=produce, inputs={"value": list(range(1000))},
                      paths=(_cpu(),), output_bytes=1)
     with caplog.at_level(logging.WARNING):
@@ -383,38 +350,32 @@ def _small_machine(cap):
     return Machine(nodes=(NumaNode(0, cores, cap),), gpus=(), mem_cap_bytes=cap)
 
 
-# These machines are megabytes large, to make memory pressure with small numbers. A real worker
-# holds more than that between jobs, and what the pool holds is charged, so on them no worker is
-# kept from one job to the next.
+# On machines this small, what an idle worker holds would count, so none is kept.
 _NO_KEPT_WORKERS = {"pool_retire_bytes": 0}
 
 
 def _producer(key, value):
-    # 1 MiB working set, but a declared 2 MiB held result -- the result is what builds up.
     return Job(key=key, run=produce, inputs={"value": value},
                paths=(ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=_SMALL),),
                output_bytes=2 * _SMALL)
 
 
 def test_spill_relieves_output_pressure_and_restores():
-    # Three producers whose held 2 MiB results (6 MiB) overflow a 4 MiB ceiling, feeding one
-    # consumer. Without spill the run stalls once all three complete; with it, the heavy held
-    # results are written to disk to make room, then read back to feed the consumer correctly.
+    # Three held 2 MiB results overflow a 4 MiB ceiling.
     cap = 4 * _SMALL
     producers = [_producer("p1", 100), _producer("p2", 20), _producer("p3", 3)]
     consumer = Job(key="sum", run=passthrough, inputs={"add": 0},
                    paths=(_cpu(),), dependencies=("p1", "p2", "p3"))
     report = Scheduler(_small_machine(cap), margin=0.0, **_NO_KEPT_WORKERS,
                        spill_floor_bytes=_SMALL).run(JobGraph(producers + [consumer]))
-    assert report.results["sum"] == 123          # restored deps fed the consumer correctly
-    assert report.spill_count >= 1               # the degraded path fired
+    assert report.results["sum"] == 123
+    assert report.spill_count >= 1
     assert report.spilled_bytes >= 2 * _SMALL
     assert "sum" not in report.cancelled
 
 
 def test_spill_exhausted_aborts():
-    # Same overflow, but a zero disk budget: the held results fill RAM and have nowhere to spill,
-    # the one true runtime dead-end. The run aborts loud rather than hanging.
+    # The same overflow with nowhere to spill.
     cap = 4 * _SMALL
     producers = [_producer("p1", 1), _producer("p2", 2), _producer("p3", 3)]
     consumer = Job(key="sum", run=passthrough, inputs={"add": 0},
@@ -427,11 +388,8 @@ def test_spill_exhausted_aborts():
 
 
 def test_producers_of_a_second_calculation_wait_while_the_first_needs_the_room():
-    # Two calculations, each three producers (a 2 MiB held result apiece) feeding a consumer that
-    # needs 6 MiB, under a 14 MiB ceiling with nothing allowed to spill. Run greedily, all six
-    # producers finish first, hold 12 MiB, and neither consumer ever fits. Held back so that a
-    # started calculation's largest job still fits, the second one's producers wait and both
-    # finish.
+    # Two calculations of three 2 MiB producers and a 6 MiB consumer under 14 MiB. Greedily, all six
+    # producers finish first and neither consumer fits.
     cap = 14 * _SMALL
     jobs = []
     for name, base in (("a", 1), ("b", 10)):
@@ -453,16 +411,14 @@ def consume_big(inputs, deps):
 
 
 def test_input_spill_relieves_resident_input_pressure():
-    # Three independent jobs whose heavy inputs (2 MiB each, 6 MiB) overflow a 4 MiB ceiling before
-    # any runs. The scheduler spills the heavy resident inputs to disk to admit the jobs, then
-    # reads each back to feed its job. Outputs are tiny, so the pressure is purely resident input.
+    # Three 2 MiB inputs overflow a 4 MiB ceiling before any job runs.
     cap = 4 * _SMALL
     jobs = [Job(key=f"j{i}", run=consume_big, inputs={"blob": bytes(2 * _SMALL)},
                 paths=(_cpu(),)) for i in range(3)]
     report = Scheduler(_small_machine(cap), margin=0.0, **_NO_KEPT_WORKERS,
                        spill_floor_bytes=_SMALL).run(JobGraph(jobs))
-    assert all(report.results[f"j{i}"] == 2 * _SMALL for i in range(3))  # restored inputs intact
-    assert report.spill_count >= 1                                       # input spill fired
+    assert all(report.results[f"j{i}"] == 2 * _SMALL for i in range(3))
+    assert report.spill_count >= 1
 
 
 def split_three(inputs, deps):
@@ -470,18 +426,15 @@ def split_three(inputs, deps):
 
 
 def echo_shard(inputs, deps):
-    (only,) = deps.values()             # a consumer of one shard sees exactly that shard
+    (only,) = deps.values()
     return only * 2
 
 
 def split_wrong(inputs, deps):
-    return {"a": 1}                     # declares a, b but returns only a -- a contract violation
+    return {"a": 1}
 
 
 def test_partitioned_result_routes_each_shard_to_its_consumer():
-    # A partitioned producer returns one payload per declared shard; each consumer depends on a
-    # single Shard and receives only that shard, never the whole output. The producer holds no
-    # whole result, and every shard is freed as its consumer dispatches.
     producer = Job(key="src", run=split_three, inputs={}, paths=(_cpu(),),
                    shards=frozenset({"a", "b", "c"}))
     consumers = [Job(key=f"use_{s}", run=echo_shard, inputs={}, paths=(_cpu(),),
@@ -491,14 +444,14 @@ def test_partitioned_result_routes_each_shard_to_its_consumer():
     assert report.results["use_a"] == 20
     assert report.results["use_b"] == 40
     assert report.results["use_c"] == 60
-    assert "src" not in report.results          # partitioned: no whole result, all shards consumed
+    assert "src" not in report.results
 
 
 def test_shard_dependency_on_undeclared_shard_is_rejected():
     producer = Job(key="src", run=split_three, inputs={}, paths=(_cpu(),),
                    shards=frozenset({"a", "b"}))
     bad = Job(key="use_z", run=echo_shard, inputs={}, paths=(_cpu(),),
-              dependencies={Shard("src", "z")})         # z is not a declared shard
+              dependencies={Shard("src", "z")})
     with pytest.raises(ValueError):
         JobGraph([producer, bad])
 
@@ -516,17 +469,15 @@ def test_partitioned_producer_returning_wrong_shards_fails_its_component():
 
 
 def big_blob(inputs, deps):
-    return bytes(2 * _SMALL)            # a large whole result many consumers will each want
+    return bytes(2 * _SMALL)
 
 
 def blob_len(inputs, deps):
-    (only,) = deps.values()             # a consumer reads the whole shared result
+    (only,) = deps.values()
     return len(only)
 
 
 def test_large_result_is_stored_once_by_its_worker_and_read_by_every_consumer(tmp_path):
-    # A result too large for its completion message is written to the result store by the worker
-    # that computed it: once, however many jobs consume it. Each consumer reads it there.
     producer = Job(key="src", run=big_blob, inputs={}, paths=(_cpu(),))
     consumers = [Job(key=f"c{i}", run=blob_len, inputs={}, paths=(_cpu(),),
                      dependencies={"src"}) for i in range(3)]
@@ -552,8 +503,6 @@ def value_and_stored_files(inputs, deps):
 
 
 def test_a_stored_result_with_one_consumer_is_deleted_by_that_consumer(tmp_path):
-    # "src" is stored, read by "len" alone, and so handed over to it. By the time "after" runs,
-    # the store holds nothing.
     jobs = [
         Job(key="src", run=big_blob, inputs={}, paths=(_cpu(),)),
         Job(key="len", run=blob_len, inputs={}, paths=(_cpu(),), dependencies={"src"}),
@@ -567,7 +516,6 @@ def test_a_stored_result_with_one_consumer_is_deleted_by_that_consumer(tmp_path)
 
 
 def test_the_result_store_is_removed_when_the_run_ends(tmp_path):
-    # A stored terminal result is read into the report, and the store goes with the run.
     report = Scheduler(_machine(), result_dir=str(tmp_path)).run(
         JobGraph([Job(key="src", run=big_blob, inputs={}, paths=(_cpu(),))]))
     assert report.results["src"] == bytes(2 * _SMALL)
@@ -589,11 +537,8 @@ def test_a_store_left_by_a_dead_process_is_removed_and_a_live_one_kept(tmp_path)
     assert sorted(entry.name for entry in tmp_path.iterdir()) == [mine.name]
 
 
-# -- device-resident results (fabricated device buffer, plain warm worker stands in for CUDA) --
-
 class FakeDeviceBuffer:
-    """Stands in for a cupy array held in the warm worker's context: it has nbytes and carries the
-    payload. It is created inside the warm worker and never crosses a process boundary."""
+    """Stands in for a cupy array in a warm worker."""
     def __init__(self, data):
         self.data = data
         self.nbytes = len(data)
@@ -604,13 +549,11 @@ def make_device_buffer(inputs, deps):
 
 
 def read_device_buffer(inputs, deps):
-    (buf,) = deps.values()                  # resolved from the worker's device registry
+    (buf,) = deps.values()
     return buf.data
 
 
 def test_device_resident_result_stays_in_worker_and_consumer_reads_it():
-    # The producer's buffer stays in the warm worker's VRAM (only a handle returns), and a warm
-    # consumer reads it in place -- the result never comes to host, and it is counted and sized.
     producer = Job(key="src", run=make_device_buffer, inputs={}, paths=(_gpu(_GIB // 10),),
                    cost=1000, device_resident=True)
     consumer = Job(key="c", run=read_device_buffer, inputs={}, paths=(_gpu(_GIB // 10),),
@@ -618,30 +561,25 @@ def test_device_resident_result_stays_in_worker_and_consumer_reads_it():
     report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
                        context_vram_reserve=0).run(JobGraph([producer, consumer]))
     assert report.failures == []
-    assert report.results["c"] == b"resident-payload"   # consumer read the resident buffer
-    assert "src" not in report.results                  # the buffer never came back to host
+    assert report.results["c"] == b"resident-payload"
+    assert "src" not in report.results
     assert report.device_count == 1
     assert report.device_bytes == len(b"resident-payload")
 
 
 def test_device_resident_producer_routed_fresh_degrades_to_host(caplog):
-    # A big-vram device-resident job trips the fresh trigger. A fresh process cannot hold the
-    # buffer, so the scheduler warns and produces a host-resident result instead of aborting.
     big = Job(key="src", run=make_device_buffer, inputs={}, paths=(_gpu(int(_GIB * 0.6)),),
               device_resident=True)
     with caplog.at_level("WARNING"):
         report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
                            context_vram_reserve=0).run(JobGraph([big]))
     assert report.failures == []
-    assert report.device_count == 0                         # never made it onto the device
-    assert report.results["src"].data == b"resident-payload"   # came back to the host instead
+    assert report.device_count == 0
+    assert report.results["src"].data == b"resident-payload"
     assert any("device residency skipped" in r.message for r in caplog.records)
 
 
 def test_fresh_gpu_consumer_of_device_resident_result_is_run_warm(caplog):
-    # The producer keeps its result on-device; a GPU consumer that would route fresh is run warm
-    # instead so it can read the buffer in-context. It still reads the resident result, with a
-    # warning that it was serialized.
     producer = Job(key="src", run=make_device_buffer, inputs={}, paths=(_gpu(_GIB // 10),),
                    cost=1000, device_resident=True)
     fresh_consumer = Job(key="c", run=read_device_buffer, inputs={},
@@ -650,15 +588,12 @@ def test_fresh_gpu_consumer_of_device_resident_result_is_run_warm(caplog):
         report = Scheduler(_gpu_machine(), warm_setup=warm_setup, warm_between=warm_between,
                            context_vram_reserve=0).run(JobGraph([producer, fresh_consumer]))
     assert report.failures == []
-    assert report.device_count == 1                         # producer's buffer stayed resident
-    assert report.results["c"] == b"resident-payload"       # consumer read it after being run warm
+    assert report.device_count == 1
+    assert report.results["c"] == b"resident-payload"
     assert any("running it warm" in r.message for r in caplog.records)
 
 
 def test_cpu_consumer_downgrades_device_resident_result_to_host(caplog):
-    # A device-resident producer with a consumer that can run on the CPU cannot keep its result on
-    # the device (the CPU consumer could not read it), so it warns and produces a host result the
-    # consumer reads normally.
     producer = Job(key="src", run=make_device_buffer, inputs={}, paths=(_gpu(_GIB // 10),),
                    cost=1000, device_resident=True)
     cpu_consumer = Job(key="c", run=read_device_buffer, inputs={}, paths=(_cpu(),),
@@ -668,11 +603,9 @@ def test_cpu_consumer_downgrades_device_resident_result_to_host(caplog):
                            context_vram_reserve=0).run(JobGraph([producer, cpu_consumer]))
     assert report.failures == []
     assert report.device_count == 0
-    assert report.results["c"] == b"resident-payload"       # CPU consumer read the host result
+    assert report.results["c"] == b"resident-payload"
     assert any("not GPU-only" in r.message for r in caplog.records)
 
-
-# -- the inline path: called in the scheduler's own process --
 
 def _inline():
     return ComputePath(Placement.INLINE, cores=1, ram_bytes=_SMALL)
@@ -697,8 +630,8 @@ def test_inline_job_sits_between_workers():
     jobs = [
         _job("gen", produce, {"value": 10}),
         Job(key="mid", run=passthrough, inputs={"add": 5}, paths=(_inline(),),
-            dependencies=("gen",)),                                # 10 + 5, in this process
-        _job("end", passthrough, {"add": 1}, deps=("mid",)),       # 15 + 1
+            dependencies=("gen",)),
+        _job("end", passthrough, {"add": 1}, deps=("mid",)),
     ]
     report = Scheduler(_machine()).run(JobGraph(jobs))
     assert report.results["end"] == 16
@@ -721,8 +654,6 @@ def test_inline_failure_abandons_its_component_only():
 
 
 def test_inline_job_reads_a_stored_result():
-    # The producer's result is stored by its worker; the inline consumer reads it from the store
-    # as a worker would.
     jobs = [
         Job(key="src", run=big_blob, inputs={}, paths=(_cpu(),)),
         Job(key="c0", run=blob_len, inputs={}, paths=(_inline(),), dependencies={"src"}),
@@ -734,8 +665,6 @@ def test_inline_job_reads_a_stored_result():
     assert report.results["c0"] == 2 * _SMALL
     assert report.results["c1"] == 2 * _SMALL
 
-
-# -- the planner: measured rates and dispatch overheads choose the path --
 
 def _either(key, kind, cost):
     return Job(key=key, run=whoami, inputs={}, kind=kind, cost=cost,
@@ -750,9 +679,7 @@ def test_a_run_measures_the_dispatch_overhead_of_its_workers():
 
 
 def test_calibrated_scheduler_sends_long_jobs_to_workers_and_short_ones_inline():
-    # One unit of "probe" work is known to take a second; a worker costs 50 ms to dispatch. A
-    # job of 0.01 units is over before a worker would start, so it runs here; a job of 10 units
-    # is not, so it gets a worker though both list the inline path first.
+    # A job of 0.01 units is over before a worker would start; one of 10 is not.
     calibration = Calibration()
     calibration.observe(cost=1.0, placement=Placement.CPU_PINNED, seconds=1.0, kind="probe")
     calibration.observe_overhead(Placement.CPU_PINNED, 0.05)
@@ -774,13 +701,9 @@ def test_a_shared_calibration_carries_what_one_run_measured_into_the_next():
     scheduler.run(JobGraph([Job(key="warm-up", run=nap, inputs={"seconds": 0.3}, kind="probe",
                                 cost=1.0, paths=(_cpu(),))]))
     assert calibration.rate(Placement.CPU_PINNED, "probe") >= 0.3
-    # The first run measured about 0.3 s per unit and a worker's dispatch cost, so 100 units is
-    # known to outlast a dispatch and the next run sends it to a worker.
     report = scheduler.run(JobGraph([_either("next", "probe", 100.0)]))
     assert report.results["next"] != os.getpid()
 
-
-# -- a worker that dies without reporting --
 
 def vanish(inputs, deps):
     os._exit(inputs["code"])
@@ -805,14 +728,12 @@ def test_worker_that_exits_without_reporting_fails_its_component():
 
 
 def test_worker_killed_by_a_signal_is_reported_not_waited_for():
-    # What the kernel does to a process that runs the box out of memory.
+    # What the kernel does to a process that runs the machine out of memory.
     report = Scheduler(_machine()).run(JobGraph([_job("gone", killed, {})]))
     (_, failed_key, text), = report.failures
     assert failed_key == "gone"
     assert f"exited with code {-signal.SIGKILL} without reporting a result" in text
 
-
-# -- several copies of one graph shape in one graph --
 
 def _chain(value):
     return [
@@ -849,8 +770,7 @@ def started_at(inputs, deps):
 
 
 def test_ready_jobs_are_tried_in_graph_order():
-    # One core. After "first" finishes, its consumer and the unrelated "other" are both ready; the
-    # consumer comes earlier in the graph, so it runs first even though it became ready later.
+    # One core. The consumer comes earlier in the graph, so it runs before "other".
     core = frozenset({min(os.sched_getaffinity(0))})
     machine = Machine(nodes=(NumaNode(0, core, 8 * _GIB),), gpus=(), mem_cap_bytes=8 * _GIB)
     jobs = [
@@ -864,9 +784,7 @@ def test_ready_jobs_are_tried_in_graph_order():
 
 
 def test_among_ready_jobs_the_longest_predicted_chain_starts_first():
-    # One core. "feeds" is the shortest job itself but the longest hangs on it, so its chain is
-    # the longest and it runs first; "fed" follows, then the longer of the other two. In graph
-    # order "fed" would have started last.
+    # One core. The longest job hangs on "feeds", so that runs first though it is the shortest.
     core = frozenset({min(os.sched_getaffinity(0))})
     machine = Machine(nodes=(NumaNode(0, core, 8 * _GIB),), gpus=(), mem_cap_bytes=8 * _GIB)
     calibration = Calibration()
@@ -897,7 +815,6 @@ def _pid_chain(length):
 
 
 def test_a_run_reuses_its_workers():
-    # Three jobs one after another: one worker process runs them all.
     report = Scheduler(_machine()).run(JobGraph(_pid_chain(3)))
     assert report.failures == []
     first, second, third = report.results[2]
@@ -905,15 +822,12 @@ def test_a_run_reuses_its_workers():
 
 
 def test_a_worker_left_holding_too_much_memory_is_retired():
-    # With nothing allowed to be left behind, every job retires its worker and the next job
-    # gets a new one.
     report = Scheduler(_machine(), pool_retire_bytes=0).run(JobGraph(_pid_chain(3)))
     assert report.failures == []
     assert len(set(report.results[2])) == 3
 
 
 def test_a_job_after_a_killed_worker_gets_another_worker():
-    # "die" kills its worker and its component fails. The unrelated job after it still runs.
     jobs = [Job(key="die", run=killed, inputs={}, paths=(_cpu(),)),
             Job(key="after", run=produce, inputs={"value": 4}, paths=(_cpu(),))]
     core = frozenset({min(os.sched_getaffinity(0))})
@@ -935,13 +849,12 @@ def test_a_kept_pool_hands_its_workers_to_the_next_run():
 
 
 def test_a_result_posted_for_an_earlier_run_is_ignored():
-    # A job stopped when a run ends can still post its result. The next run, here reusing the
-    # key, must not take it for its own.
+    # A job stopped at the end of a run can still post; the next run reuses its key.
     pool = WorkerPool()
     try:
         Scheduler(_machine(), pool=pool).run(JobGraph([_job("x", produce, {"value": 1})]))
         stale = Held(0, data=pickle.dumps("stale"))
-        pool.results().put((1, "x", "ok", stale, 0.0, 0))        # the first run's tag was 1
+        pool.results().put((1, "x", "ok", stale, 0.0, 0))
         report = Scheduler(_machine(), pool=pool).run(
             JobGraph([_job("x", produce, {"value": 2})]))
     finally:
@@ -953,7 +866,7 @@ _kept_in_worker = []
 
 
 def keep_memory(inputs, deps):
-    _kept_in_worker.append(bytearray(b"x") * inputs["bytes"])    # stays in this worker afterwards
+    _kept_in_worker.append(bytearray(b"x") * inputs["bytes"])
     return os.getpid()
 
 
@@ -963,8 +876,7 @@ def nap_then_pid(inputs, deps):
 
 
 def test_a_job_is_not_charged_for_what_its_worker_held_before_it(caplog):
-    # The first job leaves 64 MiB behind in its worker. The second runs in that worker, declares
-    # 8 MiB and uses almost nothing: it must not be seen as 64 MiB over.
+    # The first job leaves 64 MiB in the worker, which the second must not be charged for.
     def one(key, run, inputs, ram):
         return JobGraph([Job(key=key, run=run, inputs=inputs,
                              paths=(ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=ram),))])
@@ -978,7 +890,7 @@ def test_a_job_is_not_charged_for_what_its_worker_held_before_it(caplog):
                 one("small", nap_then_pid, {"seconds": 0.5}, 8 * _SMALL))
     finally:
         pool.close()
-    assert second.results["small"] == first.results["fill"]       # the same worker ran both
+    assert second.results["small"] == first.results["fill"]
     assert not any("exceeded predicted memory" in record.message for record in caplog.records)
 
 

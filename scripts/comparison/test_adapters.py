@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the comparison adapters' pure normalization logic.
-
-These exercise the Khovanov parser, the UCT F2 derivation, the mirror, and the verdict against
-real oracle output captured from CT 250, with the native reference values (from
-``invariants.compute``, itself validated against KnotInfo) hard-coded. They run anywhere -- no
-tetradrome, no oracle binaries -- because the functions under test are pure. The ``_agree*``
-wrappers that call ``invariants.compute`` are covered by a full artifact run on CT 250.
-"""
 import os
 import sys
 
@@ -18,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adapters  # noqa: E402
 
 
-# Native (reference) Khovanov / s for the left-handed KnotInfo knots, from invariants.compute.
+# Left-handed, as KnotInfo draws them.
 NATIVE_RATIONAL = {
     "3_1": {(-3, -9): 1, (-2, -5): 1, (0, -3): 1, (0, -1): 1},
     "4_1": {(-2, -5): 1, (-1, -1): 1, (0, -1): 1, (0, 1): 1, (1, 1): 1, (2, 5): 1},
@@ -33,7 +25,6 @@ NATIVE_F2 = {
 }
 NATIVE_S = {"3_1": -2, "4_1": 0, "5_1": -4}
 
-# KnotJob -kb0 -s0 output fields on Tetradrome's (mirror-convention) PD, captured on CT 250.
 KNOTJOB = {
     "3_1": {"free": "q + q^3 + t^2 q^5 + t^3 q^9", "torsion": "t^3 q^7", "s": 2},
     "4_1": {"free": "t^-2 q^-5 + t^-1 q^-1 + q^-1 + q + t q + t^2 q^5",
@@ -97,12 +88,11 @@ def test_verdict_pass_mirror_mismatch():
     assert adapters._verdict(native, native, adapters._mirrorKhovanov) == "pass"
     assert adapters._verdict({(9, 9): 1}, native, adapters._mirrorKhovanov) == "mismatch"
     negate = lambda v: -v
-    assert adapters._verdict(2, -2, negate) == "mirror"          # s of a chiral knot
-    assert adapters._verdict(0, 0, negate) == "pass"             # s of an amphichiral knot
+    assert adapters._verdict(2, -2, negate) == "mirror"
+    assert adapters._verdict(0, 0, negate) == "pass"
     assert adapters._verdict(3, -2, negate) == "mismatch"
 
 
-# JavaKh -Q output (quoted q^a*t^b string) on Tetradrome PD, captured on CT 250.
 JAVAKH = {
     "3_1": '"q^1*t^0 + q^3*t^0 + q^5*t^2 + q^9*t^3 "',
     "4_1": '"q^-5*t^-2 + q^-1*t^-1 + q^-1*t^0 + q^1*t^0 + q^1*t^1 + q^5*t^2 "',
@@ -116,8 +106,6 @@ def test_javakh_rational_khovanov_matches_native_up_to_mirror():
         assert adapters._mirrorKhovanov(groups) == native, name
 
 
-# A KhoHo run's KHOHO_ROWS line for 5_2, captured in the sandbox from knots.from_name(...).pd_code
-# (gp expands the Laurent polynomial itself, so there is no polynomial text to misparse).
 KHOHO_ROWS_5_2 = 'KHOHO_ROWS [[0, 1, 1], [0, 3, 1], [1, 3, 1], [2, 5, 1], [2, 7, 1], [3, 9, 1], [4, 9, 1], [5, 13, 1]]'
 NATIVE_RATIONAL_5_2 = {(-5, -13): 1, (-4, -9): 1, (-3, -9): 1, (-2, -7): 1, (-2, -5): 1, (-1, -3): 1, (0, -3): 1, (0, -1): 1}
 
@@ -125,7 +113,7 @@ NATIVE_RATIONAL_5_2 = {(-5, -13): 1, (-4, -9): 1, (-3, -9): 1, (-2, -7): 1, (-2,
 def test_khoho_rows_mirror_to_native():
     groups = adapters._parseKhohoRows("Computing Betti numbers ...\n" + KHOHO_ROWS_5_2 + "\n")
     assert adapters._mirrorKhovanov(groups) == NATIVE_RATIONAL_5_2
-    assert groups != NATIVE_RATIONAL_5_2          # chiral: the raw value is not canonical
+    assert groups != NATIVE_RATIONAL_5_2
 
 
 def test_khoho_rows_reject_missing_duplicate_or_nonpositive():
@@ -137,13 +125,10 @@ def test_khoho_rows_reject_missing_duplicate_or_nonpositive():
         adapters._parseKhohoRows("KHOHO_ROWS [[0, 1, 0]]\n")
 
 
-# regina jones() output (Laurent in x = t^1/2) on Tetradrome PD, captured on CT 250.
 REGINA_JONES = {
     "3_1": "-x^8 + x^6 + x^2",
     "4_1": "x^4 - x^2 + 1 - x^-2 + x^-4",
 }
-# Native Jones as {t-exponent: coeff}: 3_1 from invariants.compute (1,(1,0,1,-1)); 4_1 the
-# symmetric figure-eight value (amphichiral, convention-independent).
 NATIVE_JONES = {
     "3_1": {1: 1, 3: 1, 4: -1},
     "4_1": {-2: 1, -1: -1, 0: 1, 1: -1, 2: 1},
@@ -165,9 +150,6 @@ def test_regina_jones_matches_native_after_halving():
         assert jones == native, name
 
 
-# Sage structured output (what sageRun's script prints) for 3_1 on Tetradrome PD, built from the
-# captured sage values: Jones in the t <-> t^-1 (negative-power) convention, Khovanov as
-# invariant-factor tuples (0 = a Z summand, 2 = a Z/2 summand).
 SAGE_3_1_OUTPUT = (
     "JONES {-1: 1, -3: 1, -4: -1}\n"
     "ALEXANDER {-1: 1, 0: -1, 1: 1}\n"
@@ -175,7 +157,6 @@ SAGE_3_1_OUTPUT = (
     "DETERMINANT 3\n"
     "KHOVANOV {(-3, -9): (0,), (-2, -5): (0,), (0, -3): (0,), (0, -1): (0,), (-2, -7): (2,)}\n"
 )
-# Native Alexander as {exponent: coeff}: canonical form (lowest term at t^0, positive constant).
 NATIVE_ALEXANDER = {"3_1": {0: 1, 1: -1, 2: 1}}
 NATIVE_SIGNATURE = {"3_1": -2}
 
@@ -205,7 +186,7 @@ def test_sage_khovanov_invariant_factors_free_rank_and_even_torsion():
 def test_sage_rational_and_f2_khovanov_match_native_directly():
     fields = adapters._parseSageFields(SAGE_3_1_OUTPUT)
     free, torsion = adapters._sageKhovanov(fields["KHOVANOV"])
-    assert free == NATIVE_RATIONAL["3_1"]                     # identity: sage shares the convention
+    assert free == NATIVE_RATIONAL["3_1"]
     assert adapters._f2FromIntegral(free, torsion) == NATIVE_F2["3_1"]
 
 
@@ -217,7 +198,6 @@ def test_sage_jones_matches_native_after_negation():
 def test_canonical_alexander_matches_native_up_to_unit():
     fields = adapters._parseSageFields(SAGE_3_1_OUTPUT)
     assert adapters._canonicalAlexander(fields["ALEXANDER"]) == NATIVE_ALEXANDER["3_1"]
-    # a shifted, sign-flipped copy (same polynomial up to +/- t^k) canonicalizes identically
     assert adapters._canonicalAlexander({-3: -1, -2: 1, -1: -1}) == NATIVE_ALEXANDER["3_1"]
 
 
@@ -242,10 +222,6 @@ if __name__ == "__main__":
     print("\n%d/%d passed" % (len(tests) - failures, len(tests)))
     sys.exit(1 if failures else 0)
 
-
-# ---- knotkit (kk kh LaTeX grid, kk s line) ----------------------------------------------------
-# Real kk output captured in the sandbox from knots.from_name(...).pd_code: the trefoil over Q
-# draws only filled circles; 7_4 over Z2 exercises the rank-N ``node {$N$}`` cells.
 
 KK_KH_3_1_Q = r"""\documentclass{article}
 \usepackage{amsmath, tikz, hyperref}
@@ -375,9 +351,6 @@ def test_knotkit_s_reads_exactly_one_line():
             adapters._parseKnotkitS(text)
 
 
-# ---- KnotJob sectioned output (integral, reduced, width, odd, sl(3)) ------------------------
-# Real knotjob output captured in the sandbox from knots.from_name(...).pd_code.
-
 KJ_KB_5_2 = """Knot 1
 S-Invariant mod 0 : 2
 Integral unreduced Khovanov Homology : q + q^3 + t q^3 + t^2 q^5 + t^2 q^7 + t^3 q^9 + t^4 q^9 + t^5 q^13
@@ -462,10 +435,6 @@ def test_knotjob_missing_section_raises():
         adapters._knotjobSection(sections, REDUCED)
 
 
-# ---- khoca integral (ring 0) --------------------------------------------------------------
-# The unreduced half of KH('braidaBaB') -- the figure-eight -- verbatim from khoca's own
-# InteractiveCalculator docstring. Real output carrying zero and negative multiplicities that
-# must cancel per key before anything is read off it.
 KHOCA_Z_4_1_UNREDUCED = [
     [-2, 3, 0, 1], [-2, 5, 0, 1], [-1, 1, 0, 1], [-1, 3, 0, 1], [0, -1, 0, 1], [0, 1, 0, 1],
     [1, -3, 0, 1], [1, -1, 0, 1], [2, -5, 0, 1], [2, -3, 0, 1], [-1, 3, 2, 1], [-2, 3, 0, -1],
@@ -482,8 +451,7 @@ def test_khoca_integral_section_cancels_multiplicities_per_key():
 
 
 def test_khoca_integral_torsion_gives_native_f2_without_a_degree_shift():
-    """The torsion placement claim: UCT on khoca's q-negated groups, unshifted, is native F2.
-    Moving the torsion one homological degree -- the homology/cohomology confusion -- is not."""
+    """The torsion placement claim: UCT on khoca's q-negated groups, unshifted, is native F2."""
     section = adapters._khocaIntegralSection(KHOCA_Z_4_1_UNREDUCED)
     torsion = adapters._evenTorsion(section)
     assert adapters._f2FromIntegral(section["free"], torsion) == NATIVE_F2["4_1"]
@@ -500,8 +468,6 @@ def test_khoca_integral_negative_aggregate_raises():
         adapters._khocaIntegralSection([[0, 1, 0, 1], [0, 1, 0, -2]])
 
 
-# ---- JavaKh integral (-Z) -----------------------------------------------------------------
-# Real javakh -Z output captured in the sandbox from knots.from_name(...).pd_code.
 JAVAKH_Z_3_1 = '"q^1*t^0*Z[0] + q^3*t^0*Z[0] + q^5*t^2*Z[0] + q^7*t^3*Z[2] + q^9*t^3*Z[0]"'
 JAVAKH_Z_5_2 = ('"q^1*t^0*Z[0] + q^3*t^0*Z[0] + q^3*t^1*Z[0] + q^5*t^2*Z[0,2] + q^7*t^2*Z[0] + '
                 'q^7*t^3*Z[2] + q^9*t^3*Z[0] + q^9*t^4*Z[0] + q^11*t^5*Z[2] + q^13*t^5*Z[0]"')
@@ -521,8 +487,7 @@ def test_javakh_integral_counts_repeated_entries_and_coefficients():
 
 
 def test_javakh_f2_is_uct_on_raw_groups_then_mirror():
-    """The ordering claim: UCT first, then mirror, is native F2. Mirroring first is not,
-    because the mirror of integral homology also moves torsion one degree."""
+    """The ordering claim: UCT first, then mirror, is native F2."""
     integral = adapters._parseJavakhIntegral(JAVAKH_Z_3_1)
     torsion = adapters._evenTorsion(integral)
     uct_then_mirror = adapters._mirrorKhovanov(adapters._f2FromIntegral(integral["free"], torsion))
@@ -539,19 +504,12 @@ def test_javakh_integral_rejects_unparseable_or_empty_output():
         adapters._parseJavakhIntegral('""')
 
 
-# ---- Regina Alexander -> determinant ------------------------------------------------------
-# Real regina alexander() strings captured in the sandbox from knots.from_name(...).pd_code.
-
 def test_determinant_is_alexander_at_minus_one_in_absolute_value():
     cases = {"x^2 - x + 1": 3, "x^2 - 3 x + 1": 5, "2 x^2 - 3 x + 2": 7,
              "x^6 - x^5 + x^3 - x + 1": 3, "x^8 - x^7 + x^5 - x^4 + x^3 - x + 1": 1}
     for text, determinant in cases.items():
         assert adapters._determinantFromAlexander(adapters._parseLaurent(text, "x")) == determinant
 
-
-# ---- SageMath target rows -----------------------------------------------------------------
-# Values from scripts/probe_sage_targets.py on CT 250 (SageMath 9.5). The probe sampled
-# omega_signature at k = 1..5; k = 6 (omega = -1) is the guard sample added in the adapter.
 
 def test_signature_function_is_negated_after_the_omega_minus_one_guard():
     samples = [0, 1, 2, 2, 2, 2]          # 3_1: probe's k=1..5, then omega = -1
@@ -577,16 +535,11 @@ def test_sage_target_fields_parse_from_tagged_output():
 
 
 def test_sage_target_script_compiles_as_python():
-    """Sage's preparser accepts a superset of Python, so a syntax error here would also
-    break on CT 250 -- the one check possible without sage."""
     script = adapters._SAGE_TARGET_SCRIPT % {"pd": "[[1, 5, 2, 4], [3, 1, 4, 6], [5, 3, 6, 2]]",
                                              "reps": 1}
     compile(script, "targets.sage", "exec")
 
 
-# ---- kht++ (braid-word Morse encoding, Bar-Natan complex at H = 0) ------------------------
-# Real cxCKh-c2 data files captured in the sandbox, from each knot's KnotInfo braid word
-# (the generated-by header comment line dropped). 8_19 carries a C_2 summand (H^2).
 KHTPP_3_1 = '1) h^ 0 q^-2 δ^-1 ⬮\n2) h^-3 q^-8 δ^-1 ⬮——H—>⬮\n'
 KHTPP_8_19 = '1) h^ 0 q^ -6 δ^-3 ⬮\n2) h^-3 q^-12 δ^-3 ⬮——H—>⬮\n3) h^-5 q^-16 δ^-3 ⬮——H^2—>⬮\n'
 NATIVE_F2_8_19 = {(-5, -17): 1, (-5, -15): 1, (-4, -13): 1, (-4, -11): 1, (-3, -13): 1, (-3, -11): 1, (-2, -11): 1, (-2, -9): 1, (0, -7): 1, (0, -5): 1}
@@ -604,8 +557,7 @@ def test_khtpp_reduced_f2_tensored_is_native_f2_for_a_chiral_knot():
 
 
 def test_khtpp_c_n_target_is_one_degree_up_not_n():
-    """A C_n summand's target sits at (h + 1, q + 2n): the differential raises h by one.
-    8_19 has a C_2, so placing the target at (h + n, q + 2n) instead must fail."""
+    """8_19 has a C_2, so the wrong target degree fails."""
     assert adapters._shumakovitchF2(adapters._parseKhtppComplex(KHTPP_8_19)) == NATIVE_F2_8_19
     wrong = {}
     for line in KHTPP_8_19.splitlines():

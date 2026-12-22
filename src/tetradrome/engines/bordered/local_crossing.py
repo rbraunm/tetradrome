@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The local crossing bimodule P over B(2) (arXiv:1603.06559, sections 5.1 and 5.3).
-
-Its operations are written on types: an element of B(2) is named by ``Word(c1, c2, letters, u1,
-u2)``, the monomial U1^u1 U2^u2 times one of the words 1, L1, R1, L2, R2, L1L2, R2R1, times C1 and
-C2 where the flags are set. Generators are named N, S, W, E. ``local_delta(kind, inputs)``
-returns the terms ``(Word, kind)`` of delta^1_l on a generator of that kind, l - 1 being the
-number of inputs; the global bimodule decides which of them exist at given idempotents.
-
-delta^1_2 is the closure of the sixteen terms of diagram (5.4) under the rules after it, with
-the C's carried by (5.12) on the actions among N, W, E and from S to S, plus the actions from S
-of section 5.3 listed literally and extended by U1 U2. delta^1_3 starts only at S: the list of
-section 5.1, extended by (5.6) and by the C rule of section 5.3.
-"""
+"""The local crossing bimodule P over B(2) (arXiv:1603.06559, sections 5.1 and 5.3)."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -87,7 +75,7 @@ def _delta_two_plain(kind: str, word: Word) -> list:
     return []
 
 
-# The actions from S of section 5.3, keyed by the input with its powers of U1 U2 removed.
+# Section 5.3's actions from S, with powers of U1 U2 removed from the input.
 _FROM_S_WITH_C = {
     _word("1", c2=1): [(_word("R1"), "W")],
     _word("1", c1=1): [(_word("L2"), "E")],
@@ -122,8 +110,7 @@ def _delta_two(kind: str, word: Word) -> list:
     return terms
 
 
-# The list of section 5.1 for delta^1_3(S, a1, a2), on inputs free of C's and of U1 U2. An
-# exponent is (n, t, constant), the value n * N + t * T + constant for the list's n and t.
+# Section 5.1's list for delta^1_3(S, a1, a2). An exponent (n, t, k) means n * N + t * T + k.
 def _n(constant: int = 0) -> tuple:
     return (1, 0, constant)
 

@@ -1,13 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The rotation R through a vertical axis (arXiv:1603.06559, sections 3.6 and 10).
-
-R is the algebra isomorphism B(m, k, S) -> B(m, k, rho'(S)) that reflects positions p to m - p
-and strands s to m - 1 - s, so L moves become R moves. Conjugating a bimodule by R gives the
-bimodule of the rotated slab (Lemma 10.1); ``RotatedBimodule`` does that, which turns mho^1 at
-the left end into the minimum at the right end. On a curved algebra R reflects the matching too
-and carries mu_0 to mu_0 (arXiv:1707.00597, Lemma 8.1).
-"""
+"""The rotation R through a vertical axis (arXiv:1603.06559, sections 3.6 and 10)."""
 from __future__ import annotations
 
 from ...errors import TetradromeError

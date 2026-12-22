@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""HFK-hat from the bordered engine: the paper's stated results (arXiv:1603.06559 sections 6 and
-12), its invariance under moves of the Morse presentation, the unreduced reference, and
-agreement with KnotInfo and the grid engine."""
 import ast
 import os
 from collections import defaultdict
@@ -39,8 +36,6 @@ def _rows(fewest, most):
 
 
 def _four_plat(over):
-    """The 4-plat closure of three crossings between the two middle strands (section 6.2 of the
-    implementation notes): one cup and one cap besides the global ones."""
     return MorseDiagram((("min", 0), ("min", 0)) + (("cross", 1, over),) * 3
                         + (("max", 2), ("max", 0)))
 
@@ -51,8 +46,6 @@ def _mirror(morse):
 
 
 def _kinked(morse, level, position, over, left):
-    """``morse`` with a first-Reidemeister loop on the strand at ``position`` of ``level``,
-    curling out to the left or to the right."""
     if left:
         loop = (("min", position), ("cross", position + 1, over), ("max", position))
     else:
@@ -61,8 +54,6 @@ def _kinked(morse, level, position, over, left):
 
 
 def _twisted(morse, level, position, over):
-    """``morse`` with two strands of ``level`` crossed and uncrossed (a second Reidemeister
-    move)."""
     pair = (("cross", position, over), ("cross", position, not over))
     return MorseDiagram(morse.pieces[:level] + pair + morse.pieces[level:])
 
@@ -112,8 +103,6 @@ def _tensor(first, second):
             product[(m1 + m2, a1 + a2)] += r1 * r2
     return dict(product)
 
-
-# --- the paper's stated results -----------------------------------------------------------
 
 def test_the_unknot_has_rank_one_at_the_origin():
     assert hfk_hat(morse_diagram(())) == {(0, 0): 1}
@@ -169,8 +158,6 @@ def test_the_euler_characteristic_is_the_alexander_polynomial(name):
     assert {s: c for s, c in euler.items() if c} == {s: sign * c for s, c in expected.items() if c}
 
 
-# --- invariance, orientation, and the unreduced reference ---------------------------------
-
 @pytest.mark.parametrize("name,level,position,over,left", [
     ("3_1", 3, 0, True, False), ("3_1", 3, 3, False, True), ("4_1", 5, 1, True, True),
     ("5_2", 4, 2, False, False), ("6_2", 6, 2, True, True), ("7_4", 2, 1, False, False)])
@@ -213,8 +200,6 @@ def test_the_unreduced_computation_agrees_on_a_kinked_presentation():
 
 
 def _above_first_minimum(morse):
-    """The type D structure just above the first non-global minimum read from the top, with the
-    cup moved to strands 0 and 1 by the crossings of (9.4)."""
     upward = morse.directions()
     typed = TypeD(Algebra(0, 0, frozenset()))
     typed.add_generator(0, 0, 0)
@@ -235,8 +220,7 @@ def _above_first_minimum(morse):
 
 @pytest.mark.parametrize("name", ["6_2", "8_14", "9_44", "10_132"])
 def test_no_output_of_the_minimum_lies_beyond_its_weight_budget(name):
-    # The budget prunes paths by the largest total weight an output can carry; one twelve
-    # half-units larger must give the same operations.
+    # A larger budget must give the same operations.
     typed = _above_first_minimum(_morse(name))
     budget = minimum_weight_budget(typed)
     exact = box(MinimumBimodule(typed.algebra, budget), typed)
@@ -245,8 +229,6 @@ def test_no_output_of_the_minimum_lies_beyond_its_weight_budget(name):
     assert exact.arrows == wider.arrows
     assert any(exact.arrows)
 
-
-# --- oracles ------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("row", _rows(3, 9), ids=lambda row: row["name"])
 def test_hfk_matches_knotinfo_through_nine_crossings(row):
@@ -259,8 +241,6 @@ _HEAVY = _rows(10, 12)
 
 @pytest.fixture(scope="module")
 def heavy_hfk(request):
-    """The bordered HFK-hat of the 10- to 12-crossing knots whose tests were selected, computed
-    across the machine's cores."""
     selected = {item.callspec.params["name"] for item in request.session.items
                 if getattr(item, "originalname", None) == _HEAVY_TEST}
     rows = [row for row in _HEAVY if row["name"] in selected]

@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tier-0+ checks for the Regina validator (determinant, Alexander, Jones).
-
-Real regina runs here; the file skips only if regina is not installed. The convention
-claims these lock (verified empirically before wiring): regina's Jones in x = t^(1/2)
-halves to native's t DIRECTLY, its Alexander canonicalizes to native's exact form, and
-determinant is |Delta(-1)| through regina's independent code path. The sweep includes
-chiral knots, so a stray t <-> t^-1 flip or sign error cannot pass.
-"""
 import pytest
 
 pytest.importorskip("regina")
@@ -49,7 +41,7 @@ def test_anchor_values_for_the_trefoil():
 def test_uncovered_invariant_and_pdless_knot_return_none():
     validator = ReginaValidator()
     assert validator.known_value(knots.from_name("3_1"), "signature") is None
-    braid_only = knots.from_braid([1, 1, 1])  # no PD diagram
+    braid_only = knots.from_braid([1, 1, 1])
     assert validator.known_value(braid_only, "determinant") is None
 
 
@@ -69,7 +61,7 @@ def test_parse_laurent_fails_loud_on_junk():
 
 
 def test_end_to_end_strict_records_regina():
-    result = invariants.compute(knots.from_name("5_2"), "jones_polynomial")  # strict
+    result = invariants.compute(knots.from_name("5_2"), "jones_polynomial")
     record = next(v for v in result.validation.validators if v.oracle == "regina")
     assert record.verdict == "pass"
     assert record.version.startswith("regina ")

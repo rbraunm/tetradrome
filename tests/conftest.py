@@ -1,23 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Shared pytest fixtures and the heavy-tier gate.
-
-Default runs must be safe in an ephemeral, memory- and time-limited sandbox. Some
-validation tiers -- large grid-Floer rosters today, large-input cases on other engines
-later -- need real compute (labradorite or a capable local box) and must not run by
-default. They hang off a single ``--heavy`` flag shared across all engines:
-
-  * Tests marked ``@pytest.mark.heavy`` are skipped unless ``--heavy`` is given.
-  * Roster-parametrized agreement tests widen their tier under ``--heavy`` (the grid Floer
-    roster goes from n <= 8 by default to n <= 10 under the flag). Each engine maps the one
-    flag to its own (default, heavy) thresholds via ``pytest_generate_tests`` below.
-
-So ``pytest`` is the sandbox-safe suite and ``pytest --heavy`` (on labradorite) is the full
-sweep. The gate is environmental -- "is this safe in the cheap ephemeral env?" -- not
-per-engine, so a new engine with a scaling wall reuses the same flag rather than adding its
-own. See roadmap/design/homology-engine.md section 7.
-"""
 from __future__ import annotations
 
 import os
@@ -26,11 +9,9 @@ import tempfile
 import pytest
 
 
-
 @pytest.fixture(scope="session", autouse=True)
 def _scheduler_calibration_store():
-    """Keep the suite's benchmark figures apart from the user's. The directory outlives the
-    session, so the suite benchmarks the machine once per change to the code, not once per run."""
+    """Keep the suite's benchmark figures apart from the user's."""
     previous = os.environ.get("TETRADROME_CACHE_DIR")
     os.environ["TETRADROME_CACHE_DIR"] = os.path.join(tempfile.gettempdir(),
                                                       "tetradrome-test-calibration")
@@ -39,9 +20,6 @@ def _scheduler_calibration_store():
         del os.environ["TETRADROME_CACHE_DIR"]
     else:
         os.environ["TETRADROME_CACHE_DIR"] = previous
-
-
-# --- the single heavy-tier gate -------------------------------------------------------
 
 
 def pytest_addoption(parser):
@@ -54,16 +32,14 @@ def pytest_addoption(parser):
     )
 
 
-# Minimum cores for the heavy tier to be worth running -- below this it would crawl serially,
-# so refuse rather than pretend. NUMA pinning and CUDA are optional accelerators the engine
-# uses automatically when present; the hard requirement here is real CPU parallelism.
+# Below this the heavy tier would crawl on one CPU at a time.
 _MIN_HEAVY_CORES = 4
 
 
 def _core_count() -> int:
     try:
-        return len(os.sched_getaffinity(0))   # respects container cpusets
-    except AttributeError:                     # not Linux
+        return len(os.sched_getaffinity(0))
+    except AttributeError:
         return os.cpu_count() or 1
 
 
@@ -92,19 +68,12 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
-# --- shared validation rosters (derived from KnotInfo, never hardcoded) ---------------
-# floer_roster lives in the package (tetradrome.engines.floer) so the sweep script shares it;
-# imported lazily in pytest_generate_tests to keep collection independent of the optional
-# KnotInfo backend.
+# Imported when tests are collected, so collecting needs no KnotInfo.
 
-# Floer tiers: sandbox-safe default vs the full acceptance sweep.
 _FLOER_MAX_N = {"default": 8, "heavy": 10}
 
 
 def pytest_generate_tests(metafunc):
-    """Parametrize any test that requests ``floer_knot`` over the derived roster: n <= 8 by
-    default, n <= 10 under --heavy. If KnotInfo is absent the floer tests skip (an optional
-    backend, like the GPU/pinning skips) rather than breaking collection for the suite."""
     if "floer_knot" not in metafunc.fixturenames:
         return
     from tetradrome.engines.floer import floer_roster
@@ -124,10 +93,7 @@ def pytest_generate_tests(metafunc):
     )
 
 
-# --- the roster computed together -----------------------------------------------------
-# The roster tests check one knot each, but the knots are computed as one batch through the
-# scheduler, so they share the machine instead of each waiting for the one before it. A fixture
-# computes only the knots the selected tests ask it about.
+# Computed as one batch through the scheduler, so the knots share the machine.
 
 def _selected_grids(request, fixture_name: str) -> dict:
     from tetradrome.engines.floer.grid import GridDiagram

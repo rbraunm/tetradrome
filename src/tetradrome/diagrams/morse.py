@@ -1,19 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""A knot diagram cut into elementary pieces between horizontal levels.
-
-Read bottom to top, a Morse presentation is a sequence of pieces acting on the strands that cross
-each level, numbered from 0 at the left:
-
-- ``("min", i)``: a local minimum; two new strands at positions i and i + 1.
-- ``("max", i)``: a local maximum joining the strands at i and i + 1.
-- ``("cross", i, over)``: the strands at i and i + 1 cross; ``over`` is True when the strand from
-  the lower left (position i below, i + 1 above) passes over.
-
-It is built from the leveling (``leveling.py``) of the reduced diagram: each crossing becomes one
-crossing piece with the minima and maxima around it, so a diagram of c crossings has c crossing
-pieces, and as many minima as maxima. ``directions`` orients the knot by walking it.
-"""
+"""A knot diagram cut into elementary pieces between horizontal levels."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,13 +24,11 @@ class MorseDiagram:
         return widths
 
     def directions(self) -> list:
-        """For each level (as ``widths`` counts them), each strand's direction along the knot:
-        True for upward. The walk starts up the left strand of the first minimum."""
+        """For each level, whether each strand points up along the knot."""
         widths = self.widths()
         upward = [[None] * width for width in widths]
 
         def above(level, position):
-            # Where the strand at (level, position) goes through the piece above it.
             kind, at = self.pieces[level][0], self.pieces[level][1]
             if kind == "min":
                 return ("up", level + 1, position + 2 if position >= at else position)
@@ -56,7 +41,6 @@ class MorseDiagram:
             return ("up", level + 1, position)
 
         def below(level, position):
-            # Where the strand at (level, position) goes through the piece below it.
             kind, at = self.pieces[level - 1][0], self.pieces[level - 1][1]
             if kind == "min":
                 if position in (at, at + 1):
@@ -85,8 +69,8 @@ def morse_diagram(diagram: PDCode) -> MorseDiagram:
     """The Morse presentation of a reduced diagram (``reduction.reduced``)."""
     if not diagram:
         return MorseDiagram((("min", 0), ("max", 0)))
-    # Crossing 0: two cups side by side and a crossing between them; its lower-left strand is
-    # PD positions 0 and 2, the understrand.
+    # Crossing 0 is two cups side by side with a crossing between them; its lower-left strand is PD
+    # positions 0 and 2, the understrand.
     pieces = [("min", 0), ("min", 2), ("cross", 1, False)]
     for _, i, s, p in sweep(diagram):
         # Positions 1 and 3 of a PD crossing are its overstrand.

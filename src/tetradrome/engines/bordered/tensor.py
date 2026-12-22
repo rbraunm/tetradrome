@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The box tensor product of a DA bimodule with a type D structure (arXiv:1603.06559, sections
-2.5 and 2.7).
-
-A bimodule gives its generators over each right idempotent, their gradings, and its operations
-as a transducer: ``start(generator)`` is a state with no inputs, ``advance(state, element)``
-feeds one more input (None when no operation takes such a sequence), ``accepts_more(state)``
-says whether any further input can be fed, and ``emit(state)`` is delta^1 on the inputs fed so
-far, a set of ``(element, generator)``. The product follows every
-path of the type D structure from each generator, feeding the elements on the path to the
-bimodule. States reached by two paths that end at the same generator are merged over F2, since
-they have the same future. ``input_limit`` bounds the number of inputs; a longer live path
-raises.
-"""
+"""The box tensor product (arXiv:1603.06559, sections 2.5 and 2.7)."""
 from __future__ import annotations
 
 from typing import NamedTuple

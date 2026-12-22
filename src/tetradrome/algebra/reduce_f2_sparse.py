@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Sparse F2 column reduction on sorted index arrays, compiled by Numba.
-
-The same reduction as ``reduce_reference`` -- each column is eliminated against the pivots found
-so far, keyed by leading row -- with a column held as a sorted array of its row indices and an
-elimination done as a merge of two sorted arrays. It is for matrices too large and too sparse for
-the packed tiers, whose columns would each be a dense bit-vector over every row: the filtered
-complex tau is read from does not split by Alexander grading, so its two maps span every
-generator of their Maslov degrees.
-
-Both functions return exactly what their reference counterparts return
-(``reduce_reference.f2_rank`` and ``reduce_reference.f2_kernel_escape``); the tests pin that.
-They need numpy and Numba; without them the reference is the path.
-"""
+"""The reference F2 reduction on sorted index arrays, compiled by Numba."""
 from __future__ import annotations
 
 from ..errors import BackendUnavailable
@@ -28,7 +16,6 @@ _kernels = None
 
 
 def _unique_sorted(values, out):
-    # A column as the reference reads it: the set of its row indices, here ascending in ``out``.
     ordered = np.sort(values)
     count = 0
     for k in range(ordered.shape[0]):
@@ -39,7 +26,6 @@ def _unique_sorted(values, out):
 
 
 def _xor_sorted(left, left_count, right, right_start, right_count, out):
-    # Symmetric difference of two ascending arrays, ascending in ``out``.
     i = 0
     j = right_start
     stop = right_start + right_count
@@ -76,9 +62,7 @@ def _grown(array, needed):
 
 
 def _pivots(indices, indptr, rows):
-    """Reduce every column in order. The pivots, by leading row, as ``(start, length, arena)``:
-    the reduced column with leading row r is ``arena[start[r]:start[r] + length[r]]``, and
-    ``start[r]`` is -1 where no column leads with r."""
+    """Pivots by leading row r: ``arena[start[r]:start[r] + length[r]]``."""
     start = np.full(rows, -1, np.int64)
     length = np.zeros(rows, np.int64)
     arena = np.empty(max(2 * indices.shape[0], 16), np.int64)
@@ -109,9 +93,7 @@ def _rank(indices, indptr, rows):
 
 
 def _kernel_escape(indices, indptr, rows, levels, image_indices, image_indptr):
-    """``(column, image_rank)``: the first column, in ascending level with ties in column order,
-    that reduces to zero by a combination of columns the image does not span, or -1 when the
-    image spans every such combination."""
+    """``(column, image_rank)``: the first kernel relation outside the image's span, or -1."""
     image_start, image_length, image_arena = _pivots(image_indices, image_indptr,
                                                      indptr.shape[0] - 1)
     image_rank = int((image_start >= 0).sum())
@@ -119,7 +101,7 @@ def _kernel_escape(indices, indptr, rows, levels, image_indices, image_indptr):
     length = np.zeros(rows, np.int64)
     arena = np.empty(max(2 * indices.shape[0], 16), np.int64)
     used = 0
-    held_start = np.zeros(rows, np.int64)           # the combination kept beside each pivot
+    held_start = np.zeros(rows, np.int64)
     held_length = np.zeros(rows, np.int64)
     held = np.empty(16, np.int64)
     held_used = 0
@@ -158,7 +140,7 @@ def _kernel_escape(indices, indptr, rows, levels, image_indices, image_indptr):
             combo, combo_spare = combo_spare, combo
         if count > 0:
             continue
-        while combo_count > 0:                      # a relation: does the image span it?
+        while combo_count > 0:
             lead = combo[combo_count - 1]
             if image_start[lead] < 0:
                 return j, image_rank
@@ -177,8 +159,7 @@ def _bound():
             raise BackendUnavailable(
                 "the sparse reducer needs numpy and numba (pip install the 'jit' extra); the "
                 "pure-Python reference reducer needs neither.")
-        # Each kernel calls the ones before it, so they are compiled in that order and each
-        # replaces its plain function before the next is compiled against it.
+        # Each kernel calls the ones before it, so it is compiled only after they have been replaced.
         for function in (_unique_sorted, _xor_sorted, _grown, _pivots, _rank, _kernel_escape):
             globals()[function.__name__] = numba.njit(cache=True)(function)
         _kernels = (_rank, _kernel_escape)
@@ -195,17 +176,14 @@ def _row_count(indices) -> int:
 
 
 def f2_rank_sparse(csc) -> int:
-    """Rank over F2 of a 0/1 matrix in CSC form ``(indices, indptr)``:
-    ``reduce_reference.f2_rank``'s answer."""
+    """``reduce_reference.f2_rank``, compiled."""
     rank, _ = _bound()
     indices, indptr = _as_arrays(csc)
     return int(rank(indices, indptr, _row_count(indices)))
 
 
 def f2_kernel_escape_sparse(csc, levels, image_csc):
-    """``reduce_reference.f2_kernel_escape``'s answer for the matrix ``csc``, its columns'
-    filtration ``levels``, and ``image_csc`` over its column indices: the smallest level whose
-    kernel is not inside the image's span (None when all of it is), and the image's rank."""
+    """``reduce_reference.f2_kernel_escape``, compiled."""
     _, kernel_escape = _bound()
     indices, indptr = _as_arrays(csc)
     image_indices, image_indptr = _as_arrays(image_csc)

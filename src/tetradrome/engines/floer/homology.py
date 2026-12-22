@@ -1,25 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Grid homology, reduced to knot Floer homology HFK-hat (Phase 6).
-
-The differential preserves the Alexander grading and lowers Maslov by one, so each Alexander
-grading is a Maslov-graded F2 complex; we hand it to the shared back end with degree set to
--Maslov, so the back end's degree-raising differential matches. The grid (hat) homology of an
-n x n diagram is HFK-hat(K) (x) V^{(n-1)} with V = F2_{(0,0)} (+) F2_{(-1,-1)}, so dividing
-the grid Poincare polynomial by (1 + q^{-1} t^{-1})^{n-1} recovers HFK-hat; the quotient is
-checked by reconstructing the product (fail loud on mismatch).
-
-The flat KnotInfo marker list does not record which markers are O and which are X, so the
-diagram fixes a chirality only up to the global O<->X swap; HFK-hat is therefore determined
-up to mirror, (M, A) <-> (-M, -A). The tau invariant (later) pins chirality. The Seifert
-genus is the top Alexander grading carrying nonzero HFK-hat (the genus-detection theorem).
-
-The grading histogram, generation, and reduction all run through the one scheduler: it spawns
-the work, holds the memory model, and reproduces the serial reference exactly. ``mem_cap_bytes`` and ``vram_cap_bytes``
-lower the system-RAM and VRAM ceilings the scheduler runs under, never above the detected
-hardware, so a computation can be held to a tighter budget than the machine.
-"""
+"""HFK-hat and the genus from grid homology."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -37,12 +19,7 @@ from .scheduling import (
 
 def reduce_complexes(complexes: dict, *, backend: str = "bitint",
                      mem_cap_bytes: int | None = None, vram_cap_bytes: int | None = None) -> dict:
-    """Reduce ``{A: GradedComplex}`` to ``{(Maslov, Alexander): dimension}`` through the scheduler.
-
-    The per-grading complexes are independent, so the scheduler reduces them concurrently within
-    the machine's budget (spilling rather than failing under memory pressure). Every backend
-    returns the identical answer as the reference (the agreement discipline).
-    """
+    """``{(Maslov, Alexander): dimension}`` of ``{A: GradedComplex}``."""
     graph, assemble_key = reduction_graph(complexes, backend=backend)
     return run_to_result(graph, assemble_key,
                           mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes)
@@ -50,9 +27,7 @@ def reduce_complexes(complexes: dict, *, backend: str = "bitint",
 
 def grading_histogram(grid, *, mem_cap_bytes: int | None = None,
                       vram_cap_bytes: int | None = None) -> dict:
-    """Generator count per ``(Alexander, degree)`` grading over all n! states, counted in slices
-    through the scheduler. It builds no differentials and no matrices, so it prices a grid far too
-    large to generate or reduce: its dimensions set the reducer's matrix sizes."""
+    """Generators per (Alexander, minus Maslov)."""
     graph, merge_key = histogram_graph(grid)
     return run_to_result(graph, merge_key,
                           mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes)
@@ -60,11 +35,7 @@ def grading_histogram(grid, *, mem_cap_bytes: int | None = None,
 
 def grid_poincare(grid, *, backend: str = "bitint",
                   mem_cap_bytes: int | None = None, vram_cap_bytes: int | None = None) -> dict:
-    """Grid (hat) homology as ``{(Maslov, Alexander): dimension}`` over F2, computed end to end
-    through the scheduler: the grading histogram that prices the rest, then generation, a merge
-    partitioned by Alexander grading, a reduction per grading, and assembly into the Poincare
-    count.
-    """
+    """Grid homology as ``{(Maslov, Alexander): dimension}``."""
     histogram = grading_histogram(grid, mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes)
     graph, assemble_key = whole_knot_graph(grid, histogram, backend=backend)
     return run_to_result(graph, assemble_key,
@@ -72,7 +43,7 @@ def grid_poincare(grid, *, backend: str = "bitint",
 
 
 def _divide_by_V_once(p: dict) -> dict:
-    """Divide a bigraded count by (1 + q^{-1} t^{-1}); solve from the top corner down."""
+    """Divide by 1 + q^-1 t^-1, from the top corner down."""
     if not p:
         return {}
     maslov_range = range(min(m for m, _ in p), max(m for m, _ in p) + 1)
@@ -99,12 +70,7 @@ def _tensor_V(h: dict, power: int) -> dict:
 
 def hfk_hat(grid, *, backend: str = "bitint",
             mem_cap_bytes: int | None = None, vram_cap_bytes: int | None = None) -> dict:
-    """HFK-hat as ``{(Maslov, Alexander): rank}``.
-
-    Divides the grid Poincare polynomial by (1 + q^{-1} t^{-1})^{n-1} and verifies the
-    quotient by reconstruction. With the grid in the standard chirality this matches
-    KnotInfo directly.
-    """
+    """HFK-hat as ``{(Maslov, Alexander): rank}``; the division is checked by rebuilding."""
     return _hfk_from_poincare(grid, grid_poincare(
         grid, backend=backend, mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes))
 
@@ -123,8 +89,7 @@ def _hfk_from_poincare(grid, grid_homology: dict) -> dict:
 
 def grading_histogram_many(grids: dict, *, mem_cap_bytes: int | None = None,
                            vram_cap_bytes: int | None = None) -> tuple[dict, dict]:
-    """``grading_histogram`` for several grids in one scheduler run, as ``({name: histogram},
-    {name: why it failed})``."""
+    """``({name: histogram}, {name: why it failed})`` in one run."""
     return run_many({name: histogram_jobs(grid) for name, grid in grids.items()},
                     what="grading histogram",
                     mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes)
@@ -133,10 +98,7 @@ def grading_histogram_many(grids: dict, *, mem_cap_bytes: int | None = None,
 def hfk_hat_many(grids: dict, *, backend: str = "bitint", histograms: dict | None = None,
                  mem_cap_bytes: int | None = None,
                  vram_cap_bytes: int | None = None) -> tuple[dict, dict]:
-    """``hfk_hat`` for several grids sharing the machine, as ``({name: ranks}, {name: why it
-    failed})``: one scheduler run for every grid's histogram (skipped for the grids ``histograms``
-    already covers), then one for every grid's computation. A grid that fails does not stop the
-    others."""
+    """``({name: ranks}, {name: why it failed})`` in one run per stage."""
     histograms = dict(histograms or {})
     counted, failures = grading_histogram_many(
         {name: grid for name, grid in grids.items() if name not in histograms},
@@ -158,6 +120,6 @@ def hfk_hat_many(grids: dict, *, backend: str = "bitint", histograms: dict | Non
 
 def seifert_genus(grid, *, backend: str = "bitint",
                   mem_cap_bytes: int | None = None, vram_cap_bytes: int | None = None) -> int:
-    """Seifert genus: the top Alexander grading carrying nonzero HFK-hat (genus detection)."""
+    """The top Alexander grading of HFK-hat."""
     return max(a for _, a in hfk_hat(grid, backend=backend,
                                      mem_cap_bytes=mem_cap_bytes, vram_cap_bytes=vram_cap_bytes))

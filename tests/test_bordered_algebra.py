@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The algebra B(m, k, S) of the bordered Floer engine: its relations, the small examples the
-paper works out, the associative and Leibniz laws, and the gradings (arXiv:1603.06559, section
-3)."""
 import random
 from itertools import product
 

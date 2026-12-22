@@ -1,27 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The curved DA bimodule mho^1 of a local minimum (arXiv:1707.00597, sections 7 and 13.1).
-
-Read downwards, the cup closes the input's strands 0 and 1, the paper's 1 and 2, which the
-input matching pairs with strands alpha + 2 and beta + 2; the output's strand s is the input's
-s + 2, and the output matching pairs alpha with beta. A generator T_x is a preferred input
-idempotent x off position 0, so x holds position 2 and not 1; its output idempotent psi(x)
-drops that coordinate and shifts the rest down by two. These are the generators the paper calls
-Y R_2; the others, X L_1, never meet the restricted idempotents (Proposition 8.2).
-
-The operations are the paper's gamma operations, read from the graph (13.2) with vertices
-Y R_2, X and Y. Each input follows the edge its weights on the cup's two strands name: from
-Y R_2, U_2^m back to Y R_2 (an operation of one input) or U_2^m L_2 to X; from X, U_1^{m+1} to
-Y; from Y, U_2^{m+1} to X or U_2^m R_2 back to Y R_2, which ends the operation. Its value is
-U_alpha^{v_2} U_beta^{v_1} (x) T_y times the element of the output carrying the inputs' weights
-on the strands beyond the cup (Proposition 13.1 and Definition 7.3): v_1 sums the m of the edges
-X -> Y and v_2 those of the others, the numbers of C_2's and C_1's that Theorem 7.4's preferred
-sequence inserts. There is no operation without inputs.
-
-``curved_minimum_weight_budget`` bounds the total weight of any output on a given type D
-structure; a path whose output weight passes it is dropped, which makes the tensor product
-finite.
-"""
+"""The curved DA bimodule mho^1 of a local minimum (arXiv:1707.00597, sections 7 and 13.1)."""
 from __future__ import annotations
 
 from ...errors import TetradromeError
@@ -31,11 +10,7 @@ from .type_d import TypeD
 
 
 def curved_minimum_weight_budget(typed: TypeD) -> int:
-    """The largest doubled total weight an output of the curved mho^1 on ``typed`` can have.
-
-    The generators T have Delta = 0, so an output b (x) T y' of T y has Delta(b) = Delta(y) -
-    Delta(y') - 1, and over a curved algebra Delta(b) is minus the total weight of b.
-    """
+    """The largest doubled total weight an output of the curved mho^1 on ``typed`` can have."""
     doubled_delta = [2 * maslov - alexander
                      for maslov, alexander in zip(typed.maslov, typed.alexander)]
     return max(doubled_delta) - min(doubled_delta) + 2

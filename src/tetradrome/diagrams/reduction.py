@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Removing the crossings a knot diagram does not need: kinks and nugatory crossings.
-
-A kink is a crossing one of whose arcs returns to it; a first Reidemeister move removes it. A
-nugatory crossing is one whose removal disconnects the diagram: the two sides meet only there,
-so turning one side over (a half turn about an axis in the plane through the crossing) undoes
-it. Neither changes the knot. A diagram with neither is reduced: as a plane graph (crossings as
-vertices, arcs as edges) it has no loops and no cut vertices.
-
-PD convention as everywhere: crossing [a, b, c, d] lists its arcs counterclockwise from the
-incoming understrand, so a, c are the understrand and b, d the overstrand. The reduced code is
-relabelled 1..2n along the knot with the understrand running a -> c = a + 1 (mod 2n), KnotInfo's
-convention.
-"""
+"""Removes kinks and nugatory crossings and labels a diagram canonically."""
 from __future__ import annotations
 
 from .model import PDCode
@@ -65,7 +53,7 @@ def _remove_kink(crossings) -> bool:
                 continue
             kept = crossing[(position + 2) % 4], crossing[(position + 3) % 4]
             del crossings[index]
-            if kept[0] != kept[1]:          # otherwise the crossing was the whole diagram
+            if kept[0] != kept[1]:
                 _rename(crossings, kept[1], kept[0])
             return True
     return False
@@ -104,8 +92,7 @@ def _remove_nugatory(crossings) -> bool:
                      crossing[(first + 3) % 4]: crossing[(first + 1) % 4]}
         far_side = side[(first + 2) % 4]
         for other, other_crossing in enumerate(crossings):
-            # Turning the far side over mirrors its plane picture and swaps every crossing's
-            # over and under strands: reversing the counterclockwise list does both.
+            # Turning one side over mirrors its picture and swaps over and under: reversing the lists does both.
             if other != index and component[other] == far_side:
                 other_crossing.reverse()
         del crossings[index]
@@ -116,9 +103,7 @@ def _remove_nugatory(crossings) -> bool:
 
 
 def _relabelled(crossings, ends, start) -> PDCode:
-    """Labels 1..2n in the order the knot passes them, from the arc entering the slot
-    ``start = (crossing, position)``; crossings numbered in the order the walk first meets them,
-    each listed from its incoming understrand. ``ends`` is ``_slots(crossings)``."""
+    """The diagram labelled along the knot from the arc entering the slot ``start``."""
     label_of = {}
     understrand_entry = {}
     met: dict = {}
@@ -143,8 +128,7 @@ def _relabelled(crossings, ends, start) -> PDCode:
 
 
 def relabellings(pd: PDCode) -> list:
-    """The diagram relabelled from every arc in both directions: each a code of the same
-    diagram, first in canonical order (the least)."""
+    """The diagram's codes from every arc in both directions, least first."""
     crossings = [list(crossing) for crossing in pd]
     ends = _slots(crossings)
     codes = {_relabelled(crossings, ends, (index, position))
@@ -153,10 +137,7 @@ def relabellings(pd: PDCode) -> list:
 
 
 def reduced(pd: PDCode) -> PDCode:
-    """The knot's diagram without kinks or nugatory crossings, in canonical labelling: relabelled
-    along the knot, the least such code. Two codes of one diagram that differ only in labelling
-    reduce to the same code. An unknot diagram may reduce to no crossings at all, the empty code.
-    A code of several closed curves is a link, not a knot, and raises."""
+    """The knot's diagram without kinks or nugatory crossings, as its least code."""
     crossings = [list(crossing) for crossing in pd]
     curves = _components(crossings)
     if curves != 1:

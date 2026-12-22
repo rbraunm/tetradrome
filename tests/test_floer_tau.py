@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the grid tau invariant (engine Phase 6).
-
-tau matches KnotInfo's Ozsvath-Szabo tau directly, including the sign, over the derived roster
-(n <= 8 by default, n <= 10 under --heavy); the roster includes 8_19 (the (3,4)-torus knot,
-tau = 3), a value well above the small alternating knots. A separate test pins that the sign
-tracks chirality (mirror negates tau). ``tau`` runs through the scheduler; it is pinned against
-the serial ``tau_reference`` and, piece by piece, against the reference's own matrices.
-"""
 from collections import defaultdict
 
 import pytest
@@ -37,9 +29,7 @@ def test_scheduled_tau_matches_serial_reference(name):
 
 
 def test_tau_graph_reports_the_reference_ranks():
-    # The graph's result carries the Maslov-0 generator count and the two boundary ranks beside
-    # the level, so the merged matrices are pinned against the reference's, not only the final
-    # answer. slice_states is forced small: the trefoil's 120 states split into eight slices.
+    # Small slices, so that the merge across slices is exercised.
     grid = GridDiagram.from_knotinfo("3_1")
     by_maslov = defaultdict(list)
     for state in grid.generators():
@@ -58,7 +48,6 @@ def test_tau_graph_reports_the_reference_ranks():
 
 
 def test_tau_sign_tracks_chirality():
-    # The right- and left-handed trefoils have opposite tau; the grid distinguishes them.
     trefoil = GridDiagram.from_knotinfo("3_1")
     mirror = GridDiagram(list(reversed(trefoil.O)), list(reversed(trefoil.X)))
     assert tau(trefoil) == -tau(mirror)

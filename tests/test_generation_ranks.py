@@ -1,15 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Agreement: the lexicographic ranking that gives generators their integer identity is exact.
-
-``_rank`` must invert ``_unrank`` (so a generator's rank round-trips), and the jit
-``target_ranks_block`` must return ``_rank`` of the transposed permutation for every surviving
-pair -- this is the identity the scheduled merge keys on, so an error here would corrupt the
-complexes (the scheduler's serial-vs-grid_complexes test would also catch it; this pins the cause
-directly). Ranking is pure permutation arithmetic, independent of the markers, so the staircase
-grids exhaust the permutation space and cover it.
-"""
 from __future__ import annotations
 
 import math
@@ -35,9 +26,6 @@ def test_rank_inverts_unrank(n):
 @pytest.mark.skipif(not HAVE_NUMPY, reason="the jit tier needs numpy")
 @pytest.mark.parametrize("n", range(2, 9))
 def test_unrank_block_matches_unrank(n):
-    # The vectorized state build must reproduce _unrank bit-for-bit over a whole slice: this is the
-    # generation slice's input, pinned directly (the scheduler's grid_complexes test catches it too,
-    # but this isolates the cause). Pure permutation arithmetic, so no grid is needed.
     import numpy as np
 
     total = math.factorial(n)
@@ -49,8 +37,6 @@ def test_unrank_block_matches_unrank(n):
 
 @pytest.mark.skipif(not HAVE_NUMPY, reason="the jit tier needs numpy")
 def test_unrank_block_contiguous_slice_and_empty():
-    # Generation requests contiguous slices [start, stop); a start past zero must match _unrank, and
-    # an empty slice must yield no rows (the start >= stop case generation guards before calling).
     import numpy as np
 
     n = 7

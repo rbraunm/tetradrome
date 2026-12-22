@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for generate.py's per-oracle rendering logic.
-
-These build synthetic Measurements and exercise the pure helpers -- capability detection, verdict
-aggregation (mismatch dominates), the n/a and error cells, per-section column selection, and the
-no-computing-oracle fallback -- so they run with no tetradrome, no oracle binaries, and no live
-run. The actual measurement (measure / _tetraCell / _runOracles) is exercised by a real artifact
-run on CT 250.
-"""
 import os
 import sys
 import types
@@ -18,12 +10,9 @@ import adapters   # noqa: E402
 import generate   # noqa: E402
 
 M = adapters.Measurement
-LADDER = [("3_1", None), ("4_1", None)]        # 3_1 chiral, 4_1 amphichiral
+LADDER = [("3_1", None), ("4_1", None)]
 LADDER_NONTORUS = [("4_1", None)]
 
-# A Khovanov section as several oracles would report it: KnotJob/JavaKh/KhoHo/sage all do rational
-# Khovanov (mirror on the chiral knot, pass on the amphichiral), KhoHo is n/a on the non-torus knot,
-# and only KnotJob does s. sage additionally does Jones (a classical row).
 ORACLE_RESULTS = {
     "knotjob": {
         "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.30, agree="mirror"),
@@ -61,15 +50,15 @@ def test_computes_detects_capability_from_returned_keys():
 
 def test_oracle_cell_verdict_mismatch_dominates_and_median_time():
     cell = generate._oracleCellFor(ORACLE_RESULTS["knotjob"], "rational_khovanov_homology", LADDER)
-    assert cell["verdict"] == "mirror"                 # mirror (3_1) beats pass (4_1)
-    assert cell["ms"] == 350.0                          # median(0.30, 0.40) s -> ms
+    assert cell["verdict"] == "mirror"
+    assert cell["ms"] == 350.0
     assert generate._oracleCellText(cell) == "350.00 ms \u2194"
 
 
 def test_oracle_cell_all_pass_and_derived_no_time():
     cell = generate._oracleCellFor(ORACLE_RESULTS["sage"], "rational_khovanov_homology", LADDER)
     assert cell["verdict"] == "pass"
-    assert cell["ms"] is None                           # sage's Khovanov rows are same-run
+    assert cell["ms"] is None
     assert generate._oracleCellText(cell) == "same call \u2713"
 
 
@@ -83,7 +72,6 @@ def test_oracle_cell_na_when_applies_but_not_to_these_knots():
         ORACLE_RESULTS["khoho"], "rational_khovanov_homology", LADDER_NONTORUS)
     assert cell == {"na": True}
     assert generate._oracleCellText(cell) == "n/a"
-    # but on a ladder including the torus knot it reports, not n/a
     mixed = generate._oracleCellFor(ORACLE_RESULTS["khoho"], "rational_khovanov_homology", LADDER)
     assert mixed.get("verdict") == "mirror" and mixed["ms"] == 500.0
 

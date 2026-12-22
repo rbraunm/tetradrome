@@ -1,21 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Numba-JIT bit-packed F2 reducer (engine Phase 5).
-
-The reduction logic lives in `_f2_rank_packed_impl`, written to be valid both as plain
-numpy and under numba's nopython mode: explicit loops over a uint64 word matrix, an
-integer pivot table indexed by leading row, in-place column XOR. When numba is installed
-the function is compiled with `njit` on first use; otherwise it runs as ordinary Python,
-so `f2_rank_jit` is correct everywhere and merely faster with numba.
-
-Both numpy and numba are imported lazily, only when the jit reducer is first called -- not
-at import time. For numpy that keeps the package importable, and the pure-Python `reference`
-and `bitint` tiers usable, with no numpy installed (it is an optional accel dependency);
-numpy is required only when this tier actually runs. The lazy numba import additionally
-avoids paying its cost under multiprocessing `spawn` in workers that run a *different*
-backend -- only workers that run the jit tier compile it.
-"""
+"""Packed F2 rank compiled by Numba."""
 from __future__ import annotations
 
 import importlib.util
@@ -23,12 +9,11 @@ import importlib.util
 from ..errors import BackendUnavailable
 from .reduce_f2_packed import _pack_csc
 
-# Cheap presence checks that do NOT import (or compile) the optional deps.
 HAVE_NUMPY = importlib.util.find_spec("numpy") is not None
 HAVE_NUMBA = importlib.util.find_spec("numba") is not None
 
-np = None           # bound lazily on first call; numpy is an optional accel dependency
-_reducer = None     # lazily bound to the compiled (or plain) implementation on first call
+np = None
+_reducer = None
 
 
 def _f2_rank_packed_impl(mat, nwords):
@@ -36,7 +21,7 @@ def _f2_rank_packed_impl(mat, nwords):
     n_cols = mat.shape[0]
     nbits = nwords * 64
     max_piv = n_cols if n_cols < nbits else nbits
-    pivot_of_row = np.full(nbits, -1, dtype=np.int64)   # leading row -> pivot slot, or -1
+    pivot_of_row = np.full(nbits, -1, dtype=np.int64)
     pivots = np.zeros((max_piv, nwords), dtype=np.uint64)
     v = np.zeros(nwords, dtype=np.uint64)
     one = np.uint64(1)
@@ -84,8 +69,7 @@ def _get_reducer():
 
 
 def f2_rank_jit(csc, nrows: int) -> int:
-    """GF(2) rank via the (numba-compiled if available) packed reducer. `csc` is the
-    ``(indices, indptr)`` pair GradedComplex.differential returns."""
+    """GF(2) rank via the (numba-compiled if available) packed reducer."""
     global np
     if np is None:
         if not HAVE_NUMPY:

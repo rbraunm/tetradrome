@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
-"""NUMA contention probe for the grid-Floer kernels (diagnostic).
-
-Question: do the scheduled grid kernels keep their per-state speed as more cores run them at
-once -- on one NUMA node's physical cores, on both nodes' physical cores, and on every logical
-CPU? The answer decides whether the scheduler should fill both nodes with one calculation's jobs
-or give each node its own calculation, and whether hyperthread siblings are worth using.
-
-Method: run a real slice job on N cores at once, each worker pinned to one CPU and all released
-together by a barrier, for N = 1, one node's physical cores, all physical cores, all logical
-CPUs. Two kinds of job, as the scheduler runs them:
-  generation  -- gradings, differential and target ranks for a slice (`_generate_slice`)
-  histogram   -- gradings only (`_histogram_slice`)
-The kernels are bound in the parent before the workers fork (`prewarm`), so no worker compiles
-inside its timed region.
-
-Reading: x is per-state wall time against the same kind's N=1 baseline. Flat through all physical
-cores: the work is compute-bound and both nodes scale, so one calculation may spread over both.
-Climbing at one node's physical cores: shared bandwidth or cache inside a node. Worse on the
-second node than the first (the per-node line): placement or remote memory. A jump only at all
-logical CPUs: hyperthread siblings share a core and add little. cpu/st near wall/st means the
-workers ran, not waited.
-
-Peak RAM is about N * SLICE * 2 KB at grid number 10.
-"""
+"""Per-state time of the grid kernels as more workers run at once, by NUMA placement."""
 import os
 import time
 import resource
@@ -34,7 +11,7 @@ from tetradrome.engines.floer.grid import staircase_grid
 from tetradrome.engines.floer.generation import _generate_slice, _histogram_slice
 
 N_GRID = 10
-SLICE = 40000            # states per worker; every worker takes the same first slice
+SLICE = 40000
 REPEAT_BASELINE = 3
 
 
@@ -52,11 +29,7 @@ def parse_cpulist(text):
 
 
 def read_topology(allowed):
-    """(node_cpus, node_of, ordered, reps_first_node, n_phys, n_log).
-
-    ordered lists allowed cpus as: node0 physical reps, node1 physical reps,
-    ..., then the 2nd HT sibling of each -- so ordered[:k] grows by locality
-    (fills one socket's physical cores, then the other, then HT siblings)."""
+    """The CPUs ordered by locality: node 0's cores, node 1's, then their second threads."""
     node_cpus = {}
     for entry in sorted(os.listdir("/sys/devices/system/node")):
         if not entry.startswith("node"):
@@ -98,7 +71,7 @@ def read_topology(allowed):
 def worker(o_markers, x_markers, kind, core, barrier, queue):
     try:
         os.sched_setaffinity(0, {core})
-        barrier.wait(timeout=300)            # release all workers together -> real contention
+        barrier.wait(timeout=300)  # all workers start together
         wall0, cpu0 = time.perf_counter(), time.process_time()
         if kind == "gen":
             result = _generate_slice((o_markers, x_markers, 0, SLICE))
@@ -118,7 +91,7 @@ def worker(o_markers, x_markers, kind, core, barrier, queue):
 
 
 def run_batch(o_markers, x_markers, kind, cores):
-    ctx = mp.get_context("fork")             # inherit warm imports; timed region is pure compute
+    ctx = mp.get_context("fork")
     barrier = ctx.Barrier(len(cores))
     queue = ctx.Queue()
     procs = [ctx.Process(target=worker, args=(o_markers, x_markers, kind, c, barrier, queue))

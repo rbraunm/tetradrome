@@ -1,13 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for complex-size prediction and backend routing (engine Phase 5).
-
-predict_size reports exact structural facts, so it is checked against the actual complex.
-route_backend is a decision function, so each branch is exercised with constructed sizes
-and GpuConfig objects -- no device needed -- to pin down exactly when work goes to the GPU,
-when it stays on the CPU, and when an over-budget prediction must fail loudly.
-"""
 import pytest
 
 from tetradrome import knots
@@ -23,7 +16,6 @@ from tetradrome.algebra.memory import (
 )
 from tetradrome.engines import khovanov
 
-# A complex whose largest grading is known, to check the peak arithmetic exactly.
 from tetradrome.algebra import GradedComplex
 
 
@@ -60,7 +52,6 @@ def test_dense_block_ops_arithmetic():
     assert dense_block_ops(3, 2) == 6
     # 100 cols into 70 rows: nwords=ceil(70/64)=2, ops = 100*70*2 = 14000
     assert dense_block_ops(100, 70) == 14000
-    # an empty side is no work
     assert dense_block_ops(0, 5) == 0
     assert dense_block_ops(5, 0) == 0
 
@@ -78,31 +69,27 @@ def test_predict_cost_grows_with_complex_size():
 
 
 def test_predict_cost_is_dimension_based_like_predict_size():
-    # predict_cost predicts the dense block from the dimensions (an upper bound), the same basis
-    # as predict_size: C^0=5 -> C^1=3 predicts 5*3*1 ops even with the differential unpopulated.
+    # C^0 = 5 into C^1 = 3: 5*3*1.
     cx = GradedComplex({0: 5, 1: 3}, {})
     assert predict_cost(cx) == dense_block_ops(5, 3)
 
 
 def test_predict_cost_zero_without_an_adjacent_degree():
-    # a lone nonempty degree has no boundary block to reduce
     assert predict_cost(GradedComplex({0: 5}, {})) == 0
 
 
 def test_reduce_host_bytes_is_backend_aware():
     MiB = 2**20
     peak = 100 * MiB
-    # pure-Python tiers: 10 MiB fork base + half the packed peak (pivots only, no matrix built).
+    # 10 MiB and half the packed peak.
     assert reduce_host_bytes(peak, "bitint") == 10 * MiB + 50 * MiB
     assert reduce_host_bytes(peak, "reference") == 10 * MiB + 50 * MiB
-    # packed tiers: 40 MiB fork base + the full packed peak (word matrix + pivots).
+    # 40 MiB and the packed peak.
     assert reduce_host_bytes(peak, "jit") == 40 * MiB + 100 * MiB
     assert reduce_host_bytes(peak, "packed-cpu") == 40 * MiB + 100 * MiB
 
 
 def test_reduce_host_bytes_charges_fork_base_on_empty_grading():
-    # A near-empty grading still costs a worker its fork base -- the term the old packed-only
-    # model omitted, which made small reductions look nearly free and under-provisioned them.
     assert reduce_host_bytes(0, "bitint") == 10 * 2**20
     assert reduce_host_bytes(0, "jit") == 40 * 2**20
 
@@ -114,8 +101,6 @@ def test_reduce_host_bytes_unknown_backend_is_conservative():
 
 
 def test_reduce_host_bytes_bitint_under_packed_prediction():
-    # The point of the fix: for a substantial grading the default bitint tier is priced below the
-    # raw packed peak the old model charged, since it never materializes the matrix.
     peak = 200 * 2**20
     assert reduce_host_bytes(peak, "bitint") < peak
 
@@ -160,5 +145,5 @@ def test_ram_budget_exceeded_raises():
 
 def test_route_accepts_a_complex_directly():
     cx = next(iter(khovanov.khovanov_complexes(knots.from_name("3_1").pd_code).values()))
-    d = route_backend(cx, tiers.available_f2_backends())  # real detection, no GPU here
+    d = route_backend(cx, tiers.available_f2_backends())
     assert d.backend in ("bitint", "reference")

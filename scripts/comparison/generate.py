@@ -2,16 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Generate BENCHMARKS.md: Tetradrome's native engines vs the established tools, timed live.
-
-Run on a host that has the oracles installed (CT 250 is the comprehensive one); the generator
-captures whatever is present, times it on a fixed knot ladder, and writes pretty markdown to
-``BENCHMARKS.md`` AND to stdout. It reports times and the measured state as DATA -- never a
-pass/fail or a speed gate (CLAUDE.md). An absent oracle is reported absent, never faked.
-
-    python scripts/comparison/generate.py                 # default ladder, writes BENCHMARKS.md
-    python scripts/comparison/generate.py --reps 5 --out BENCHMARKS.md
-"""
+"""Measures Tetradrome and every oracle on this host and writes BENCHMARKS.md."""
 from __future__ import annotations
 
 import argparse
@@ -28,16 +19,7 @@ import spec                                         # noqa: E402
 
 DEFAULT_LADDER = ["3_1", "4_1", "5_2", "6_2", "7_4", "8_19"]
 
-# Output glyphs as \u escapes so this source stays ASCII while the markdown renders pretty.
-_STATUS = {
-    "done": "\u2705 done",
-    "landing": "\U0001F6A7 landing",
-    "near": "\U0001F51C near",
-    "build": "\U0001F527 build",
-    "bound": "\U0001F4CF bound",
-    "research": "\U0001F52C research",
-    "out": "\u26D4 out",
-}
+# Escapes keep this source ASCII.
 _KNOTINFO = {"yes": "\u2713", "partial": "~", "no": "\u2717"}
 _AGREE = {
     "pass": "\u2713 matches KnotInfo",
@@ -50,7 +32,6 @@ _AGREE = {
 }
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-# Clean column header per group (the verbose Group.oracle text is for the blurb, not the table).
 _ORACLE_COL = {
     "kfh": "knot_floer_homology",
     "knotjob": "KnotJob",
@@ -62,12 +43,8 @@ _ORACLE_COL = {
     "knotkit": "knotkit",
     "khtpp": "kht++",
     "snappy": "SnapPy",
-    "knotinfo_bounds": "KnotInfo (value)",
-    "apex": "(no peer)",
 }
 
-
-# ---- environment / provenance -------------------------------------------------------------
 
 def _cpuModel():
     try:
@@ -127,8 +104,6 @@ def hostFacts():
     }
 
 
-# ---- measurement --------------------------------------------------------------------------
-
 def _medianMs(seconds_list):
     clean = [s for s in seconds_list if s is not None]
     if not clean:
@@ -137,13 +112,7 @@ def _medianMs(seconds_list):
 
 
 def measure(ladder, reps):
-    """Native cells per invariant, plus every present oracle's full output cached per knot.
-
-    Returns (tetraCells, oracleResults, oracleLive):
-      tetraCells    {invariantName: {ms, label, agree}}                      Tetradrome's column
-      oracleResults {oracleKey: {knotName: {invariantName: Measurement}}}    one run per knot
-      oracleLive    {oracleKey: (present, detail)}
-    """
+    """Native cells per invariant, plus every present oracle's full output cached per knot."""
     oracleLive = {orc.key: orc.available() for orc in adapters.ORACLES}
     oracleResults = _runOracles(ladder, reps, oracleLive)
     tetraCells = {inv.name: _tetraCell(inv, ladder, reps) for inv in spec.INVARIANTS}
@@ -151,8 +120,7 @@ def measure(ladder, reps):
 
 
 def _runOracles(ladder, reps, oracleLive):
-    """Run each present oracle ONCE per knot -- a single run yields all of that oracle's invariants,
-    so nothing is recomputed per row. {oracleKey: {knotName: {invariantName: Measurement}}}."""
+    """Every present oracle's results, {oracle: {knot: {invariant: Measurement}}}."""
     results = {}
     for orc in adapters.ORACLES:
         present, _detail = oracleLive[orc.key]
@@ -162,8 +130,8 @@ def _runOracles(ladder, reps, oracleLive):
         for name, knot in ladder:
             try:
                 perKnot[name] = orc.run(knot, reps)
-            except Exception as error:                       # a run should catch its own failures;
-                perKnot[name] = {"__error__": str(error)}    # if not, keep the artifact alive
+            except Exception as error:  # one broken oracle does not lose the artifact
+                perKnot[name] = {"__error__": str(error)}
         results[orc.key] = perKnot
     return results
 
@@ -185,21 +153,13 @@ def _tetraCell(inv, ladder, reps):
     return {"ms": None, "label": "unknown tetra kind", "agree": "n/a"}
 
 
-# ---- oracle capability & cells (derived from what each run actually returns) ---------------
-
 def _computes(perKnot, invName):
     """True if this oracle's run returned the invariant for any knot -- i.e. it computes it."""
     return any(invName in byInvariant for byInvariant in perKnot.values())
 
 
 def _oracleCellFor(perKnot, invName, ladder):
-    """Aggregate one oracle's measurements for one invariant across the ladder.
-
-    None  -> the oracle does not compute this invariant at all (render "-").
-    {error}   -> the run reported an error (render loud).
-    {na}      -> applies in principle but not to these knots (e.g. KhoHo on a non-torus knot).
-    {ms, verdict} -> otherwise; verdict is the worst agreement seen (mismatch dominates), so a
-                     disagreement on any knot is never hidden by aggregation."""
+    """Aggregate one oracle's measurements for one invariant across the ladder."""
     seconds, agrees, errored, seen = [], [], False, False
     for name, _knot in ladder:
         measurement = perKnot.get(name, {}).get(invName)
@@ -262,7 +222,6 @@ def _tetraCellText(cell):
 
 
 def _fallbackColumn(group, oracleLive, oracleByKey):
-    """A section with no computing oracle this run keeps one informational column: (header, label)."""
     if group.key not in oracleByKey:
         return _ORACLE_COL.get(group.key, group.oracle), "no computing peer"
     present, _detail = oracleLive.get(group.key, (False, ""))
@@ -271,12 +230,8 @@ def _fallbackColumn(group, oracleLive, oracleByKey):
     return _ORACLE_COL.get(group.key, group.key), "adapter pending"
 
 
-# ---- markdown -----------------------------------------------------------------------------
-
 def _cell(text):
-    """Make text safe inside a markdown table cell: escape pipes (which are column delimiters,
-    e.g. the |Delta(-1)| / |s|/2 absolute-value notation) and flatten any newline, so a cell can
-    never split the row or break alignment."""
+    """Text safe inside a table cell."""
     return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
@@ -294,14 +249,11 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
 
     add("## How to read this\n")
     add("Rows are grouped by the **computational gold-master** that already exists for each "
-        "invariant. KnotInfo is the value oracle throughout (the `KnotInfo` column), and its own "
-        "group only for the bounds no program computes. Tetradrome computes every \"done\" row "
-        "**natively** - the external tools are validators, never a compute backend.\n")
-    add("Status: " + "  ".join(_STATUS[s] for s in
-        ["done", "landing", "near", "build", "bound", "research"]) + ".\n")
-    add("Empty cells are honest: *not implemented (target)* = we don't compute it yet (the oracle "
-        "time is the bar to aim at); *absent (this run)* = the oracle wasn't installed on this "
-        "host; *no computing peer* = no program computes it for general knots.\n")
+        "invariant. A row with a time in the Tetradrome column is computed **natively** - the "
+        "external tools are validators, never a compute backend.\n")
+    add("Empty cells are honest: *not implemented (target)* = Tetradrome does not "
+        "compute it and the oracle's time is the bar; *absent (this run)* = the oracle was "
+        "not installed on this host.\n")
 
     add("## How this run was generated\n")
     add(f"- **Host:** `{facts['host']}` - {facts['cpu']}, {facts['cores']} logical cores, "
@@ -328,31 +280,30 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
         columns = _sectionColumns(invs, oracleResults)
         if columns:
             headers = " | ".join(_ORACLE_COL.get(k, k) for k in columns)
-            add(f"| Invariant | Math | In \u2192 Out | Status | KnotInfo | Tetradrome | "
+            add(f"| Invariant | Math | In \u2192 Out | KnotInfo | Tetradrome | "
                 f"{headers} | Validation |")
-            add("|" + "---|" * (7 + len(columns)))
+            add("|" + "---|" * (6 + len(columns)))
             fallbackLabel = None
         else:
             fallbackHeader, fallbackLabel = _fallbackColumn(group, oracleLive, oracleByKey)
-            add(f"| Invariant | Math | In \u2192 Out | Status | KnotInfo | Tetradrome | "
+            add(f"| Invariant | Math | In \u2192 Out | KnotInfo | Tetradrome | "
                 f"{fallbackHeader} | Validation |")
-            add("|---|---|---|---|---|---|---|---|")
+            add("|---|---|---|---|---|---|---|")
         for inv in invs:
             tetra = tetraCells[inv.name]
             oracleCells = ([_oracleCellFor(oracleResults[k], inv.name, ladder) for k in columns]
                            if columns else [])
             if tetra["agree"] not in ("n/a", ""):
-                validationKey = tetra["agree"]            # native computed: its check vs KnotInfo
+                validationKey = tetra["agree"]
             elif any(c is not None and not c.get("na") and not c.get("error")
                      for c in oracleCells):
-                validationKey = "oracle"                  # native target, but a tool provides it
+                validationKey = "oracle"
             else:
                 validationKey = "n/a"
             row = [
                 f"**{_cell(inv.label)}**",
                 _cell(inv.math),
                 _cell(f"{inv.inputs} \u2192 {inv.outputs}"),
-                _STATUS.get(inv.status, inv.status),
                 _KNOTINFO.get(inv.knotinfo, "?"),
                 _cell(_tetraCellText(tetra)),
             ]
@@ -367,9 +318,8 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
     add("## Honest caveats\n")
     add("- **Speed is a target, not a verdict.** Where Tetradrome trails a compiled oracle "
         "(notably knot Floer homology vs Szabo's compiled-C HFKcalc), the gap is pure Python "
-        "against compiled code: both run bordered-algebra algorithms. tau still runs on the "
-        "grid engine, which pays n!, until the bordered engine computes it "
-        "(roadmap/design/homology-engine.md, Phase 10). Trailing a compiled tool while staying "
+        "against compiled code: both run bordered-algebra algorithms. tau runs on the "
+        "grid engine, which pays n!. Trailing a compiled tool while staying "
         "native, auditable, and portable is the accepted trade.")
     add("- **In-process vs cold-subprocess timings.** These are not all measured the same way. "
         "Tetradrome is timed in a process of its own, best of the repeats, so its numbers leave "
@@ -379,8 +329,7 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
         "every call, so their numbers include that start, and for the Java and Sage stacks are "
         "dominated by it. A native-vs-subprocess gap therefore partly measures process launch, "
         "not math; the in-process oracles are the fair head-to-head, where Regina is ahead of "
-        "native on Jones and Alexander. Amortizing that startup with a persistent oracle session "
-        "is a tracked improvement.")
+        "native on Jones and Alexander.")
     add("- **Chirality.** Tetradrome follows KnotInfo's mirror convention; `knot_floer_homology` "
         "may report the mirror, so tau / s agreement is judged up to sign.")
     add("- **Host matters.** These are this host's numbers. The grid Floer engine's multi-core "
@@ -390,8 +339,6 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
         "reference exactly; speed never changes a result.\n")
     return "\n".join(lines)
 
-
-# ---- entry ---------------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(description="Generate the Tetradrome comparison artifact.")

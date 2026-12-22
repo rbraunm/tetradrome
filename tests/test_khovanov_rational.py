@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Validate the signed rational Khovanov complex (Phase 3, step 3a-2).
-
-Three independent checks on the cube edge signs and the rational lane:
-
-1. d^2 = 0 over Q (enforced inside rational_homology). Over F2 signs are invisible, so
-   this is what actually certifies the sign assignment.
-2. The rational homology equals KnotInfo's free ranks -- the torsion-free part of the
-   unreduced integral vector -- up to the global mirror pinned in Phase 2c. Rational
-   Khovanov has no torsion, so it sees exactly the free summands.
-3. Reducing the signed complex mod 2 reproduces the Phase 2 F2 homology exactly (signs
-   vanish mod 2). This ties the two lanes together: same construction, two coefficients.
-"""
 import pytest
 
 from tetradrome import knots
@@ -40,7 +28,6 @@ def _signed_reduced_mod2(pd) -> dict[tuple[int, int], int]:
 @pytest.mark.parametrize("name", KNOTS)
 def test_rational_khovanov_matches_knotinfo_free_ranks(name):
     pd = knots.from_name(name).pd_code
-    # khovanov_homology_q runs verify_d_squared over Q internally -> certifies signs.
     assert khovanov.khovanov_homology_q(pd) == ki.known_answer(name, "rational_khovanov_homology")
 
 
@@ -52,7 +39,6 @@ def test_signed_complex_reduced_mod2_reproduces_f2(name):
 
 @pytest.mark.parametrize("name", KNOTS)
 def test_rational_chain_dimensions_unchanged_by_signs(name):
-    # Signs do not change the chain groups, only the maps: total Q dim == unreduced size.
     pd = knots.from_name(name).pd_code
     total = sum(cx.total_dim() for cx in khovanov.khovanov_complexes_q(pd).values())
     assert total == khovanov.unreduced_size(pd)

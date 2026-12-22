@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Imported by the scheduler's forkserver so the workers it forks inherit the block kernels bound.
-
-A process binds a numba kernel on its first call, loading the cached compile; for the four grid
-kernels together that costs about 0.6 s. Every scheduler worker is a fresh process, so without
-this each slice job paid it: a generation slice of 4096 states at grid number 10 took 0.63 s in a
-fresh process against 0.044 s once bound. Importing this module runs each kernel once, on the two
-states of a 2 x 2 grid, with the argument types the slice jobs use. The sparse reducer tau's
-rank and level search run on is bound the same way.
-"""
+"""Binds the compiled kernels, so that forked workers inherit them."""
 from __future__ import annotations
 
 from .differential_jit import (

@@ -1,19 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The resource ledger: what is committed right now, and what is free.
-
-Every allocation goes in and out through ``add``, ``remove``, ``discard`` and ``set_actual``,
-which keep running totals beside the allocations, so a query costs the same whether the ledger
-holds ten allocations or a hundred thousand. Each allocation is charged the worse of its declared peak and its
-measured actual usage (``max(peak, actual)``): a job still ramping toward its peak is charged
-the full peak, so its low current usage cannot trick us into over-admitting, and a job that
-has exceeded its prediction is charged its real usage, so a low estimate cannot either.
-
-Memory binds on two axes at once: per NUMA node (a node-pinned job's RAM must fit that node's
-physical RAM) and globally (the sum across nodes must fit the cgroup ceiling). Cores are
-tracked as concrete ids so a placement can pin to them.
-"""
+"""The resource ledger: what is committed right now, and what is free."""
 from __future__ import annotations
 
 import dataclasses
@@ -25,9 +13,7 @@ from .job import Placement
 
 @dataclasses.dataclass
 class Allocation:
-    """A running job's hold on resources. ``actual_*`` are updated by the live sampler; the
-    ledger charges ``max(declared, actual)``. ``node_index`` is the node a pinned job's cores
-    and RAM belong to (None when unpinned); ``gpu_index`` is set for a GPU placement."""
+    """A running job's hold on resources."""
     job_key: object
     placement: Placement
     cores: frozenset
@@ -49,8 +35,7 @@ class Allocation:
 
 
 class Ledger:
-    """Live accounting against a fixed machine. Pure reads; the scheduler loop mutates it via
-    add/remove/set_actual as jobs start, finish, and are sampled."""
+    """Live accounting against a fixed machine."""
 
     def __init__(self, machine: Machine):
         self.machine = machine
@@ -63,7 +48,6 @@ class Ledger:
         self._core_holders: Counter = Counter()
         self._kind_on: dict = {}        # CPU -> the kind of the job holding it
 
-    # ---- mutation ----
 
     def _charge(self, alloc: Allocation, sign: int) -> None:
         self._ram += sign * alloc.charged_ram
@@ -89,8 +73,7 @@ class Ledger:
         return alloc
 
     def discard(self, job_key) -> None:
-        """Remove an allocation if present, no error if it is not. For held outputs, whose charge
-        may or may not exist when a component is abandoned."""
+        """Remove an allocation if present, no error if it is not."""
         if job_key in self._allocs:
             self.remove(job_key)
 
@@ -104,7 +87,6 @@ class Ledger:
     def allocations(self) -> tuple:
         return tuple(self._allocs.values())
 
-    # ---- cores ----
 
     def free_cores(self, node_index: int) -> frozenset:
         return self._nodes[node_index].cores - self._core_holders.keys()
@@ -119,7 +101,6 @@ class Ledger:
             free |= (node.cores - self._core_holders.keys())
         return frozenset(free)
 
-    # ---- memory (per node and global) ----
 
     def committed_ram_node(self, node_index: int) -> int:
         return self._ram_by_node[node_index]
@@ -133,7 +114,6 @@ class Ledger:
     def global_free_ram(self) -> int:
         return self.machine.mem_cap_bytes - self.global_committed_ram()
 
-    # ---- vram (per device) ----
 
     def committed_vram(self, gpu_index: int) -> int:
         return self._vram_by_gpu[gpu_index]

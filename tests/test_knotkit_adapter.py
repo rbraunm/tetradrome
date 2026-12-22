@@ -1,13 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tier-0+ checks for the knotkit validator (Rasmussen s over Q).
-
-Real ``kk`` subprocess runs here; the file skips only if the binary is not on PATH. The
-convention these lock (verified on the chiral sweep before wiring): fed our PD, knotkit's
-s is the negation of canonical, so s -> -s lands on native exactly while the raw value
-does not. The sweep includes chiral knots, so a missed transform cannot pass.
-"""
 import shutil
 
 import pytest
@@ -40,8 +33,6 @@ def test_knotkit_s_matches_native(name):
 
 @pytest.mark.parametrize("name", ["3_1", "5_2", "8_19", "10_124"])
 def test_raw_value_is_the_negation_on_chiral_knots(name):
-    """The wiring claim itself: on every chiral knot the raw kk value is wrong and its
-    negation is right, so the adapter cannot be passing on an identity transform."""
     knot = knots.from_name(name)
     native = invariants.compute(knot, "rasmussen_s", validate="off").value
     raw = parse_s(raw_knotkit_s(knot))

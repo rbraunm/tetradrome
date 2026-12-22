@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the multimodular rational path (engine Phase 5).
-
-Correctness is equivalence to the exact rational reducer: multimodular ranks and homology
-must match `rational_reduce` across the catalog (Khovanov over ℚ and Lee). The max-over-
-primes design is also pinned directly -- a prime that divides an entry under-ranks, and the
-maximum across primes recovers the true rank -- since that is the property the whole method
-rests on.
-"""
 from fractions import Fraction
 
 import pytest
@@ -27,13 +19,13 @@ KNOTS = ["3_1", "4_1", "5_1", "5_2", "6_1", "6_2", "6_3", "7_4"]
 
 
 def test_rank_mod_p_handbuilt():
-    cols = [{0: Fraction(1), 1: Fraction(2)}, {0: Fraction(2), 1: Fraction(4)}]  # dependent
+    cols = [{0: Fraction(1), 1: Fraction(2)}, {0: Fraction(2), 1: Fraction(4)}]
     assert rank_mod_p(cols, 1_000_000_007) == 1
     assert rank_mod_p([{0: Fraction(3)}, {1: Fraction(5)}], 1_000_000_007) == 2
 
 
 def test_to_fp_bad_prime_raises():
-    # 1/7 mod 7 is undefined; must fail loudly, not return a wrong residue.
+    # 1/7 has no value mod 7.
     with pytest.raises(ValueError):
         rank_mod_p([{0: Fraction(1, 7)}], 7)
 

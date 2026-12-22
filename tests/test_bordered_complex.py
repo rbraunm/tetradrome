@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The knot Floer complex over F2[U, V]/(UV) from the curved bordered engine
-(arXiv:1707.00597): the complexes the paper and the oracle give, HFK-hat against ``hfk_hat`` and
-KnotInfo, tau against KnotInfo and the grid engine, nu and epsilon against knot_floer_homology
-and KnotInfo, and their invariance under the presentation, the orientation, cancellation and
-the mirror."""
 import ast
 import os
 import time
@@ -44,8 +39,6 @@ def _rows(fewest, most):
 
 
 def _four_plat(over):
-    """The 4-plat closure of three crossings between the two middle strands: one cup and one
-    cap besides the global ones."""
     return MorseDiagram((("min", 0), ("min", 0)) + (("cross", 1, over),) * 3
                         + (("max", 2), ("max", 0)))
 
@@ -107,8 +100,7 @@ def _summed_through_nugatory(first, second):
 
 
 def _arrows_by_grading(complex_):
-    """The arrows named by the gradings of their ends, for a complex with one generator in each
-    bigrading."""
+    """The arrows named by the gradings of their ends."""
     assert len(set(complex_.gradings)) == len(complex_.gradings)
     return {(complex_.gradings[source], complex_.gradings[target], u, v)
             for source, target, u, v in complex_.arrows}
@@ -121,9 +113,7 @@ def _oracle(pd, **options):
 
 
 def _oracle_complex(pd):
-    """knot_floer_homology's UV = 0 complex as a ``KnotComplex``: its generators carry
-    (Alexander, Maslov), and the power of U or V on an arrow is the change in Alexander
-    grading."""
+    """knot_floer_homology's complex, whose generators carry (Alexander, Maslov)."""
     found = _oracle(pd, complex=True)
     names = sorted(found["generators"])
     position = {name: index for index, name in enumerate(names)}
@@ -159,9 +149,7 @@ def _homology_dimensions(complex_, keep, degree, members):
 
 
 def _fingerprint(complex_):
-    """Homotopy invariants of a complex over F2[U, V]/(UV): for each Alexander grading s, the
-    homology of its parts in s of C, C/U and C/V, by degree. Beyond the Alexander gradings of
-    HFK-hat they no longer change, so s runs one past them on each side."""
+    """The homology, by degree, of each Alexander part of C, C/U and C/V."""
     gradings = complex_.gradings
     alexanders = [alexander for _, alexander in complex_.hat_ranks()]
     found = {}
@@ -183,8 +171,6 @@ def _fingerprint(complex_):
 def _invariants(complex_):
     return complex_.tau(), complex_.nu(), complex_.epsilon()
 
-
-# --- the paper's complexes ----------------------------------------------------------------
 
 def test_the_unknot_is_one_generator_with_no_differential():
     complex_ = knot_complex(morse_diagram(()))
@@ -229,9 +215,8 @@ def test_the_figure_eight_is_a_square_beside_one_generator():
             leaving[source].add(ends.index(target))
         else:
             entering[source].add(middle.index(target))
-    # The only change of basis that keeps the gradings mixes the three generators at (0, 0), so
-    # the ranks of the arrows from them to the corners and into them from the corners are fixed:
-    # one each for a square and a lone generator, two for two zigzags.
+    # Only the three generators at (0, 0) can mix, so the arrow ranks at the corners are fixed: one each for
+    # a square and a lone generator, two for three staircases.
     assert f2_rank(pack_columns(leaving.values())) == 1
     assert f2_rank(pack_columns(entering.values())) == 1
     assert _invariants(complex_) == (0, 0, 0)
@@ -250,8 +235,6 @@ def test_connected_sums_add_tau(first, second, expected):
     assert _invariants(complex_) == expected == (oracle["tau"], oracle["nu"], oracle["epsilon"])
     assert len(complex_.gradings) == oracle["total_rank"]
 
-
-# --- invariance ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("name", ["6_2", "6_3", "7_4", "8_19", "8_20", "9_42"])
 def test_the_unreduced_complex_has_the_cancelled_one_s_invariants(name):
@@ -313,8 +296,6 @@ def test_reversing_the_orientation_exchanges_u_and_v(name):
 
 
 def _above_first_minimum(morse):
-    """The curved type D structure just above the first non-global minimum read from the top,
-    with the cup moved to strands 0 and 1 by the crossings of (7.5)."""
     upward = morse.directions()
     typed = TypeD(CurvedAlgebra(0, 0, frozenset(), ()))
     typed.add_generator(0, 0, 0)
@@ -335,8 +316,7 @@ def _above_first_minimum(morse):
 
 @pytest.mark.parametrize("name", ["6_2", "8_14", "9_44", "10_132"])
 def test_no_output_of_the_curved_minimum_lies_beyond_its_weight_budget(name):
-    # The budget prunes paths by the largest total weight an output can carry; one twelve
-    # half-units larger must give the same operations.
+    # A larger budget must give the same operations.
     typed = _above_first_minimum(_morse(name))
     budget = curved_minimum_weight_budget(typed)
     exact = box(CurvedMinimumBimodule(typed.algebra, budget), typed)
@@ -357,8 +337,6 @@ def test_a_complex_that_is_not_one_is_refused():
     with pytest.raises(TetradromeError, match="HF-hat"):
         two_classes.tau()
 
-
-# --- oracles ------------------------------------------------------------------------------
 
 @lru_cache(maxsize=None)
 def _computed(name):
@@ -387,10 +365,7 @@ def test_tau_nu_and_epsilon_match_knot_floer_homology_through_nine_crossings(nam
 
 
 def _knotinfo_nu(name):
-    """KnotInfo's nu, where its table is consistent with its own tau and epsilon: by (11.2)
-    and Hom's theorem nu = tau + 1 exactly when epsilon = -1. For the alternating knots with
-    epsilon = -1 the table lists nu = tau, against that rule and against knot_floer_homology;
-    those entries are not used."""
+    """KnotInfo's nu, or None where it contradicts its own tau and epsilon."""
     row = ki.lookup(name)
     tau, epsilon = int(row["ozsvath_szabo_tau_invariant"]), int(row["epsilon"])
     listed = ast.literal_eval(row["nu"])[0]
@@ -408,8 +383,7 @@ def test_epsilon_and_nu_match_knotinfo_through_nine_crossings(name):
 
 @pytest.mark.parametrize("name", _DEFAULT)
 def test_the_complex_has_knot_floer_homology_s_invariants_through_nine_crossings(name):
-    # The homology of every Alexander part of C, C/U and C/V is a homotopy invariant of the
-    # complex, so the two must share it.
+    # The homology of each Alexander part of C, C/U and C/V is a homotopy invariant.
     assert _fingerprint(_computed(name)) == _fingerprint(_oracle_complex(ki.pd_notation(name)))
 
 
@@ -429,8 +403,6 @@ _HEAVY_TESTS = ("test_the_complex_matches_every_oracle_from_ten_through_twelve_c
 
 @pytest.fixture(scope="module")
 def heavy_summaries(request):
-    """The summaries of the 10- to 12-crossing knots whose tests were selected, computed across
-    the machine's cores."""
     selected = {item.callspec.params["name"] for item in request.session.items
                 if getattr(item, "originalname", None) in _HEAVY_TESTS}
     names = [name for name in _HEAVY if name in selected]

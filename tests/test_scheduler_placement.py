@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the placement decision: capability vs contention, degradation notes, gating."""
 import pytest
 
 from tetradrome.scheduler import (
@@ -54,13 +53,13 @@ def test_admit_pinned_fits():
 
 
 def test_too_big_for_any_node_degrades_to_unpinned_with_note():
-    m = _machine()                                  # nodes 100/200; cap 250
+    m = _machine()
     j = _job("j", (_pinned(1, 250), _unpinned(1, 250)))
     d = plan_placement(m, Ledger(m), j)
     assert d.outcome is Outcome.ADMIT
     assert d.placed.path.placement is Placement.CPU_UNPINNED
     assert d.placed.node_index is None
-    assert "cpu_pinned" in d.placed.note            # recorded the capability gap
+    assert "cpu_pinned" in d.placed.note
 
 
 def test_gpu_only_on_gpuless_machine_is_infeasible():
@@ -86,14 +85,14 @@ def test_capable_but_busy_waits():
     led = Ledger(m)
     led.add(Allocation("a", Placement.CPU_PINNED, frozenset({0, 1}), 10, node_index=0))
     d = plan_placement(m, led, _job("j", (_pinned(1, 10),)))
-    assert d.outcome is Outcome.WAIT                 # capable (2 cores total) but 0 free now
+    assert d.outcome is Outcome.WAIT
 
 
 def test_contention_never_degrades_to_slower_path():
     m = _machine(nodes=((0, {0, 1}, 100),), cap=100)
     led = Ledger(m)
     led.add(Allocation("a", Placement.CPU_PINNED, frozenset({0, 1}), 10, node_index=0))
-    # fastest pinned is capable-but-busy; a slower unpinned exists, but contention waits.
+    # Contention waits; only incapacity falls through to a slower path.
     d = plan_placement(m, led, _job("j", (_pinned(1, 10), _unpinned(1, 10))))
     assert d.outcome is Outcome.WAIT
 
@@ -103,9 +102,9 @@ def test_max_peak_actual_gates_admission_then_frees():
     led = Ledger(m)
     led.add(Allocation("a", Placement.CPU_PINNED, frozenset({0}), declared_ram=80, node_index=0))
     j = _job("j", (_pinned(1, 50),))
-    # charged max(80, 0) = 80 -> only 20 free -> WAIT (low actual must not over-admit)
+    # Charged max(80, 0), so 20 are free.
     assert plan_placement(m, led, j).outcome is Outcome.WAIT
-    led.set_actual("a", ram_bytes=10)               # still below peak -> still charged 80
+    led.set_actual("a", ram_bytes=10)
     assert plan_placement(m, led, j).outcome is Outcome.WAIT
     led.remove("a")
     assert plan_placement(m, led, j).outcome is Outcome.ADMIT
@@ -130,7 +129,7 @@ def test_gpu_admits_on_capable_machine():
 
 def test_margin_makes_over_schedulable_job_infeasible():
     m = _machine(nodes=((0, {0, 1}, 100),), cap=100)
-    # job needs 98; margin 3% of 100 = 3 -> schedulable 97 -> no path the bare machine can serve
+    # 98 needed; 3% margin leaves 97.
     error = job_feasibility(m, _job("j", (_pinned(1, 98),)), margin=0.03)
     assert error is not None
     assert error.gaps[0].axis is InfeasibilityAxis.EXCEEDS_RAM
@@ -146,7 +145,7 @@ def test_margin_zero_admits_to_full_capacity():
 def test_margin_leaves_headroom_when_it_fits():
     m = _machine(nodes=((0, {0, 1}, 100),), cap=100)
     d = plan_placement(m, Ledger(m), _job("j", (_pinned(1, 90),)), margin=0.03)
-    assert d.outcome is Outcome.ADMIT          # 90 <= 97 schedulable
+    assert d.outcome is Outcome.ADMIT
 
 
 def _inline(ram):
@@ -156,7 +155,7 @@ def _inline(ram):
 def test_inline_admits_on_ram_alone_and_takes_no_core():
     m = _machine()
     ledger = Ledger(m)
-    for node in m.nodes:                            # every core is busy
+    for node in m.nodes:
         ledger.add(Allocation(("busy", node.index), Placement.CPU_PINNED, node.cores, 0, node.index))
     d = plan_placement(m, ledger, _job("j", (_inline(50),)))
     assert d.outcome is Outcome.ADMIT
@@ -165,7 +164,7 @@ def test_inline_admits_on_ram_alone_and_takes_no_core():
 
 
 def test_inline_waits_while_ram_is_committed():
-    m = _machine()                                  # cap 250
+    m = _machine()
     ledger = Ledger(m)
     ledger.add(Allocation("held", Placement.CPU_UNPINNED, frozenset(), 220))
     assert plan_placement(m, ledger, _job("j", (_inline(50),))).outcome is Outcome.WAIT
@@ -180,8 +179,6 @@ def test_inline_path_runs_on_one_thread():
     with pytest.raises(ValueError, match="cores must be 1"):
         ComputePath(Placement.INLINE, 2, 10)
 
-
-# -- which capable path: measurement where there is one, declared order otherwise --
 
 def _figures(table):
     """An estimate function from {placement: (run_seconds, dispatch_seconds)}."""
@@ -233,17 +230,14 @@ def test_among_worker_paths_the_smallest_run_plus_dispatch_wins():
 def test_chosen_worker_path_still_waits_rather_than_falling_back_inline():
     m = _machine()
     ledger = Ledger(m)
-    for node in m.nodes:                            # every core is busy
+    for node in m.nodes:
         ledger.add(Allocation(("busy", node.index), Placement.CPU_PINNED, node.cores, 0, node.index))
     long = _figures({Placement.INLINE: (2.0, 0.0), Placement.CPU_PINNED: (2.0, 0.05)})
     job = _job("j", (_inline(10), _pinned(1, 10)))
     assert plan_placement(m, ledger, job, estimate=long).outcome is Outcome.WAIT
 
 
-# -- hyperthreads: a physical core each first, second threads only where measured to help --
-
 def _smt_machine():
-    """Two nodes of two physical cores, each core two hyperthreads: (0, 4), (1, 5) | (2, 6), (3, 7)."""
     return Machine(
         nodes=(NumaNode(0, frozenset({0, 1, 4, 5}), 100, (frozenset({0, 4}), frozenset({1, 5}))),
                NumaNode(1, frozenset({2, 3, 6, 7}), 100, (frozenset({2, 6}), frozenset({3, 7})))),
@@ -307,7 +301,7 @@ def test_a_job_wider_than_the_physical_cores_takes_its_own_second_threads():
 
 
 def test_a_node_without_listed_physical_cores_treats_each_cpu_as_one():
-    machine = _machine()                                        # NumaNode(...) with no physical
+    machine = _machine()
     ledger = Ledger(machine)
     taken = [_admit(machine, ledger, _kind_job(i, "unmeasured")) for i in range(5)]
     assert taken == [[0], [1], [2], [3], None]

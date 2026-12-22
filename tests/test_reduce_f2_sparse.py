@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The compiled sparse reducer returns exactly what the reference reducer returns."""
 import random
 from array import array
 
@@ -39,7 +38,6 @@ def test_rank_of_nothing_is_zero():
 
 
 def test_a_repeated_row_index_counts_once_as_in_the_reference():
-    # The reference reads a column as the set of its indices.
     csc = _csc([[1, 1, 0], [0]])
     assert f2_rank_sparse(csc) == f2_rank(csc) == 2
 
@@ -88,4 +86,4 @@ def test_kernel_escape_matches_the_reference_on_random_matrices():
         assert f2_kernel_escape_sparse(_csc(columns), levels, _csc(image)) == expected, (
             columns, levels, image)
         outcomes.add(expected[0] is None)
-    assert outcomes == {True, False}        # both "escapes" and "never escapes" were exercised
+    assert outcomes == {True, False}

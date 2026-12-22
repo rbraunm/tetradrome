@@ -1,13 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The PD code of a braid's closure.
-
-The braid runs upward with its strands numbered left to right; generator ``+j`` crosses the
-strand at position j over the one at j + 1, ``-j`` under it (the convention of ``from_braid``
-and the Seifert matrix built from a braid). Closing the braid joins each strand's top to the
-bottom of the same position. Labels come out in KnotInfo's convention: 1..2n along the knot,
-each crossing listed counterclockwise from its incoming understrand.
-"""
+"""The PD code of a braid's closure; ``+j`` crosses the strand at j over the one at j + 1."""
 from __future__ import annotations
 
 from .model import PDCode
@@ -15,8 +8,7 @@ from .reduction import relabellings
 
 
 def pd_from_braid(word) -> PDCode:
-    """The closure of the braid ``word`` as a PD code. A word whose closure has several
-    components is a link and raises."""
+    """The closure of the braid ``word`` as a PD code."""
     word = [int(generator) for generator in word]
     if not word or any(generator == 0 for generator in word):
         raise ValueError("a braid word is a nonempty list of nonzero generators.")
@@ -30,8 +22,7 @@ def pd_from_braid(word) -> PDCode:
         left_in, right_in = current[left], current[left + 1]
         left_out, right_out = fresh + 1, fresh + 2
         fresh += 2
-        # Around the crossing counterclockwise: lower left, lower right, upper right, upper left.
-        # The strand from the lower left ends upper right; the one from the lower right, upper left.
+        # Counterclockwise: lower left, lower right, upper right, upper left.
         if generator > 0:
             crossings.append([right_in, right_out, left_out, left_in])
         else:
@@ -46,14 +37,13 @@ def pd_from_braid(word) -> PDCode:
 
 
 def _component(crossings, label) -> int:
-    """The least label on the closed curve through arc ``label``: strands run straight through
-    each crossing, position p to p + 2."""
+    """The least label on the closed curve through arc ``label``."""
     ends: dict = {}
     for index, crossing in enumerate(crossings):
         for position, arc in enumerate(crossing):
             ends.setdefault(arc, []).append((index, position))
     if label not in ends:
-        return label                # a strand no generator touches closes on its own
+        return label
     seen = {label}
     index, position = ends[label][0]
     while True:

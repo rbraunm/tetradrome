@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the grid-diagram model and gradings (engine Phase 6).
-
-The model's correctness is pinned by an already-validated invariant: tracing the KnotInfo
-markers into O/X and computing the Maslov/Alexander gradings must make the generators'
-graded Euler characteristic equal (1 - t)^{n-1} * Delta_K(t) (up to a unit), where Delta_K
-is our own native Alexander polynomial. So this checks the grid labelling and both gradings
-end to end, before any differential exists.
-"""
 from collections import defaultdict
 from math import comb
 
@@ -20,7 +12,7 @@ from tetradrome.engines.floer.grid import GridDiagram
 from tetradrome.errors import TetradromeError
 from tetradrome.invariants.seifert import alexander_polynomial, seifert_matrix_from_braid
 
-KNOTS = ["3_1", "4_1", "5_1", "5_2"]   # grid sizes <= 7, so n! stays cheap
+KNOTS = ["3_1", "4_1", "5_1", "5_2"]
 
 
 def _native_alexander(name):
@@ -40,8 +32,6 @@ def _one_minus_t_pow(k):
 
 
 def _normalize(coeffs_by_deg):
-    """Canonical form up to multiplication by +/- t^k: shift to start at degree 0 and make
-    the lowest coefficient positive."""
     items = {d: c for d, c in coeffs_by_deg.items() if c}
     lo = min(items)
     seq = [items.get(d + lo, 0) for d in range(max(items) - lo + 1)]
@@ -66,9 +56,9 @@ def test_euler_characteristic_reproduces_alexander(name):
 
 
 def test_invalid_grids_raise():
-    with pytest.raises(TetradromeError):       # O not a permutation
+    with pytest.raises(TetradromeError):
         GridDiagram([0, 0], [1, 0])
-    with pytest.raises(TetradromeError):       # O and X overlap in a row
+    with pytest.raises(TetradromeError):
         GridDiagram([0, 1], [0, 1])
-    with pytest.raises(TetradromeError):       # odd marker count
+    with pytest.raises(TetradromeError):
         GridDiagram.from_markers([[1, 1], [1, 2], [2, 1]])

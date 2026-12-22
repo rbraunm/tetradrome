@@ -1,22 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""A grid diagram for any knot, built from its crossing diagram.
-
-The construction is Bae and Park's: a reduced diagram with c crossings has an arc
-presentation, and so a grid diagram, of size c + 2 (Bae-Park, Math. Proc. Camb. Phil. Soc. 129
-(2000) 491-500), here by No, Oh and Yoo's bisected vertex leveling (arXiv:1806.09719):
-
-1. Order the crossings so that the first and last share a face and every cut between the
-   first k and the rest leaves both parts connected. A reduced diagram has no cut vertex, so
-   such an order exists, and the greedy choice the proof makes always finds the next crossing.
-2. Sweep up through that order drawing the diagram with horizontal and vertical segments.
-   Each crossing becomes one horizontal segment across one vertical segment, the first and the
-   last two segments each: c + 2 horizontal segments, each crossing at most one vertical one.
-3. Shrink each vertical segment to a point on a binding axis and lift each horizontal segment
-   to a page of an open book: in front of the axis when it passes over its vertical segment,
-   behind it otherwise, lower segments on nearer pages. The pages in their order around the
-   axis are the grid's rows and the points on the axis its columns.
-"""
+"""A grid diagram for any knot, built from its crossing diagram."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -30,10 +14,7 @@ from .grid import GridDiagram
 
 @dataclass(frozen=True)
 class Drawing:
-    """A knot drawn with horizontal and vertical segments. ``columns`` are the vertical
-    segments left to right; ``spans`` gives each one's bottom and top height; ``horizontals``
-    are ``(one end's column, the other end's column, the column crossed or None, passes over)``
-    with horizontal segment k at height k."""
+    """A knot drawn with horizontal and vertical segments."""
 
     columns: tuple
     spans: dict
@@ -46,8 +27,7 @@ def _passes_over(positions) -> bool:
 
 
 def drawing(pd: PDCode) -> Drawing:
-    """The rectilinear drawing of a reduced diagram (``reduction.reduced``) with three or more
-    crossings that the arc presentation is read from, swept up its leveling."""
+    """The drawing of a reduced diagram with three or more crossings, swept up its leveling."""
     columns: list = []
     spans: dict = {}
     horizontals: list = []
@@ -57,13 +37,13 @@ def drawing(pd: PDCode) -> Drawing:
         spans[column] = [bottom, None]
         return column
 
-    # Crossing 0: its four arcs leave upward, left to right in positions 0, 3, 2, 1. The cup
-    # on positions 3 and 1 lies lowest; the cup on 0 and 2 above it crosses the column of 3.
+    # Crossing 0's arcs leave upward in positions 0, 3, 2, 1. The cup on 3 and 1 lies lowest; the cup on 0
+    # and 2 crosses the column of 3.
     up = [new_column(1), new_column(0), new_column(1), new_column(0)]
     columns.extend(up)
     horizontals.append((up[1], up[3], None, False))
     horizontals.append((up[0], up[2], up[1], _passes_over((0, 2))))
-    line = list(up)                     # the sweep line's columns, left to right
+    line = list(up)  # left to right
 
     for _, i, s, p in sweep(pd):
         height = len(horizontals)
@@ -101,8 +81,7 @@ def drawing(pd: PDCode) -> Drawing:
 
 
 def _grid(rows: list) -> GridDiagram:
-    """The grid whose row r joins the two columns ``rows[r]``: trace the knot through the
-    markers, the marker each row is entered at an O and the one it is left from an X."""
+    """Trace the knot through rows of column pairs; the marker a row is entered at is O."""
     size = len(rows)
     rows_of_column: dict = {}
     for row, pair in enumerate(rows):
@@ -121,8 +100,7 @@ def _grid(rows: list) -> GridDiagram:
 
 
 def built(diagram: PDCode) -> GridDiagram:
-    """The grid of size c + 2 for a reduced diagram with c crossings (``reduction.reduced``);
-    the unknot's grid of size 2 for the empty diagram."""
+    """The grid of size c + 2 of a reduced diagram."""
     if not diagram:
         return GridDiagram([0, 1], [1, 0])
     drawn = drawing(diagram)
@@ -133,6 +111,5 @@ def built(diagram: PDCode) -> GridDiagram:
 
 
 def grid_from_pd(pd: PDCode) -> GridDiagram:
-    """A grid diagram of the knot with PD code ``pd``, of size at most its reduced crossing
-    count plus two."""
+    """A grid of the knot, at most two larger than its reduced crossing count."""
     return built(reduced(pd))

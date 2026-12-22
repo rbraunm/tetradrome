@@ -2,33 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Scaling study for the grid (knot Floer) engine.
-
-Runs the whole grid->Poincare computation through the one compute scheduler and reports, per grid,
-where the n! generator count's cost lands: the summed worker CPU of each phase -- the *histogram*
-(slices counting generators per grading, which prices the rest), *generation* (slices
-enumerating permutations and computing gradings + differentials), the *merge* (one job folding
-every slice into the per-grading complexes), and *reduction* (the F2 linear algebra) -- against the
-end-to-end wall, plus a parent-versus-worker-children peak memory split. Wall far above the summed
-worker CPU is parent overhead (scheduling and pickling results through the parent, which this graph
-does not share via shared memory); a large merge is the single-core fold; a large reduction is the
-linear algebra. So the wall (which phase, compute versus parent overhead, time versus memory) is
-located empirically rather than guessed. Run it on real hardware and read the curve.
-
-Examples:
-    # tabulated knots, increasing grid size, default bitint reducer
-    python scripts/bench_grid_floer.py --knots 3_1 4_1 5_1 5_2 8_19
-
-    # synthetic grids to push the generator count
-    python scripts/bench_grid_floer.py --sizes 8 9 10
-
-    # study spilling/feasibility under a tighter system-RAM ceiling
-    python scripts/bench_grid_floer.py --sizes 9 10 --mem-cap-gib 8
-
-    # compare reducer backends on one knot
-    python scripts/bench_grid_floer.py --knots 8_19 --backend reference
-    python scripts/bench_grid_floer.py --knots 8_19 --backend packed-gpu
-"""
+"""Time and memory of a grid's homology through the scheduler, for growing grids."""
 from __future__ import annotations
 
 import argparse
@@ -50,14 +24,8 @@ def _time(fn):
     return value, time.perf_counter() - start
 
 
-# -- Honest memory measurement (Linux /proc + cgroup) -------------------------------------
-# tracemalloc only sees the parent's Python heap; the generation/reduction worker PROCESSES
-# are invisible to it, so the old peak undercounted the true footprint at high worker counts.
-# Instead sample PSS (proportional set size -- shared pages counted once, so fork/COW pages
-# are not double-counted) of the parent and of its worker descendants SEPARATELY, plus the
-# cgroup memory.current, on a background thread, keeping per-phase maxima. The parent/children
-# split is the point: it separates the parent's accumulated record set (the C(n) term) from
-# the worker + IPC footprint (the parallelism term), which a single number conflates.
+# Proportional set size over the whole process tree: tracemalloc sees only the parent, and resident size
+# counts pages forked workers share once per worker.
 
 _CGROUP_CURRENT = ("/sys/fs/cgroup/memory.current",                   # cgroup v2
                    "/sys/fs/cgroup/memory/memory.usage_in_bytes")     # cgroup v1
@@ -103,7 +71,7 @@ def _descendants(root: int) -> list:
         try:
             with open(f"/proc/{entry}/stat") as f:
                 after_comm = f.read().rsplit(") ", 1)[1].split()
-            kids[int(after_comm[1])].append(int(entry))   # field after comm: state, ppid, ...
+            kids[int(after_comm[1])].append(int(entry))  # after the command name: state, parent pid
         except (OSError, IndexError, ValueError):
             continue
     out, stack = [], [root]
@@ -172,18 +140,13 @@ _PHASE = {"hist_slice": "histogram", "hist_merge": "histogram", "gen_slice": "ge
 
 
 def _capped(machine, mem_cap_bytes):
-    # Lower the scheduler's system-RAM ceiling for the run; never above the detected hardware.
     if mem_cap_bytes is None:
         return machine
     return dataclasses.replace(machine, mem_cap_bytes=min(machine.mem_cap_bytes, mem_cap_bytes))
 
 
 def measure(grid, *, backend, mem_cap_bytes=None, interval=0.1):
-    """Run the histogram and then the grid->Poincare graph it prices through the scheduler; return
-    the end-to-end wall over both, the summed worker CPU per phase (histogram / generation / merge
-    / reduction) from the RunReports, homology
-    support size, the residence + spill counters, and a parent-vs-worker-children peak PSS
-    breakdown (MiB). Fails loud on an infeasible or failed run rather than reporting a partial."""
+    """Run a grid's histogram and homology; return wall time, CPU per phase and memory."""
     sampler = _TreeSampler(os.getpid(), interval) if _proc_metrics_available() else None
     if sampler:
         sampler.start()

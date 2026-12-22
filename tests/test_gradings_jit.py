@@ -1,16 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Agreement: the numba-JIT gradings tier equals the reference gradings, exhaustively.
-
-The reference ``maslov``/``alexander`` in ``gradings.py`` are the canonical definitions;
-this pins ``gradings_jit.maslov_alexander_block`` to them bit-for-bit over EVERY generator
-of each grid. An exhaustive sweep at a size is a proof of equivalence at that size, not a
-sample. Default runs cover the staircase grids and the n <= 8 KnotInfo roster (real marker
-layouts); ``--heavy`` adds the larger staircases (the full permutation space at n = 9, 10)
-on a capable box. Generation gradings depend only on the O/X markers, so the n <= 8 roster
-covers marker-layout variety and the large staircases cover large-n permutation geometry.
-"""
 from __future__ import annotations
 
 import math
@@ -26,8 +16,6 @@ pytestmark = pytest.mark.skipif(not HAVE_NUMPY, reason="the jit gradings tier ne
 
 
 def _roster_params():
-    """The n <= 8 roster as params, or one skip param if KnotInfo is unavailable -- resolved at
-    collection so the suite stays importable without the optional backend (like the GPU skips)."""
     try:
         from tetradrome.engines.floer import floer_roster
         from tetradrome.errors import BackendUnavailable

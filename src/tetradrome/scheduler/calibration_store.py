@@ -1,19 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Where the scheduler's benchmark figures are kept.
-
-How fast a kind of job runs, what a placement costs to dispatch and what a fresh worker costs to
-start belong to the machine and the software, not to one run. ``tetradrome.calibrate`` measures
-them; this module keeps them: one JSON file per machine under the user's cache directory
-(``TETRADROME_CACHE_DIR`` moves it).
-
-A file is used only while both of its keys still hold:
-
-- the machine: processor model, the CPUs the scheduler may use with their NUMA nodes and
-  physical cores, and the GPUs. RAM, load, uptime and kernel are left out, so a reboot changes nothing.
-- the software: every source file of the package, and the versions of the interpreter and the
-  numerical libraries the kernels run on.
-"""
+"""The benchmark's figures on disk, one file per machine."""
 from __future__ import annotations
 
 import functools
@@ -32,8 +19,6 @@ _LIBRARIES = ("numpy", "numba", "cupy", "cupy-cuda11x", "cupy-cuda12x", "cupy-cu
 
 
 def store_directory() -> Path:
-    """Where the figures live: ``TETRADROME_CACHE_DIR`` when set, else the platform's per-user
-    cache directory."""
     override = os.environ.get("TETRADROME_CACHE_DIR")
     if override:
         return Path(override)
@@ -57,8 +42,7 @@ def _installed(distribution: str) -> str | None:
 
 @functools.lru_cache(maxsize=1)
 def software_identity() -> dict:
-    """What decides how fast this installation runs a job: the package's source and the versions
-    of the interpreter and numerical libraries under it."""
+    """What decides how fast this installation runs a job."""
     package = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
     for path in sorted(package.rglob("*.py")):
@@ -97,8 +81,7 @@ def store_path(machine: Machine, directory: Path) -> Path:
 
 
 def read(machine: Machine, directory: Path) -> tuple[dict | None, str]:
-    """``(figures, "")`` when this machine's figures were measured with this software, else
-    ``(None, why not)``. A file that cannot be read as a calibration raises, naming it."""
+    """``(figures, "")``, or ``(None, why not)`` when none are current for this machine."""
     path = store_path(machine, directory)
     if not path.exists():
         if any(directory.glob("calibration-*.json")):

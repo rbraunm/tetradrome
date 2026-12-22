@@ -1,12 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The canonical-name table and the code must agree.
-
-SPEC 7 is the only list of canonical invariant names, with each tool's spelling alongside and
-a column marking the ones computed natively. These tests read it and pin it against
-``compute()``.
-"""
 import pathlib
 import re
 
@@ -19,8 +13,7 @@ _NOT_NATIVE = "\u2014"
 
 
 def _canonical_rows() -> list[tuple[str, bool]]:
-    """(name, computed natively) for each row of the SPEC 7 table. Fails loud on a missing
-    table or an unparseable row rather than quietly returning a short list."""
+    """(name, computed natively) for each row of the SPEC 7 table."""
     lines = SPEC.read_text(encoding="utf-8").splitlines()
     starts = [i for i, line in enumerate(lines) if line.startswith(_HEADER)]
     assert len(starts) == 1, f"expected one table headed {_HEADER!r} in SPEC.md"

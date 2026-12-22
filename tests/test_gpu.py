@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for GPU detection, auto-configuration, and enablement guidance.
-
-The probes run against whatever hardware the host actually has: they must never raise,
-and their verdict must match the host's ground truth (a CUDA device established directly,
-not via the probe). The decision logic -- which config a card produces, and what guidance
-each detection state yields -- is exercised against constructed GpuInfo objects so every
-branch is covered without a device.
-"""
 from tetradrome.algebra import gpu
 from tetradrome.algebra.gpu import GpuDevice, GpuInfo
 
@@ -30,7 +22,7 @@ def _cuda_device_present():
 
 
 def test_detection_matches_host_hardware():
-    info = gpu.detect_gpu()                 # never raises, with or without a GPU
+    info = gpu.detect_gpu()
     has_cuda = _cuda_device_present()
     assert info.device_usable is has_cuda
     assert isinstance(gpu.format_report(info), str)
@@ -45,7 +37,7 @@ def test_wheel_mapping():
     assert gpu._cupy_wheel("13.1") == "cupy-cuda13x"
     assert gpu._cupy_wheel("12.4") == "cupy-cuda12x"
     assert gpu._cupy_wheel("11.8") == "cupy-cuda11x"
-    assert gpu._cupy_wheel("99.0") is None      # unknown line -> no guess
+    assert gpu._cupy_wheel("99.0") is None
     assert gpu._cupy_wheel(None) is None
 
 
@@ -63,14 +55,14 @@ def test_config_picks_most_free_device_and_budgets_vram():
         ),
     )
     cfg = gpu.gpu_config(info)
-    assert cfg.enabled and cfg.device_id == 1               # card-b has more free
+    assert cfg.enabled and cfg.device_id == 1
     assert cfg.compute_capability == "8.6"
     assert cfg.vram_budget_mib == int(20000 * 0.8)
 
 
 def test_instructions_none_when_usable_or_no_hardware():
     assert gpu.enablement_instructions(_info(device_usable=True)) is None
-    assert gpu.enablement_instructions(_info()) is None     # no driver, no devices
+    assert gpu.enablement_instructions(_info()) is None
 
 
 def test_instructions_driver_present_cupy_missing_known_cuda():
@@ -84,7 +76,7 @@ def test_instructions_driver_present_cupy_missing_unknown_cuda():
     info = _info(driver_present=True, driver_cuda_version=None,
                  devices=(GpuDevice("some-nvidia-gpu", None, None, None),))
     steps = gpu.enablement_instructions(info)
-    assert "nvidia-smi" in steps                            # falls back to guidance, no guess
+    assert "nvidia-smi" in steps
 
 
 def test_instructions_cupy_installed_but_unusable():

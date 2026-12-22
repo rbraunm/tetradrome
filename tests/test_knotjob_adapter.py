@@ -1,15 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tier-0+ checks for the KnotJob validator (Khovanov F2/Q, Rasmussen s).
-
-Real ``knotjob`` subprocess runs here; the file skips only if the binary is not on
-PATH. The convention claims these lock (verified empirically before wiring): KnotJob
-reads Tetradrome's PD in the mirror convention, so (h, q) -> (-h, -q) and s -> -s land
-on native's values exactly. The sweep includes chiral knots (nonzero s), so a missing
-mirror or sign flip cannot pass. One run yields all three invariants: the rational
-theory is the integral free part, F2 adds the order-2 torsion via UCT.
-"""
 import shutil
 
 import pytest
@@ -46,20 +37,18 @@ def test_knotjob_matches_native_canonical(name, invariant):
 
 
 def test_anchor_values_for_chiral_knots():
-    """Hard-coded canonical anchors so validator and native cannot drift together.
-    s of KnotInfo's PD is the mirror of its tabulated value: left trefoil -2, T(3,4) -6."""
     validator = KnotJobValidator()
     assert validator.known_value(knots.from_name("3_1"), "rasmussen_s") == -2
     assert validator.known_value(knots.from_name("8_19"), "rasmussen_s") == -6
     ranks = validator.known_value(knots.from_name("3_1"), "rational_khovanov_homology")
-    assert sum(ranks.values()) == 4  # unreduced trefoil: rank 4 over Q
-    assert min(h for h, _ in ranks) == -3  # left-handed: homological degrees in [-3, 0]
+    assert sum(ranks.values()) == 4
+    assert min(h for h, _ in ranks) == -3
 
 
 def test_uncovered_invariant_and_pdless_knot_return_none():
     validator = KnotJobValidator()
     assert validator.known_value(knots.from_name("3_1"), "determinant") is None
-    braid_only = knots.from_braid([1, 1, 1])  # no PD diagram
+    braid_only = knots.from_braid([1, 1, 1])
     assert validator.known_value(braid_only, "khovanov_homology") is None
 
 
@@ -76,16 +65,14 @@ def test_parse_khovanov_and_uct():
 
 
 def test_end_to_end_strict_records_knotjob():
-    result = invariants.compute(knots.from_name("4_1"), "rasmussen_s")  # strict
+    result = invariants.compute(knots.from_name("4_1"), "rasmussen_s")
     record = next(v for v in result.validation.validators if v.oracle == "knotjob")
     assert record.verdict == "pass"
     assert record.version.startswith("knotjob sha256:")
 
 
 def test_f2_torsion_reads_every_even_order_in_the_unreduced_section_only():
-    """KnotJob prints torsion per section and per order. Z/2 and Z/4 under the unreduced
-    heading both feed F2; Z/3 does not; and torsion under the reduced heading belongs to
-    the reduced theory, never the unreduced one."""
+    """KnotJob prints torsion per section and per order."""
     from tetradrome.backends.knotjob_adapter import _unreduced_even_torsion
 
     text = (
@@ -102,8 +89,6 @@ def test_f2_torsion_reads_every_even_order_in_the_unreduced_section_only():
 
 
 def test_f2_torsion_on_real_output_matches_the_single_order_2_line():
-    """On real 8_19 output (only Z/2, reduced section torsion-free) the section-aware read
-    agrees with the order-2 line it replaces."""
     from tetradrome.backends.knotjob_adapter import _unreduced_even_torsion
 
     text = (

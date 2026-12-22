@@ -17,14 +17,14 @@ def test_resolve_partitions_labels():
     labels = {x for crossing in pd for x in crossing}
     for state in cube.states(len(pd)):
         circles = cube.resolve(pd, state)
-        assert set().union(*circles) == labels          # cover every label
-        assert sum(len(c) for c in circles) == len(labels)  # ... disjointly
+        assert set().union(*circles) == labels
+        assert sum(len(c) for c in circles) == len(labels)
 
 
 def test_circle_counts_trefoil():
     pd = knots.from_name("3_1").pd_code
-    assert cube.circle_count(pd, (0, 0, 0)) == 3  # all A-smoothings
-    assert cube.circle_count(pd, (1, 1, 1)) == 2  # all B-smoothings
+    assert cube.circle_count(pd, (0, 0, 0)) == 3
+    assert cube.circle_count(pd, (1, 1, 1)) == 2
 
 
 def test_resolve_rejects_bad_state_length():

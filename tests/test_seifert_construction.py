@@ -6,8 +6,7 @@ import pytest
 from tetradrome import knots
 from tetradrome.diagrams import seifert_structure
 
-# Alternating knots, where Seifert's algorithm gives a minimal-genus surface, so the
-# Seifert genus must equal KnotInfo's three_genus. (Genera are standard values.)
+# Alternating, so Seifert's algorithm gives the least genus.
 GENUS_CASES = [
     ("3_1", 1),
     ("4_1", 1),
@@ -35,6 +34,5 @@ def test_trefoil_structure():
 
 
 def test_malformed_pd_raises():
-    # Labels that do not follow the understrand convention.
     with pytest.raises(ValueError):
         seifert_structure(((1, 2, 4, 3), (3, 4, 2, 1)))

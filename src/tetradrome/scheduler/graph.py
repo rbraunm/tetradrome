@@ -1,13 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The job DAG: a validated dependency graph that exposes which jobs are ready to run.
-
-Dependencies are the only hard ordering in the scheduler; a job is ready once every job it
-depends on has completed. The graph validates at construction -- unique keys, every dependency
-refers to a real job, and no cycles -- so a malformed graph fails immediately rather than
-deadlocking the scheduler later.
-"""
+"""A validated graph of jobs."""
 from __future__ import annotations
 
 from collections import deque
@@ -18,9 +12,7 @@ from .job import Job, Shard
 
 
 def _producer_of(dep):
-    """The producing job a dependency points at: a shard dependency points at its producer, a
-    plain dependency is the job key itself. Topology (readiness, lineage, cycles) is in terms of
-    producers; the shard distinction matters only to the executor, for which data to hand over."""
+    """The job a dependency points at, whether it names the job or one of its shards."""
     return dep.producer if isinstance(dep, Shard) else dep
 
 
@@ -33,9 +25,7 @@ class JobGraph:
             if job.key in self._jobs:
                 raise ValueError(f"duplicate job key {job.key!r}")
             self._jobs[job.key] = job
-        # The distinct producing jobs each job depends on -- shard dependencies collapsed to their
-        # producer. This is the topology; job.dependencies (which may name shards) is the executor's
-        # data spec. A shard dependency must point at a declared shard of a partitioned producer.
+        # Shard dependencies collapsed to their producer; ``job.dependencies`` keeps the shards.
         self._producers: dict = {}
         for job in self._jobs.values():
             producers: set = set()
@@ -62,7 +52,6 @@ class JobGraph:
         self._check_acyclic()
 
     def _check_acyclic(self) -> None:
-        # Kahn's algorithm: if a topological order can't cover every node, there is a cycle.
         indegree = {key: len(self._producers[key]) for key in self._jobs}
         queue = deque(key for key, deg in indegree.items() if deg == 0)
         seen = 0
@@ -89,11 +78,7 @@ class JobGraph:
         return tuple(self._jobs.values())
 
     def detach_inputs(self) -> dict:
-        """Move every job's inputs out of the graph into a returned dict keyed by job, replacing
-        each job with an input-stripped copy. The caller (the scheduler) becomes the sole owner of
-        the inputs, so it can free each one as its job is dispatched and spill the heavy ones under
-        pressure; the graph keeps only the cheap job structure. Single-use: after this the graph's
-        jobs carry no inputs, so a graph is run once."""
+        """Move every job's inputs out of the graph, so each can be freed on its own."""
         store = {}
         for key, job in self._jobs.items():
             store[key] = job.inputs
@@ -105,17 +90,11 @@ class JobGraph:
         return tuple(self._dependents[key])
 
     def producers(self, key: Hashable) -> frozenset:
-        """Keys of the jobs ``key`` depends on directly, a shard dependency counted as its
-        producer."""
+        """Keys of the jobs ``key`` depends on directly."""
         return self._producers[key]
 
     def component(self, key: Hashable) -> frozenset:
-        """Every job connected to ``key`` through dependency edges in either direction.
-
-        For the per-knot DAG shape (a generation root, its per-grading reductions, the
-        assembly) this is the whole knot: walking parents and children from any member reaches
-        the root above and the siblings and assembly below. The scheduler uses it to abandon a
-        knot's entire DAG when any of its jobs fails."""
+        """Every job connected to ``key`` through dependency edges in either direction."""
         seen: set = set()
         stack = [key]
         while stack:
@@ -123,13 +102,12 @@ class JobGraph:
             if current in seen:
                 continue
             seen.add(current)
-            stack.extend(self._producers[current])            # parents
-            stack.extend(self._dependents[current])           # children
+            stack.extend(self._producers[current])
+            stack.extend(self._dependents[current])
         return frozenset(seen)
 
     def ready(self, completed: Iterable[Hashable]) -> list[Job]:
-        """Jobs whose dependencies are all completed and which are not themselves completed.
-        The scheduler additionally filters out jobs already running."""
+        """Jobs whose dependencies are all completed and which are not themselves completed."""
         done = set(completed)
         return [job for job in self._jobs.values()
                 if job.key not in done and self._producers[job.key] <= done]

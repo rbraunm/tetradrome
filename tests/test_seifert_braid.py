@@ -24,9 +24,7 @@ def test_collins_rejects_zero_entry():
         seifert.seifert_matrix_from_braid([1, 0, 1])
 
 
-# A spread including non-alternating (8_19 is the first) and torus knots, where the
-# braid-induced surface is non-minimal-genus -- the derived invariants must still
-# match the oracle.
+# Torus and non-alternating knots, where the braid's surface is not of least genus.
 SWEEP = [
     "3_1", "4_1", "5_1", "5_2", "6_1", "6_2", "6_3",
     "7_1", "7_3", "7_4", "8_19", "9_42", "10_124", "10_139",
@@ -36,8 +34,6 @@ SWEEP = [
 @pytest.mark.parametrize("name", SWEEP)
 def test_compute_validates_against_knotinfo(name):
     k = knots.from_name(name)
-    # determinant is strict (regina cross-checks); signature stays soft off CT 250
-    # (sage, its only computed oracle, is installed there alone).
     for inv, mode in (("determinant", "strict"), ("signature", "soft")):
         result = invariants.compute(k, inv, validate=mode)
         assert result.validation.verdict("knotinfo") == "pass"

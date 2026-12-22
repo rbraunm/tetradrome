@@ -2,25 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Compare the F2 reduction tiers on accuracy and speed.
-
-Accuracy is the gate: every available tier must reproduce the reference homology on the
-real Khovanov catalog, or the run reports FAIL. Speed is then measured two ways -- on the
-real knot complexes, and on synthetic dense F2 matrices across a size sweep (where any
-GPU advantage, if present, shows up). Backends that are not installed (e.g. packed-gpu
-with no CUDA device) are skipped with a note rather than failing the run.
-
-Usage (with the package installed, e.g. `pip install -e .`):
-    python scripts/bench_reducers.py
-    python scripts/bench_reducers.py --sizes 512,1024,2048 --knots 3_1,8_19
-    python scripts/bench_reducers.py --backends bitint,packed-cpu,packed-gpu
-    python scripts/bench_reducers.py --skip-synthetic
-
-On a machine with a CUDA GPU and cupy installed, `packed-gpu` joins automatically. Note:
-GPU wins are expected only in the large dense regime; the per-column reducer is
-Python-loop-bound, and small knot complexes generally favour the CPU tiers. Measure, do
-not assume.
-"""
+"""Compare the F2 reduction tiers on accuracy and speed."""
 from __future__ import annotations
 
 import argparse

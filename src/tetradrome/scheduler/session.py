@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The engines' way into the scheduler: run a graph on this machine and return what it computed.
-
-Every engine calculation enters through ``run_to_result`` (one calculation) or ``run_many``
-(several independent ones sharing the machine), so one calibration serves the whole process. It
-holds the benchmark's figures for this machine and software; the first calculation makes sure
-they exist, measuring them if not (``tetradrome.calibrate``). The machine is detected once per
-process for the same reason a small calculation can afford to come through here at all: probing
-the topology costs more than many of them do.
-"""
+"""How engines run a graph on this machine and get its result."""
 from __future__ import annotations
 
 import atexit
@@ -29,19 +21,16 @@ logger = logging.getLogger(__name__)
 
 _calibration = Calibration()
 _machine: Machine | None = None
-# Read once with the machine: reading the processor model costs milliseconds in a container.
+# Reading the processor model costs milliseconds in a container.
 _machine_identity: dict | None = None
 _worker: dict = {}
-# Kept between runs, so a calculation after the first finds workers waiting.
 _pool = WorkerPool()
 atexit.register(_pool.close)
 
 
 @dataclasses.dataclass(frozen=True)
 class JobRecord:
-    """How one job ran: its key, its kind (what it computes and, for a reduction, the reducer),
-    where the scheduler placed it (inline, a pinned or unpinned CPU worker, or a GPU), the CPUs
-    it held, its NUMA node and GPU, and its run time in seconds."""
+    """How one job ran: what, where, and for how long."""
 
     job: str
     kind: str
@@ -54,9 +43,7 @@ class JobRecord:
 
 @dataclasses.dataclass(frozen=True)
 class ComputationRecord:
-    """Every job one calculation ran, in the order they finished, on which machine (the
-    benchmark's identity of it: processor, NUMA nodes and physical cores, GPUs), and the digest
-    of the package source that ran them."""
+    """Every job a calculation ran, the machine, and the digest of the source."""
 
     machine: dict
     source: str
@@ -92,11 +79,10 @@ def recording():
 
 
 def capped_machine(mem_cap_bytes: int | None, vram_cap_bytes: int | None) -> Machine:
-    """The detected machine, optionally lowered to a tighter system-RAM and/or per-GPU VRAM
-    ceiling. A cap only ever lowers a limit; it never promises more than the hardware has."""
+    """This machine, optionally with less RAM or VRAM than it has."""
     global _machine, _machine_identity
     if _machine is None:
-        from ..calibrate import ensure          # the benchmark imports the engines, which import this
+        from ..calibrate import ensure  # the benchmark imports the engines, which import this
         machine = detect_machine()
         figures = ensure(_calibration, machine)
         _worker.update(worker_ram_baseline=figures["worker"]["ram_baseline"],
@@ -117,9 +103,7 @@ def capped_machine(mem_cap_bytes: int | None, vram_cap_bytes: int | None) -> Mac
 
 def run_to_result(graph, key, *, mem_cap_bytes: int | None = None,
                   vram_cap_bytes: int | None = None):
-    """Run ``graph`` on the (optionally capped) machine and return the result stored under
-    ``key``, failing loud: an infeasible job, a failed component, or a missing result all raise
-    rather than hand back a partial or silently-empty answer."""
+    """Run ``graph`` and return the result under ``key``; any failure raises."""
     report = _run(graph, mem_cap_bytes, vram_cap_bytes)
     if report.infeasible:
         raise report.infeasible[0]
@@ -148,14 +132,7 @@ def _run(graph, mem_cap_bytes, vram_cap_bytes, on_complete=None):
 
 def run_many(parts: dict, *, what: str, mem_cap_bytes: int | None = None,
              vram_cap_bytes: int | None = None) -> tuple[dict, dict]:
-    """Run several independent calculations as one graph so they share the machine.
-
-    ``parts`` maps a name to ``(jobs, key)``: one calculation's jobs and the key of the job whose
-    result is its answer. Returns ``(values, failures)``: each name's answer, and for each name
-    that did not produce one, why. A calculation that fails or cannot fit does not stop the
-    others. The graph lists the calculations in ``parts`` order and the scheduler works through a
-    graph in order, so earlier ones finish, and free what they hold, before later ones start.
-    ``what`` names the batch in the progress line logged as each calculation finishes."""
+    """Run several independent calculations as one graph so they share the machine."""
     answer_of = {(name, key): name for name, (_, key) in parts.items()}
     finished = []
 

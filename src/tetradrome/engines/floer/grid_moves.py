@@ -1,24 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Grid moves that keep the knot, and a search that uses them to make a grid smaller.
-
-The grid is read on the torus, rows and columns both cyclic, so a cyclic shift of either keeps
-the knot and every rule below is stated cyclically.
-
-- Commutation: two neighbouring columns trade places when the rows of one column's two markers
-  do not separate the rows of the other's on the circle of rows (and the four rows differ).
-  Likewise for neighbouring rows.
-- Destabilization: a row whose two markers sit in neighbouring columns is a horizontal segment
-  of length one that crosses nothing. Every vertical segment passes over every horizontal one,
-  so that segment and the two vertical segments at its ends can be laid together in the plane
-  above all horizontal segments and straightened into one vertical segment: the row goes and
-  the two columns merge. Likewise for a column whose markers sit in neighbouring rows, in the
-  plane below.
-
-Every move gives a grid of the same knot, so the search changes how large the grid is, never
-what is computed from it. It removes rows while one can be removed directly, and otherwise
-looks for a short sequence of commutations after which one can.
-"""
+"""Grid moves that keep the knot, and a search that uses them to make a grid smaller."""
 from __future__ import annotations
 
 from collections import deque
@@ -71,8 +53,7 @@ def destabilized(markers: Markers) -> Markers | None:
 
 
 def _separate(first: tuple, second: tuple, size: int) -> bool:
-    """Whether the pair ``second`` has exactly one point strictly inside the cyclic interval
-    between the points of ``first``."""
+    """Whether exactly one point of ``second`` lies between the points of ``first``."""
     start, length = first[0], (first[1] - first[0]) % size
 
     def inside(point):
@@ -122,8 +103,7 @@ def _destabilizable_within(markers: Markers, depth: int) -> Markers | None:
 
 
 def simplified(grid: GridDiagram, depth: int) -> GridDiagram:
-    """The grid made as small as destabilizations reachable through at most ``depth``
-    commutations at a time allow."""
+    """Destabilized while one is reachable within ``depth`` commutations."""
     markers = (tuple(grid.O), tuple(grid.X))
     while True:
         smaller = destabilized(markers)

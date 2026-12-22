@@ -2,44 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Provision a Proxmox LXC sized and pinned for Tetradrome's compute runs.
+"""Build a Proxmox container pinned and sized for Tetradrome, with its oracles, over SSH.
 
-Run this from anywhere; it drives a Proxmox node over SSH and never runs against a local node.
+    python scripts/provision_runner.py --host root@node --cores 16 --memory 32768
 
-    python scripts/provision_runner.py --host root@node --rootfs-storage your-pool \
-        --cores 16 --memory 32768
-
-Logging in. --host is any login on the node: root, or an account with passwordless sudo (every
-node command then runs through `sudo -n`). The password is prompted once via getpass and held
-only in memory for the auth handshake -- it never reaches a command line, file, or log. SSH is
-spoken by a pure-Python client (paramiko), and one authenticated connection is reused for every
-command. Automation that already holds an open paramiko connection to the node calls
-provision(args, client) instead of main() and skips the prompt.
-
-Sizing. --cores and --memory are required: the right size depends on the node, and a box that is
-quietly too small cannot run the heavy tier. --cores counts logical CPUs. The runner reads the
-node's NUMA and hyperthread layout and gives the container an explicit CPU list -- whole physical
-cores, the same number from every NUMA node -- because the scheduler places work per NUMA node
-and counts every CPU it is allowed as a core, while Proxmox left alone picks CPUs without regard
-to sockets and reshuffles them as other containers come and go. --memory is refused when it
-exceeds what the node has available.
-
-What it builds. An unprivileged Debian LXC (pure compute -- no Docker or GPU) with
-Tetradrome in a venv and the full runnable suite by default (every CPU acceleration tier, the
-KnotInfo backend, and pytest), the comparison oracles (SageMath plus the built gold-masters
-KnotJob, JavaKh, kht++, knotkit, and KhoHo) unless --skip-oracles, sshd with a dedicated login,
-and its hostname advertised as <name>.local over mDNS (Avahi). It ends with a tiny smoke sweep and
-prints how to run the real ones.
-
-The login. --ssh-user (default 'tetradrome') owns the install. Each provision generates, fresh, a
-password and an ed25519 keypair. The private key is generated on this controller and never leaves
-it -- only the public line is pushed to the container -- and is written chmod-600 beside this
-script (gitignored), where tools/ct_exec.py finds it. The address, user, and password go to a
-chmod-600 file beside it. The login is created before the long installs, so a failed build still
-leaves a box you can reach.
-
-Re-running on an existing CTID refuses unless --recreate is given (no silent clobber).
-"""
+--host is any login on the node that is root or has passwordless sudo; its password is prompted for
+and never written. --cores counts logical CPUs and is given as whole physical cores, the same number
+from every NUMA node. An existing container is refused unless --recreate is given."""
 from __future__ import annotations
 
 import argparse
@@ -53,8 +22,7 @@ from collections import namedtuple
 
 try:
     import paramiko
-    # paramiko has no ed25519 generator, so the keypair is built with cryptography, which it
-    # always brings along.
+    # paramiko cannot generate ed25519 keys.
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 except ImportError:
@@ -71,7 +39,6 @@ ORACLE_HOME = "/opt/oracles"
 BASE_PACKAGES = ("git curl gnupg python3 python3-venv python3-pip numactl ca-certificates "
                  "openssh-server avahi-daemon libnss-mdns")
 
-# One line per fact, each tagged, so parse_topology never depends on output order.
 TOPOLOGY_PROBE = (
     'for n in /sys/devices/system/node/node[0-9]*; do '
     'echo "node ${n##*node} $(cat "$n/cpulist")"; done; '
@@ -90,8 +57,6 @@ Login = namedtuple("Login", "ctid hostname node address mdns_name user password 
 class ProvisionError(Exception):
     pass
 
-
-# ---- sizing: pure functions over the node's reported layout ----------------------------
 
 def parse_cpulist(text: str) -> list[int]:
     """A Linux cpulist like '0-3,8' as sorted CPU ids."""
@@ -114,8 +79,7 @@ def format_cpulist(cpus) -> str:
 
 
 def parse_topology(text: str) -> Topology:
-    """The node's NUMA nodes, hyperthread siblings, available memory, and cgroup version, from
-    TOPOLOGY_PROBE's output. A NUMA node with no CPUs (memory only) is left out."""
+    """NUMA nodes, thread siblings, free memory and cgroup version from TOPOLOGY_PROBE's output."""
     nodes: dict[int, list[int]] = {}
     siblings: dict[int, tuple[int, ...]] = {}
     mem_available_mib = None
@@ -157,11 +121,9 @@ def select_cpus(topology: Topology, count: int) -> list[int]:
         raise ProvisionError(
             f"--cores {count} needs {wanted} core(s) from each NUMA node, but the smallest node has "
             f"{smallest}; the most this node can give is {smallest * step}.")
-    # From the top of each node: CPU 0 is the boot CPU, and its core stays with the host longest.
+    # From the top of each node: the host uses CPU 0's core longest.
     return sorted(cpu for cores in cores_by_node.values() for core in cores[-wanted:] for cpu in core)
 
-
-# ---- the node: one SSH connection, every command as root -------------------------------
 
 class Node:
     """The Proxmox node behind one open paramiko connection."""
@@ -184,15 +146,13 @@ class Node:
         return Result(chan.recv_exit_status(), out, err)
 
     def run(self, cmd: str, *, stream: bool = False, stdin_data: str | None = None) -> None:
-        """Run a command as root and raise on a nonzero status. Quiet by default: output is shown
-        only if the command fails. stream=True (or --debug) shows it live. stdin_data reaches the
-        command over the channel, so a secret in it never lands on a command line or in the log."""
+        """Run a command as root and raise on a nonzero status."""
         live = self.verbose or stream
         shown = cmd if stdin_data is None else f"{cmd}  (stdin withheld)"
         if self.verbose:
             print(f"$ {shown}")
         chan = self.client.get_transport().open_session()
-        chan.set_combine_stderr(True)   # one stream to drain -> no stdout/stderr deadlock
+        chan.set_combine_stderr(True)  # one stream to drain, so no deadlock
         chan.exec_command(self._as_root(cmd))
         if stdin_data is not None:
             chan.sendall(stdin_data.encode())
@@ -204,7 +164,7 @@ class Node:
                 sys.stdout.write(line.decode(errors="replace"))
                 sys.stdout.flush()
         else:
-            captured = out.read().decode(errors="replace")   # drain fully before recv_exit_status
+            captured = out.read().decode(errors="replace")  # before recv_exit_status
         status = chan.recv_exit_status()
         if status != 0:
             if not live:
@@ -220,8 +180,7 @@ class Node:
 
 
 def connect(host_spec: str) -> "paramiko.SSHClient":
-    """Open the connection for main(). The password is prompted here and held only in memory
-    for the handshake -- never echoed, written, or logged."""
+    """Open the connection for main()."""
     user, sep, hostpart = host_spec.partition("@")
     if not sep or not hostpart:
         raise ProvisionError(f"--host must be user@host (e.g. root@node), got {host_spec!r}.")
@@ -245,8 +204,6 @@ def connect(host_spec: str) -> "paramiko.SSHClient":
         del password
     return client
 
-
-# ---- steps -----------------------------------------------------------------------------
 
 def check_arguments(args) -> None:
     if args.ip != "dhcp" and not args.gateway:
@@ -335,12 +292,11 @@ def create_container(node: Node, args, cpus: list[int]) -> None:
         f"--hostname {shlex.quote(args.hostname)} "
         f"--cores {args.cores} --memory {args.memory} --swap {args.swap} "
         f"--rootfs {args.rootfs_storage}:{args.rootfs_size} --net0 {shlex.quote(net)}{dns} "
-        # Without nesting, systemd-logind cannot start in an unprivileged container, and every
-        # SSH session then waits out pam_systemd's 25 s timeout.
+        # Without nesting systemd-logind cannot start in an unprivileged container, and every SSH session waits
+        # out pam_systemd's 25 s timeout.
         f"--unprivileged 1 --features nesting=1 --onboot 0 --tags {shlex.quote(args.tags)}"
     )
-    # An explicit cpuset in the config is the one thing Proxmox leaves alone: without it, it
-    # picks --cores CPUs at random on start and rebalances them while the container runs.
+    # Without an explicit cpuset Proxmox picks CPUs at random on start and moves them while it runs.
     cpulist = format_cpulist(cpus)
     node.run(f"printf 'lxc.cgroup2.cpuset.cpus: %s\\n' {cpulist} >> /etc/pve/lxc/{ctid}.conf")
     node.run(f"pct start {ctid}")
@@ -364,11 +320,7 @@ def wait_for_network(node: Node, ctid: int) -> None:
 
 
 def set_install_service_policy(node: Node, ctid: int) -> None:
-    """Install a policy-rc.d that returns 101 so apt maintainer scripts do not (re)start
-    services during package install. deb-systemd-invoke honors this, which is what otherwise
-    prints the 'disabled or static unit' note and the 'Could not execute systemctl' die on an
-    openssh upgrade. Every service we need is started explicitly afterward, with verification,
-    and a direct systemctl call ignores policy-rc.d."""
+    """Keep apt from starting services while packages install."""
     node.exec_in(ctid,
                  "printf '#!/bin/sh\\nexit 101\\n' > /usr/sbin/policy-rc.d\n"
                  "chmod 0755 /usr/sbin/policy-rc.d\n"
@@ -405,10 +357,9 @@ def generate_keypair(comment: str) -> tuple[str, str]:
 
 
 def write_private_key(ctid: int, private_text: str, public_line: str) -> str:
-    """Persist the keypair beside this script (gitignored) and return the private key's path --
-    what a client passes to ssh -i."""
+    """Write the keypair beside this script, ignored by git; return its path."""
     priv_path = os.path.join(SCRIPT_DIR, f"ct{ctid}-ssh-key")
-    # created already-restricted, so there is no world-readable window
+    # created restricted, so never readable by others
     fd = os.open(priv_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(private_text)
@@ -419,9 +370,7 @@ def write_private_key(ctid: int, private_text: str, public_line: str) -> str:
 
 
 def write_login_file(login: Login, include_password: bool = True) -> str:
-    """Write the container login to a chmod-600 file beside this script (gitignored), where
-    tools/ct_exec.py reads the address and user, and return its path. A caller that keeps the
-    password somewhere else passes include_password=False."""
+    """Write the login beside this script, ignored by git, for tools/ct_exec.py."""
     path = os.path.join(SCRIPT_DIR, f"ct{login.ctid}-ssh-credentials.txt")
     lines = [
         "# provision_runner.py generated container login -- DO NOT COMMIT (gitignored).",
@@ -498,8 +447,7 @@ def install_repo(node: Node, args, name: str) -> None:
                  f"git clone --depth 1 --branch {shlex.quote(args.branch)} "
                  f"{shlex.quote(args.repo)} {base}/src\n"
                  f"{base}/venv/bin/pip install -q -e {shlex.quote(base + '/src' + extras)}")
-    # pip exits 0 on an unknown extra (it warns and installs the bare package), so prove the
-    # package imports and that its metadata defines every extra that was asked for.
+    # pip exits 0 on an unknown extra, so check that the package imports and defines each one asked for.
     requested = [e.strip() for e in args.extras.split(",") if e.strip()]
     check = "\n".join([
         "import importlib.metadata as md, sys",
@@ -516,9 +464,7 @@ def install_repo(node: Node, args, name: str) -> None:
 
 
 def install_oracles(node: Node, args, name: str) -> None:
-    """Run the repo's own scripts/install_oracles.sh inside the container -- the single place
-    every oracle build recipe lives -- pointed at the container venv with SageMath enabled, then
-    prove every oracle is discoverable so a broken install fails here."""
+    """Run scripts/install_oracles.sh in the container and check that every oracle is found."""
     if args.skip_oracles:
         print("[8/11] Skipping comparison-oracle install (--skip-oracles).")
         return
@@ -602,10 +548,8 @@ def report(login: Login) -> None:
 
 
 def provision(args, client, save_login=write_login_file) -> Login:
-    """Build the container over an open paramiko connection to the node and return its login.
-    `save_login(login)` records the generated login as soon as the container accepts it and
-    returns where it put it; the default writes the login file beside this script."""
-    # Streamed build output carries non-ASCII that a Windows console codepage cannot encode.
+    """Build the container over an open paramiko connection to the node and return its login."""
+    # Build output has characters a Windows console codepage cannot encode.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     check_arguments(args)
@@ -616,13 +560,12 @@ def provision(args, client, save_login=write_login_file) -> Login:
     ensure_template(node, args.template, args.template_storage)
     create_container(node, args, cpus)
     wait_for_network(node, args.ctid)
-    set_install_service_policy(node, args.ctid)   # brackets every apt install below
+    set_install_service_policy(node, args.ctid)
     install_base_packages(node, args)
     login = setup_login(node, args, name, save_login)
     install_repo(node, args, name)
     install_oracles(node, args, name)
-    # The login owns everything it runs: the suite reads each built oracle's version with git,
-    # and git refuses a source tree that belongs to another user.
+    # git refuses a source tree that belongs to another user, and the suite reads oracle versions with it.
     owned = f"/opt/{name}" if args.skip_oracles else f"/opt/{name} {ORACLE_HOME}"
     node.exec_in(args.ctid, f"chown -R {shlex.quote(login.user)}: {owned}\n")
     setup_mdns(node, args.ctid, login.mdns_name)
@@ -637,7 +580,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    # Host environment -- parameterized, no cluster assumptions:
     parser.add_argument("--host", required=True,
                         help="login on the Proxmox node, user@host[:port]: root, or an account "
                         "with passwordless sudo")
@@ -676,7 +618,6 @@ def build_parser() -> argparse.ArgumentParser:
                         "(default: the container --hostname)")
     parser.add_argument("--recreate", action="store_true",
                         help="destroy and rebuild if the CTID already exists")
-    # Project -- baked in, overridable:
     parser.add_argument("--repo", default=DEFAULT_REPO, help="git URL to clone")
     parser.add_argument("--branch", default="main", help="repo branch (default main)")
     parser.add_argument("--extras", default="all",

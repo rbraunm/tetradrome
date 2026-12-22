@@ -30,7 +30,6 @@ def test_unknot_jones():
 
 
 def test_amphichiral_jones_is_palindromic():
-    # 4_1 is amphichiral, so its Jones polynomial is symmetric under t <-> 1/t.
     low, coeffs = jones.jones_polynomial(knots.from_name("4_1").pd_code)
     assert coeffs == tuple(reversed(coeffs))
     assert low == -(low + len(coeffs) - 1)
@@ -53,6 +52,6 @@ def test_jones_via_compute_value_and_provenance():
 
 
 def test_jones_needs_a_pd_diagram():
-    k = knots.from_braid([1, 1, 1])  # braid-only, no PD
+    k = knots.from_braid([1, 1, 1])
     with pytest.raises(UnknownKnot):
         invariants.compute(k, "jones_polynomial", validate="off")

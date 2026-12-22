@@ -1,13 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The shared, invariant-agnostic algebra back end (SPEC.md 4).
-
-Front ends (Khovanov, Lee, later Floer) emit graded chain complexes; this package
-reduces them to homology. Two lanes behind one interface: an F2 fast lane
-and a rational lane for what Lee / Rasmussen need. See
-roadmap/design/homology-engine.md.
-"""
+"""Graded chain complexes over F2 and Q, and the reducers that take their homology."""
 from .complex import GradedComplex
 from .gpu import detect_gpu, enablement_instructions, gpu_config
 from .memory import ComplexSize, Routing, dense_block_bytes, dense_block_ops, dense_reduction_bytes, grading_cost_ops, grading_peak_bytes, max_grading_bytes, predict_cost, predict_size, reduce_host_bytes, route_backend

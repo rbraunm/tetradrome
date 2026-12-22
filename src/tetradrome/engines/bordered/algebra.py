@@ -1,26 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The algebra B(m, k, S) of Ozsvath and Szabo (arXiv:1603.06559, section 3).
-
-Strands are numbered 0 to m - 1 from the left (the paper's strands 1 to m) and the gaps between
-them, the positions, 0 to m as in the paper: strand s lies between positions s and s + 1. An
-idempotent state is a set of k positions, held as a bit mask. ``upward`` is the paper's S, the
-strands oriented upwards, which carry the elements C_s.
-
-A pure element is stored as ``Element(left, right, weights, c_strands)``: its two idempotent states,
-its weight vector doubled so that it is integral, and the strands s whose C_s divide it. By the
-paper's Proposition 3.9 these determine it; the U-monomial is the weight less the minimal
-relative weight of the two states and the weights of the C's. ``element`` returns None for a
-weight that no element has or an element that the relations kill.
-
-The doubled weights are packed into one integer, ``FIELD`` bits per strand, strand s in bits
-FIELD * s upwards (``pack``, ``unpack``), so that adding weights is adding integers
-and the relations are tested with masks. A weight must stay below ``LIMIT``, which keeps every
-field and every sum of fields inside its bits; a larger one raises.
-
-``CurvedAlgebra`` is the algebra of arXiv:1707.00597 in its curved form: B(m, k) with no C's and
-the curvature of a matching of the strands.
-"""
+"""The algebra B(m, k, S) of Ozsvath and Szabo (arXiv:1603.06559, section 3)."""
 from __future__ import annotations
 
 from itertools import combinations
@@ -124,8 +104,7 @@ class Algebra:
         return [state_of(chosen) for chosen in combinations(range(self.strands + 1), self.occupied)]
 
     def levels(self, state: int) -> tuple:
-        """The weight v of a state (the paper's (3.3)): for each strand, the occupied positions
-        to its right."""
+        """The weight v of a state, (3.3): per strand, the occupied positions to its right."""
         found = self._levels.get(state)
         if found is None:
             occupied = positions(state)
@@ -137,9 +116,7 @@ class Algebra:
         return found
 
     def pair(self, left: int, right: int) -> tuple:
-        """``(far, relative, intervals)`` for two states: whether they are far (definition 3.5),
-        their doubled minimal relative weight, packed, and their generating intervals
-        (definition 3.6), each as the mask of the guard bits of its strands."""
+        """``(far, relative, intervals)`` of two states (definitions 3.5, 3.6), weights doubled."""
         found = self._pairs.get((left, right))
         if found is None:
             far = any(abs(first - second) > 1
@@ -166,8 +143,7 @@ class Algebra:
         return found
 
     def _killed(self, weights: int, c_strands: int, intervals: tuple) -> bool:
-        """Whether the U-monomial is divisible by the product over a generating interval, on
-        whose strands the relative weight vanishes."""
+        """Whether a generating interval's product divides the U-monomial."""
         if c_strands:
             weights -= self._doubled_c_weights(c_strands)
         flags = (weights + self._below_two) & self._guards
@@ -177,8 +153,7 @@ class Algebra:
         return False
 
     def element(self, left: int, right: int, weights: int, c_strands: int) -> Element | None:
-        """The pure element with these states, doubled weights and C's, or None if there is no
-        nonzero one."""
+        """The pure element with these states, doubled weights and C's, or None if zero."""
         if weights & self._overflow:
             raise TetradromeError(f"weights {unpack(weights, self.strands)} are outside the "
                                   f"packed range.")
@@ -211,8 +186,7 @@ class Algebra:
         far, _, intervals = found if found is not None else self.pair(left, right)
         if far:
             return None
-        # The exponents of a product are those of the factors plus the nonnegative even
-        # relative-weight defect of the three states, so only the relations can kill it.
+        # Exponents add, plus a nonnegative even defect, so only the relations can kill a product.
         weights = first_weights + second_weights
         if weights & self._overflow:
             raise TetradromeError(f"weights {unpack(weights, self.strands)} are outside the "
@@ -270,14 +244,11 @@ class Algebra:
 
 
 class CurvedAlgebra(Algebra):
-    """B(strands, occupied) curved by mu_0, the sum of U_i U_j over the pairs {i, j} of a
-    matching of its strands (arXiv:1912.01657, (eq:CurvatureOfB)): the curved form of the
-    algebra A(n, k, M) of arXiv:1707.00597, section 2.2, with no C's.
+    """B(strands, occupied) with curvature mu_0, the sum of U_i U_j over matched pairs.
 
-    ``partner[s]`` is the strand matched to s: the two ends of an arc of the diagram above the
-    slice. Such an arc leaves the slice upwards at one end and returns at the other, so every
-    pair has one upward strand; the upward strands only grade the algebra.
-    """
+    arXiv:1912.01657; the curved form of arXiv:1707.00597, section 2.2. ``partner[s]`` is the strand
+    matched to s.
+"""
 
     curved = True
 

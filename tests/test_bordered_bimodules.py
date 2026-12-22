@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The DA bimodules of the bordered Floer engine: the structure relation of section 2.6 of
-arXiv:1603.06559 on input sequences up to four long, strict unitality, homogeneity of every
-operation, and the operations the paper writes out."""
 import random
 from itertools import product
 
@@ -69,8 +66,6 @@ def _relation(bimodule, generator, inputs):
 
 
 def _sequences(bimodule, states, elements, sampler, count, longest):
-    """Random generators with input sequences, each input chosen mostly among those that keep
-    an operation alive."""
     by_left: dict = {}
     for element in elements:
         by_left.setdefault(element.left, []).append(element)
@@ -97,8 +92,6 @@ def _sequences(bimodule, states, elements, sampler, count, longest):
 
 
 def _check(bimodule, states, most, count, longest, seed):
-    """Check the relation and homogeneity on random sequences; return how many had a nonzero
-    operation, so a test can see it exercised something."""
     sampler = random.Random(seed)
     elements = _elements(bimodule.upper, most, states)
     busy = 0
@@ -163,8 +156,6 @@ def test_the_global_maximum_is_a_type_d_structure_on_one_generator():
 
 
 def _paths(bimodule, states, elements, longest):
-    """Every generator with every input sequence of at most ``longest`` inputs that keeps an
-    operation alive after each input."""
     by_left: dict = {}
     for element in elements:
         by_left.setdefault(element.left, []).append(element)
@@ -225,8 +216,6 @@ def test_operations_are_strictly_unital():
                         assert _delta(bimodule, generator, (unit, element)) == set()
                         closing = upper.identity(element.right)
                         assert _delta(bimodule, generator, (element, closing)) == set()
-
-
 
 
 def _states(*chosen):

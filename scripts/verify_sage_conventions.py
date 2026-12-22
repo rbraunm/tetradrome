@@ -2,27 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Verify Sage's invariant conventions against native, per knot, before wiring.
-
-Run this ON CT 250 (the only provisioned host with sage) under the plain venv python:
-
-    git pull ; python tools/ct_exec.py -- "cd /opt/tetradrome/src && \\
-        git fetch --depth 1 origin claude && git reset --hard FETCH_HEAD && \\
-        /opt/tetradrome/venv/bin/python scripts/verify_sage_conventions.py"
-
-This probe is the fail-first gate in front of ``backends/sage_adapter.SageValidator``.
-It imports the validator's OWN sage invocation and candidate transforms, so what is
-verified here is literally the code that gets wired -- the only thing transcribed at
-wiring time is the verdict label per invariant (into ``_VERIFIED_VERDICTS``). For each
-covered invariant it compares sage's value under every candidate transform against the
-native one, over a chiral + amphichiral sweep (a stray sign flip or t <-> t^-1 cannot
-pass). Expected, per the comparison layer's measured knowledge: signature NEGATED,
-Jones NEGATED_EXPONENTS, Alexander CANONICAL, determinant DIRECT, Khovanov Q/F2 DIRECT.
-
-Exit codes compose with ct_exec: 0 = every invariant consistent across its sweep (safe
-to transcribe the printed verdicts), 1 = mixed or ambiguous (do NOT wire), 2 = sage
-missing or broken.
-"""
+"""Which sign or mirror each SageMath invariant needs to equal the native one."""
 from __future__ import annotations
 
 import os
@@ -42,12 +22,10 @@ CLASSICAL_INVARIANTS = [
 KHOVANOV_INVARIANTS = ["rational_khovanov_homology", "khovanov_homology"]
 CLASSICAL_SWEEP = ["3_1", "4_1", "5_2", "8_19", "10_124"]
 KHOVANOV_SWEEP = ["3_1", "4_1", "5_2", "8_19"]  # sage khovanov proven on the ladder;
-                                                # 10_124 is untested there, so skipped.
 
 
 def collect_fields():
-    """One sage run per knot, computing exactly the tags its sweeps need (10_124 skips
-    KHOVANOV, sage's slow field). Fails loud on any broken run."""
+    """One SageMath run per knot, with only the fields its checks need."""
     def tags_for(invariant_names):
         merged: list[str] = []
         for invariant in invariant_names:
@@ -67,8 +45,7 @@ def collect_fields():
 
 
 def judge(invariant, sweep, fields_by_knot):
-    """Per knot, print sage vs native under every candidate transform; return the
-    verdict: the single transform label that held on every knot, or None."""
+    """The one transform that holds on every knot, or None."""
     labels = sage_adapter.candidate_labels(invariant)
     held = {label: True for label in labels}
     print("== %s ==" % invariant)
@@ -86,8 +63,7 @@ def judge(invariant, sweep, fields_by_knot):
         print("  verdict: %s (%d/%d knots)" % (winners[0], len(sweep), len(sweep)))
         return winners[0]
     if len(winners) > 1:
-        # The sweep is chiral, so multiple surviving transforms is a probe defect;
-        # refuse to bless either rather than guessing.
+        # The knots are chiral, so two surviving transforms mean a broken probe.
         print("  verdict: AMBIGUOUS (%s all held -- widen the sweep)" % ", ".join(winners))
         return None
     print("  verdict: MIXED -- no single transform held; do NOT wire")

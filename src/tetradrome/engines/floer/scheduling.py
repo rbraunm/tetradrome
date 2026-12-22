@@ -1,22 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Adapter: express a knot's grid computation as scheduler jobs.
-
-The histogram graph counts generators per grading over slices of the n! states and sums them;
-its result prices everything after it. The whole-knot graph, built from that histogram, generates
-in slices split by Alexander grading, merges each grading by its own job into its boundary maps,
-takes each map's rank in its own job, and assembles the Poincare count from the ranks and the
-histogram's dimensions. The tau graph does the same for the filtered complex in Maslov 0 and 1.
-The reduction graph reduces complexes that already exist, one job per grading.
-
-Every rank backend returns the identical answer by the agreement discipline, so a rank's compute
-paths are a pure performance choice: a GPU path when a CUDA reducer is present, and a single-core
-CPU path that is always there. Each path is priced by the cost model's packed peak. A forced
-backend name ranks with that backend (this is how the agreement tests pin each tier), and
-``auto`` lets the worker's environment decide, so a worker the scheduler placed on a GPU sees
-the device and one placed on CPU does not.
-"""
+"""A knot's grid calculations as scheduler jobs."""
 from __future__ import annotations
 
 import math
@@ -57,53 +42,35 @@ _TAU_RANK = "tau_rank"
 _TAU_LEVELS = "tau_levels"
 _TAU_ASSEMBLE = "tau_assemble"
 
-# Generation is not in the cost model (grading_histogram predicts reduction dims, not record
-# bytes), so a slice's working set and the merge's peak are priced by a per-record estimate: a
-# base plus a per-element term, tuned by the scheduler's over-budget warnings the same way every
-# other footprint is. Slice count falls out of n! at so many states per slice, a math
-# granularity, never a worker count (``_slice_size``). This is the most a slice holds: at grid
-# number 10 such a slice runs about half a second and a knot is about 110 of them, which keeps the
-# scheduler's bookkeeping per knot small.
+# Bytes per record, measured; the scheduler warns when a job exceeds its price.
 _SLICE_STATES = 32768
 _GEN_RECORD_BASE = 256
 _GEN_RECORD_PER_N = 128
-# What a forked worker makes private beyond its own working set: the inherited interpreter pages
-# it touches. It grows with how long the worker lives, so it is sized from a loaded machine, where
-# slice workers of a grid-number-10 knot peaked at 76 MB private against a working set of 9 MB,
-# and tau rank and level workers ran up to 57 MB over their columns.
+# Interpreter pages a worker dirties, measured on a loaded machine at up to 76 MB private against a
+# 9 MB working set.
 _FORK_BASE_BYTES = 80 * 2**20
-# A histogram slice holds its states (n int64 each), their two gradings, and the stacked pairs it
-# counts; it builds no differential, so it takes far more states per job than a generation slice.
+# A histogram slice builds no differential, so it takes far more states than a generation slice.
 _HISTOGRAM_SLICE_STATES = 65536
 _HISTOGRAM_STATE_BASE = 64
 _HISTOGRAM_STATE_PER_N = 8
-# A tau slice grades every state but builds the differential for Maslov 0 and 1 only, so it sits
-# between the two: more states per job than a generation slice, priced at the generation record.
+# A tau slice builds the differential for Maslov 0 and 1 only.
 _TAU_SLICE_STATES = 16384
-# The set-based reference reducer holds each column as a Python set of row indices; measured on a
-# grid-number-10 knot at just over 1 KiB per column for both the rank and the level search. The
-# compiled sparse reducer holds less, so this prices either.
+# Bytes per column of the set-based reducer, measured at just over 1 KiB; the compiled one holds less.
 _TAU_COLUMN_BYTES = 1152
 
 
-# A calculation with the states for it is cut into at least this many slices, so a mid-sized
-# grid still spreads over a machine's CPUs, and never into slices smaller than this many states,
-# below which handing a slice to a worker costs more than a tenth of running it.
+# At least this many slices, to spread over the CPUs, and no slice so small that handing it to a worker
+# costs more than a tenth of running it.
 _SLICES_LEAST = 64
 _SLICE_STATES_LEAST = 1024
 
 
 def _slice_size(total: int, most: int) -> int:
-    """States per slice for ``total`` states: ``most`` for a large calculation, less for one too
-    small to fill ``_SLICES_LEAST`` slices of that size. A function of the calculation alone, not
-    of the machine, so a graph is the same wherever it is built."""
     return max(_SLICE_STATES_LEAST, min(most, total // _SLICES_LEAST))
 
 
 def _worker_or_inline(working_bytes: int) -> tuple:
-    """A job's paths: a pool worker, or the scheduler's own process, which the planner takes when
-    it predicts the job is over before a worker could be handed it. The worker is listed first,
-    so a job with nothing measured goes to one."""
+    """Worker first, so that a job with nothing measured goes to one."""
     return (ComputePath(Placement.CPU_PINNED, cores=1, ram_bytes=_FORK_BASE_BYTES + working_bytes),
             ComputePath(Placement.INLINE, cores=1, ram_bytes=working_bytes))
 
@@ -115,18 +82,15 @@ def _reduce_run(inputs, deps):
 def _assemble_run(inputs, deps):
     poincare: dict = defaultdict(int)
     for key, homology in deps.items():
-        alexander = key[1]                       # key is (_REDUCE, alexander)
+        alexander = key[1]
         for degree, dimension in homology.items():
             poincare[(-degree, alexander)] += dimension
     return {key: value for key, value in poincare.items() if value}
 
 
 def _reduction_paths(peak: int, backend: str) -> tuple:
-    # `peak` is the packed word-matrix peak (matrix + pivots). reduce_host_bytes turns it into the
-    # host RAM the chosen backend's worker actually needs: a fork base plus a backend-specific
-    # working set (the pure-Python tiers hold only pivots, the packed tiers the whole matrix).
-    # The GPU VRAM is still priced at the packed peak; the dense uint8 matrix the GPU reducer
-    # builds is several times larger, a separate correction pending a GPU benchmark.
+    # `peak` prices the packed matrix; the reducer that runs may hold less. The GPU's dense matrix is a
+    # byte per bit.
     if backend == "packed-gpu":
         return (ComputePath(Placement.GPU, cores=1,
                             ram_bytes=reduce_host_bytes(peak, "packed-gpu"),
@@ -142,16 +106,13 @@ def _reduction_paths(peak: int, backend: str) -> tuple:
         paths.append(ComputePath(Placement.GPU, cores=1,
                                  ram_bytes=reduce_host_bytes(peak, "packed-gpu"),
                                  vram_bytes=max(peak, 1)))
-    # The auto CPU fallback runs the fastest CPU tier, which route_backend resolves to bitint.
     paths.append(ComputePath(Placement.CPU_PINNED, cores=1,
                              ram_bytes=reduce_host_bytes(peak, "bitint")))
     return tuple(paths)
 
 
 def reduction_jobs(complexes: dict, *, backend: str) -> tuple:
-    """Reduction jobs (one per grading) plus the assembly that consumes them, as
-    ``(jobs, assemble_key)``. The assembly depends on every reduction, so a failed reduction
-    abandons the whole knot."""
+    """One reduction per grading and their assembly, as ``(jobs, assemble_key)``."""
     jobs = []
     reduce_keys = []
     for alexander, cx in complexes.items():
@@ -173,16 +134,12 @@ def reduction_jobs(complexes: dict, *, backend: str) -> tuple:
 
 
 def reduction_graph(complexes: dict, *, backend: str):
-    """A JobGraph for reducing ``{A: GradedComplex}`` plus its assembly, and the assembly key
-    whose result is the ``{(Maslov, Alexander): dimension}`` Poincare count."""
     jobs, assemble_key = reduction_jobs(complexes, backend=backend)
     return JobGraph(jobs), assemble_key
 
 
 def _slice_run(inputs, deps):
-    """One generation slice split by Alexander grading: for each grading asked for, its generators
-    in this slice as ``(ranks, maslov, counts, targets)``, in rank order, with each generator's
-    ``counts`` differential targets (lexicographic ranks) flattened in the same order."""
+    """Per Alexander grading, a slice's ``(ranks, maslov, counts, targets)`` in rank order."""
     import numpy as np
 
     o_markers, x_markers, start, stop, gradings = inputs
@@ -207,12 +164,7 @@ def _index_array(values):
 
 
 def _grading_merge_run(inputs, deps):
-    """One Alexander grading's boundary maps, from that grading's share of every slice:
-    ``{degree: (indices, indptr)}``, the CSC of the map out of each degree in ``inputs["degrees"]``.
-    A generator's position within its degree is its place in rank order and each column's rows are
-    sorted, so the maps are the ones ``grid_complexes`` builds, byte for byte. The differential
-    keeps the Alexander grading and raises the degree by one, so every target is found in this
-    grading, one degree up; the merge raises if one is not."""
+    """One grading's boundary maps, ``{degree: (indices, indptr)}``, from its share of slices."""
     import numpy as np
 
     parts = sorted((part for part in deps.values() if part[0].shape[0]),
@@ -250,8 +202,7 @@ def _grading_merge_run(inputs, deps):
 
 
 def _collect_run(inputs, deps):
-    # {A: GradedComplex} from every grading's maps. A map with no entries is left out, as
-    # GradedComplex stores it.
+    # A map with no entries is left out, as GradedComplex stores it.
     by_grading: dict = defaultdict(dict)
     for shard, (indices, indptr) in deps.items():
         if len(indices):
@@ -267,9 +218,8 @@ def _rank_run(inputs, deps):
 
 
 def _rank_assemble_run(inputs, deps):
-    """The Poincare count ``{(Maslov, Alexander): dimension}`` from every boundary map's rank and
-    the chain dimensions the histogram counted."""
-    rank = {key[1:]: value for key, value in deps.items()}      # key is (_RANK, alexander, degree)
+    """``{(Maslov, Alexander): dimension}`` from the maps' ranks and the chain dimensions."""
+    rank = {key[1:]: value for key, value in deps.items()}
     poincare = {}
     for (alexander, degree), dimension in inputs["dims"].items():
         betti = (dimension - rank.get((alexander, degree), 0)
@@ -299,16 +249,12 @@ def _histogram_merge_run(inputs, deps):
 
 
 def histogram_graph(grid, *, slice_states: int | None = None):
-    """``histogram_jobs`` as a JobGraph plus its merge key."""
     jobs, merge_key = histogram_jobs(grid, slice_states=slice_states)
     return JobGraph(jobs), merge_key
 
 
 def histogram_jobs(grid, *, slice_states: int | None = None) -> tuple:
-    """Jobs counting generators per ``(Alexander, degree)`` over all n! states, plus the
-    merge key whose result equals ``grading_histogram_reference(grid)``. Slices are contiguous
-    ranges of the permutation space at ``slice_states`` states each, a math granularity like the
-    generation slices; the merge sums their counts, so slice order cannot matter."""
+    """Jobs counting generators per grading, and the merge's key."""
     total = math.factorial(grid.n)
     slice_states = slice_states or _slice_size(total, _HISTOGRAM_SLICE_STATES)
     slice_count = max(1, math.ceil(total / slice_states))
@@ -343,17 +289,7 @@ def _dims_by_grading(histogram: dict) -> dict:
 
 
 def generation_jobs(grid, histogram: dict, *, slice_states: int | None = None) -> tuple:
-    """Generation jobs, as ``(jobs, maps)``: contiguous lexicographic slices of the n! permutation
-    space, each split by Alexander grading, and one merge per grading that folds that grading's
-    share of every slice into its boundary maps. ``maps`` is ``{alexander: (merge_key, degrees)}``:
-    the merge's result is partitioned by degree, one shard per boundary map, for the gradings that
-    have a map at all (two adjacent nonzero degrees).
-
-    ``histogram`` is the grid's grading histogram. It says which gradings and degrees exist and
-    how large each is, so every job is declared and priced before anything is generated, and no
-    job ever holds more than one grading. The slice *count* falls out of ``n!`` at
-    ``slice_states`` states each (``_slice_size`` when not given) -- a math granularity,
-    independent of the machine."""
+    """``(jobs, {alexander: (merge_key, degrees)})``: slices, and a merge per grading."""
     by_grading = _dims_by_grading(histogram)
     degrees_of = {alexander: tuple(d for d in sorted(dims) if dims.get(d + 1))
                   for alexander, dims in by_grading.items()}
@@ -383,8 +319,7 @@ def generation_jobs(grid, histogram: dict, *, slice_states: int | None = None) -
         jobs.append(Job(
             key=merge_key, run=_grading_merge_run, kind="floer.generation_merge",
             inputs={"degrees": degrees_of[alexander], "dims": dims},
-            # The merge holds this grading's records from every slice and builds its maps from
-            # them; price the peak at both resident at once.
+            # Every slice's records and the maps built from them are held at once.
             paths=_worker_or_inline(2 * members * record),
             dependencies={Shard(key, alexander) for key in slice_keys},
             cost=float(members), shards=frozenset(degrees_of[alexander]),
@@ -394,8 +329,7 @@ def generation_jobs(grid, histogram: dict, *, slice_states: int | None = None) -
 
 
 def generation_graph(grid, histogram: dict, *, slice_states: int | None = None):
-    """A JobGraph generating ``{A: GradedComplex}`` from ``grid``, plus the key of the job whose
-    result equals the serial ``grid_complexes(grid)``."""
+    """A graph whose result equals ``grid_complexes(grid)``."""
     jobs, maps = generation_jobs(grid, histogram, slice_states=slice_states)
     collect_key = (_COLLECT,)
     jobs.append(Job(
@@ -412,9 +346,7 @@ def _tau_slice_run(inputs, deps):
 
 
 def _tau_merge_run(inputs, deps):
-    # Fold the slices, in rank order, into the two boundary maps tau needs, each as CSC over
-    # array('i'): d0 from the Maslov 0 generators to the Maslov -1 ones and d1 from Maslov 1 to
-    # Maslov 0, rows and columns numbered by position in rank order -- the reference's matrices.
+    # Rows and columns by position in rank order, as in the reference's matrices.
     import numpy as np
 
     slices = sorted(deps.values(), key=lambda piece: piece.start)
@@ -443,8 +375,6 @@ def _tau_merge_run(inputs, deps):
 
 
 def _tau_rank_run(inputs, deps):
-    # The compiled sparse reducer where Numba is installed, else the reference it is tested
-    # against; the answer is the same.
     (csc,) = deps.values()
     return f2_rank_sparse(csc) if HAVE_SPARSE else f2_rank(csc)
 
@@ -455,8 +385,7 @@ def _csc_columns(csc):
 
 
 def _tau_levels_run(inputs, deps):
-    # The first Alexander level whose cycles (the kernel of d0 on that level and below) are not
-    # all boundaries (the image of d1), with rank d1.
+    # The first level whose cycles are not all boundaries.
     merge_key = (_TAU_MERGE,)
     d0, levels, d1 = (deps[Shard(merge_key, name)] for name in ("d0", "alexander", "d1"))
     if HAVE_SPARSE:
@@ -470,21 +399,12 @@ def _tau_assemble_run(inputs, deps):
 
 
 def tau_graph(grid, histogram: dict, *, slice_states: int | None = None):
-    """``tau_jobs`` as a JobGraph plus its assemble key."""
     jobs, assemble_key = tau_jobs(grid, histogram, slice_states=slice_states)
     return JobGraph(jobs), assemble_key
 
 
 def tau_jobs(grid, histogram: dict, *, slice_states: int | None = None) -> tuple:
-    """The jobs for tau plus the assemble key, whose result is ``(Maslov-0 generator count,
-    rank d0, rank d1, level)``: the two ranks that fix dim H_0 of the filtered complex, and the
-    first Alexander level carrying the surviving class (None if no level does). Slices grade
-    the n! states and build the filtered differential of the Maslov 0 and 1 generators; a merge
-    folds them into the two boundary maps; rank d0 and the level search then run as two jobs,
-    the level search yielding rank d1 along the way.
-
-    ``histogram`` is the grid's grading histogram; its Maslov -1, 0 and 1 generator counts price
-    the merge and the linear algebra before any matrix exists."""
+    """The jobs for tau; the result is ``(Maslov-0 count, rank d0, rank d1, level)``."""
     total = math.factorial(grid.n)
     slice_states = slice_states or _slice_size(total, _TAU_SLICE_STATES)
     slice_count = max(1, math.ceil(total / slice_states))
@@ -532,14 +452,12 @@ def tau_jobs(grid, histogram: dict, *, slice_states: int | None = None) -> tuple
     return jobs, assemble_key
 
 
-# The knot the benchmark runs: grid number 8, the largest whose three calculations take seconds.
-# A real knot, because the unknot's complexes reduce far faster per operation than a knot's do.
+# The largest that runs in seconds. A real knot: the unknot's complexes reduce far faster.
 _BENCHMARK_KNOT = "6_2"
 
 
 def benchmark(run) -> None:
-    """The Floer engine's representative calculations for ``tetradrome.calibrate``: the histogram,
-    HFK-hat and tau graphs of one knot's grid, each run through ``run(graph, key)``."""
+    """The histogram, HFK-hat and tau of one grid, for ``tetradrome.calibrate``."""
     grid = GridDiagram.from_knotinfo(_BENCHMARK_KNOT)
     histogram = run(*histogram_graph(grid))
     run(*whole_knot_graph(grid, histogram))
@@ -547,21 +465,12 @@ def benchmark(run) -> None:
 
 
 def whole_knot_graph(grid, histogram: dict, *, backend: str = "bitint"):
-    """``whole_knot_jobs`` as a JobGraph plus its assemble key."""
     jobs, assemble_key = whole_knot_jobs(grid, histogram, backend=backend)
     return JobGraph(jobs), assemble_key
 
 
 def whole_knot_jobs(grid, histogram: dict, *, backend: str = "bitint") -> tuple:
-    """The jobs from a grid to its Poincare count, as ``(jobs, assemble_key)``: generation slices
-    split by Alexander grading, a merge per grading partitioned by degree, the rank of each
-    boundary map from its own shard, and an assembly that turns the ranks and the histogram's
-    dimensions into the ``{(Maslov, Alexander): dimension}`` count.
-
-    ``histogram`` is the grid's grading histogram (the ``histogram_graph`` result). Every job's
-    footprint and cost come from it: a boundary map of ``cols`` columns into ``rows`` rows is
-    priced by ``dense_block_bytes`` and ``dense_block_ops``, so the graph is fully priced before
-    any generator exists."""
+    """The jobs from a grid to its homology, as ``(jobs, assemble_key)``."""
     jobs, maps = generation_jobs(grid, histogram)
     by_grading = _dims_by_grading(histogram)
     rank_keys = []

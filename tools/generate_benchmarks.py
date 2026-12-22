@@ -1,31 +1,7 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
-"""Regenerate BENCHMARKS.md end to end.
-
-Runs the comparison generator on the fully provisioned box (CT 250) via tools/ct_exec.py,
-pulls the artifact back, writes it locally, then commits and pushes it. The execution path
-and extraction are encoded here once so they are not re-derived by hand each time.
-
-This runs on the workstation that can reach CT 250, not in a sandbox. The numbers
-in the artifact are DATA, never a gate (see CLAUDE.md); this tool just produces and commits
-the chart.
-
-Order is fail-fast: git push-readiness is checked and the local branch is synced with origin
-(fast-forward, or rebase if it diverged) BEFORE the multi-minute CT 250 run -- so a misconfigured
-or out-of-date git never wastes a benchmark and the final push fast-forwards. Every seam fails
-loud with a clear next step; nothing is swallowed and there is no silent fallback.
-
-    git pull ; python tools/generate_benchmarks.py
-    git pull ; python tools/generate_benchmarks.py --reps 5
-    git pull ; python tools/generate_benchmarks.py --ref claude --no-push
-
-The leading pull is not redundant with the sync above: that sync runs inside whatever copy of
-this tool is already on disk, so only a pull beforehand guarantees the current version runs.
-
-The CT 250 path knobs (--ctid, --ref, --src, --python) default to the known box layout.
-Override the relevant flag rather than editing this file if the box changes.
-"""
+"""Runs the comparison on the compute container, brings BENCHMARKS.md back and commits it."""
 from __future__ import annotations
 
 import argparse
@@ -38,10 +14,7 @@ from datetime import datetime, timezone
 from shutil import which
 from typing import NoReturn
 
-# Windows consoles default to a non-UTF-8 codepage (e.g. cp1252) that cannot encode the artifact's
-# status emoji. Make our own console UTF-8 so printing diagnostics never crashes; the artifact
-# itself is transported base64-encoded (see build_remote_command) so it never reaches a console as
-# raw text in the first place.
+# A Windows console codepage cannot encode the artifact's symbols.
 for _stream in (sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8")
@@ -68,18 +41,14 @@ def note(message: str) -> None:
     sys.stderr.flush()
 
 
-# --- local git ------------------------------------------------------------------------------
-
 def git(*args: str) -> subprocess.CompletedProcess:
-    """Run a git command in the repo root, capturing text output. Never raises on a non-zero
-    exit; callers inspect returncode so the failure message can be specific. Decoded UTF-8 with
-    replacement so a stray byte in git output never crashes the capture on a non-UTF-8 console."""
+    """Run a git command in the repo root, capturing text output."""
     return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True,
                           encoding="utf-8", errors="replace")
 
 
 def preflight_git() -> str:
-    """Verify git is usable and push-ready before any CT 250 work. Returns the branch name."""
+    """Verify git is usable and push-ready before any CT 250 work."""
     if which("git") is None:
         die("git is not on PATH. Install git or fix PATH, then re-run.")
 
@@ -94,8 +63,7 @@ def preflight_git() -> str:
         die("on the default branch '%s'. Refusing to commit benchmarks there; check out a "
             "working branch (e.g. claude) and re-run." % branch)
 
-    # git var resolves the identity the commit will use, from GIT_AUTHOR_* / GIT_COMMITTER_* as
-    # well as user.name and user.email, and fails when neither gives one.
+    # git var fails when no identity is set, whichever way it would be given.
     for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         if git("var", role).returncode != 0:
             die("git has no commit identity. Set user.name and user.email (git config) or the "
@@ -117,22 +85,14 @@ def remote_branch_exists(branch: str) -> bool:
 
 
 def _ahead_behind(branch: str) -> tuple[int, int]:
-    """(ahead, behind) of local HEAD relative to origin/<branch>. Assumes origin/<branch> is
-    up to date locally (fetch first)."""
+    """(ahead, behind) of local HEAD relative to origin/<branch>."""
     ahead = git("rev-list", "--count", "origin/%s..HEAD" % branch).stdout.strip() or "0"
     behind = git("rev-list", "--count", "HEAD..origin/%s" % branch).stdout.strip() or "0"
     return int(ahead), int(behind)
 
 
 def sync_with_remote(branch: str) -> None:
-    """Bring the local branch in line with origin/<branch> BEFORE the run, so the eventual push
-    fast-forwards. Handles the three cases the artifact push actually hits:
-
-      - origin/<branch> does not exist yet -> nothing to sync; the push will create it.
-      - local is simply behind             -> fast-forward.
-      - local has diverged (unpushed work) -> rebase onto origin, aborting cleanly on conflict.
-
-    Fails loud on a dirty tree (fast-forward refused) or a rebase conflict rather than guessing."""
+    """Bring the branch in line with origin before the run, so the push fast-forwards."""
     if not remote_branch_exists(branch):
         note("origin/%s does not exist yet; it will be created on push." % branch)
         return
@@ -162,12 +122,8 @@ def sync_with_remote(branch: str) -> None:
     note("rebased local '%s' onto origin." % branch)
 
 
-# --- remote run -----------------------------------------------------------------------------
-
 def build_remote_command(src: str, python: str, ref: str, reps: int) -> str:
-    """One remote shell line. Each step gates the next with &&. The generator's console output
-    goes to a log; the artifact is returned base64-encoded between sentinels so non-ASCII content
-    (the status emoji) survives transport through any console codepage."""
+    """One remote shell line."""
     src = src.rstrip("/")
     out = src + "/BENCHMARKS.md"
     return (
@@ -219,14 +175,11 @@ def generate_on_ct(ctid: int, src: str, python: str, ref: str,
                 % (ctid, error))
         return markdown if markdown.endswith("\n") else markdown + "\n"
 
-    # Did not reach extraction: surface the generator's own log so the cause is visible.
     note("--- CT %d stderr ---\n%s" % (ctid, (result.stderr or "").strip()))
     note("--- remote generator log (%s) ---\n%s" % (REMOTE_LOG, fetch_remote_log(ctid)))
     die("CT %d generation did not produce the artifact (exit %d). See output above."
         % (ctid, result.returncode))
 
-
-# --- commit / push --------------------------------------------------------------------------
 
 def compare_url(branch: str) -> str | None:
     remote = git("remote", "get-url", "origin").stdout.strip()
@@ -237,9 +190,7 @@ def compare_url(branch: str) -> str | None:
 
 
 def _push_with_resync(branch: str) -> bool:
-    """Push the branch. If origin advanced during the CT run so the push is non-fast-forward,
-    rebase our single commit onto the new tip and retry once. Returns True on success, and
-    distinguishes 'origin advanced' (retry) from other failures like auth (do not retry)."""
+    """Push the branch."""
     pushed = git("push", "-u", "origin", branch)
     if pushed.returncode == 0:
         return True
@@ -294,8 +245,6 @@ def commit_and_push(out_path: str, branch: str, ctid: int, message: str, push: b
     if url:
         note("open a PR: %s" % url)
 
-
-# --- entry ----------------------------------------------------------------------------------
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(

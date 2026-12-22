@@ -1,21 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The grid each knot's Floer invariants are computed on, built once and kept.
-
-A knot's grid is built from its reduced crossing diagram (``grid_construction``) and shrunk by
-grid moves (``grid_moves``); for a non-alternating knot the shrinking search is the slow part.
-The result is kept in one JSON file per reduced diagram, in ``grids/`` under the cache directory
-the benchmark figures use (``TETRADROME_CACHE_DIR`` moves both). A file records the grid, the
-diagram it was built from, when it was built, and the generator stamp: a digest of the code that
-reduces diagrams, builds grids and moves them. An entry whose stamp differs from the running
-code's is stale and is built again; nothing else expires it.
-
-How a grid is found: the reduced diagram's crossing count plus two is the knot's smallest grid
-when the diagram is alternating, so that grid is used as built. Otherwise a grid is built from
-every starting arc of the diagram in both directions, each is shrunk by destabilizations reached
-through at most ``SEARCH_DEPTH`` commutations at a time, and the smallest is kept, the first
-in canonical order on a tie.
-"""
+"""The grid each knot's Floer invariants are computed on, built once and kept."""
 from __future__ import annotations
 
 import datetime
@@ -45,10 +30,7 @@ _GENERATOR = ("diagrams/reduction.py", "diagrams/leveling.py", "engines/floer/gr
 
 @dataclass(frozen=True)
 class GridSource:
-    """Where a Floer result's grid came from. ``diagram`` is the reduced crossing diagram it
-    was built from; ``source`` is "built" when this call built it and "stored" when it was read
-    from ``stored_in``; ``built_at`` is when it was built (UTC); ``generator`` is the stamp of
-    the code that built it."""
+    """Where a Floer result's grid came from."""
 
     o_markers: tuple
     x_markers: tuple
@@ -81,8 +63,7 @@ def generator_stamp() -> str:
 
 
 def _alternating(diagram: PDCode) -> bool:
-    """Whether the knot passes under and over in turn. In KnotInfo's labelling the arc labelled
-    k enters one crossing; it enters under when it is that crossing's first label."""
+    """Whether the knot passes under and over in turn."""
     entered_under = {}
     for crossing in diagram:
         a, b, _, d = crossing
@@ -94,7 +75,6 @@ def _alternating(diagram: PDCode) -> bool:
 
 
 def smallest_grid(diagram: PDCode) -> GridDiagram:
-    """The grid this module keeps for a reduced diagram, found as the module describes."""
     if not diagram or _alternating(diagram):
         return built(diagram)
     best = None
@@ -127,8 +107,7 @@ def _read(path: Path, diagram: PDCode) -> tuple[dict | None, str]:
 
 
 def knot_grid(pd: PDCode, directory: Path | None = None) -> GridSource:
-    """The grid for the knot with PD code ``pd``: read from the store when it holds a grid of
-    this diagram from the running code, otherwise built and stored."""
+    """The stored grid of this diagram from this code, or one built and stored now."""
     diagram = reduced(pd)
     directory = (directory or store_directory()) / "grids"
     path = _entry_path(diagram, directory)

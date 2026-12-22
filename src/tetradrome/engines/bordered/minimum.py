@@ -1,27 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The DA bimodule of a local minimum (arXiv:1603.06559, section 9).
-
-``MinimumBimodule`` is mho^1: read downwards, the cup closes the input's strands 0 and 1, and
-the output's strand s is the input's s + 2. A generator T_x is a preferred input idempotent x;
-its output idempotent psi(x) drops the coordinate at positions 0 to 2 and shifts the rest down
-by two. Only idempotents that avoid position 0 are built: every type D structure of the knot
-lives there (the paper's Remark 11.12 and Lemma 12.4), so an input that reaches position 0
-raises.
-
-delta^1_l(T_x, a_1, ..., a_{l-1}) is nonzero only on a preferred sequence (section 9.1): the
-inputs trace a path in the graph Gamma, each a_i matching its edge's weights on strands 0 and 1
-and its divisibility by the C on the upward strand of the two, the inner vertices off the two
-ends, and no other C dividing two inputs. Its value is b (x) T_y, b the element of the output
-with the inputs' weights and C's from strand 2 on. Gamma is written for the case where strand 1
-points up (Figure 40, with item 14 read as its figure shows it and the figure's edge C2 from L1
-to L1C2); when strand 0 points up the paper exchanges U1 and U2, L1 and R2, R1 and L2, C2 and
-C1, so the inputs are read with the two strands exchanged. A path from an idempotent off position
-0 starts and ends at R2 in the first case and at R2C1, the image of L1C2, in the second.
-
-``minimum_weight_budget`` bounds the total weight of any output on a given type D structure; a
-path whose weight passes it is dropped, and it is what makes the tensor product finite.
-"""
+"""The DA bimodule of a local minimum (arXiv:1603.06559, section 9)."""
 from __future__ import annotations
 
 from ...errors import TetradromeError
@@ -33,8 +12,7 @@ _ENDS = ("R2", "L1C2")
 
 
 def gamma_step(vertex: tuple, first: int, second: int, divisible: int) -> tuple | None:
-    """The vertex after an edge of Gamma from ``vertex`` with doubled weights ``first`` and
-    ``second`` on the cup's two strands and C-divisibility ``divisible``, or None."""
+    """The vertex after an edge of Gamma with these weights on the cup's strands, or None."""
     name = vertex[0]
     if name == "R2":
         if (first, second, divisible) == (0, 0, 0):
@@ -73,11 +51,7 @@ def gamma_step(vertex: tuple, first: int, second: int, divisible: int) -> tuple 
 
 
 def minimum_weight_budget(typed: TypeD) -> int:
-    """The largest doubled total weight an output of mho^1 on ``typed`` can have.
-
-    An output b (x) T y' of T y has m(b) = M(y) - M(y') - 1 and Alex(b) = A(y) - A(y'), and by
-    (3.8) and (3.9) its doubled total weight is 2 Alex(b) - 2 m(b) + 2 #C(b).
-    """
+    """The largest doubled total weight an output of mho^1 on ``typed`` can have."""
     spread = [alexander - 2 * maslov for alexander, maslov in zip(typed.alexander, typed.maslov)]
     upward = len(typed.algebra.upward) - 1
     return max(spread) - min(spread) + 2 + 2 * upward

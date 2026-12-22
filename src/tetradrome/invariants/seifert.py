@@ -1,21 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Seifert matrices and the invariants derived from them, in exact arithmetic
-(no Sage, no numpy).
-
-`seifert_matrix_from_braid` builds the Seifert matrix of a braid closure's
-canonical Seifert surface, by Collins' algorithm (J. Collins, "An algorithm for
-computing the Seifert matrix of a link from a braid representation", 2007). From a
-Seifert matrix V:
-
-- knot determinant = |det(V + V^T)|
-- knot signature   = signature of V + V^T (Sylvester's law of inertia)
-
-Determinant uses the Bareiss algorithm (exact integer); signature uses symmetric
-congruence over the rationals (exact). Both are validated against KnotInfo across
-the whole table (12,891 knots, det and signature, zero mismatches).
-"""
+"""Seifert matrices of braid closures and what they determine, in exact arithmetic."""
 from __future__ import annotations
 
 from fractions import Fraction
@@ -24,19 +10,13 @@ Matrix = list[list[int]]
 
 
 def seifert_matrix_from_braid(braid) -> Matrix:
-    """Seifert matrix of the canonical surface of a braid closure (Collins 2007).
-
-    `braid` is a sequence of nonzero ints: `+j` is strand j crossing over j+1
-    (right-handed), `-j` is under (left-handed). Homology generators sit between
-    consecutive crossings at the same braid position; the entries are the linking
-    numbers of those generators and their pushoffs.
-    """
+    """Seifert matrix of the canonical surface of a braid closure (Collins 2007)."""
     x = [int(v) for v in braid]
     if any(v == 0 for v in x):
         raise ValueError("Braid word entries must be nonzero.")
     n = len(x)
 
-    # h[i] = index of the next crossing after i at the same braid position, or None.
+    # h[i]: the next crossing after i at the same braid position, or None.
     h: list[int | None] = [None] * n
     for i in range(n):
         for j in range(i + 1, n):
@@ -48,7 +28,7 @@ def seifert_matrix_from_braid(braid) -> Matrix:
     g = len(gens)
     m = [[0] * g for _ in range(g)]
 
-    # Diagonal: each generator runs through crossings i and h[i].
+    # Each generator runs through crossings i and h[i].
     for a, i in enumerate(gens):
         si, sj = x[i], x[h[i]]  # type: ignore[index]
         if (si > 0) != (sj > 0):
@@ -58,7 +38,7 @@ def seifert_matrix_from_braid(braid) -> Matrix:
         else:
             m[a][a] = 1
 
-    # Off-diagonal: Collins' five cases (i < j here, since gens is ascending).
+    # Collins's five cases, with i < j.
     for a in range(g):
         for b in range(a + 1, g):
             i, j = gens[a], gens[b]
@@ -72,7 +52,7 @@ def seifert_matrix_from_braid(braid) -> Matrix:
                     mij, mji = 0, 1
                 else:
                     mij, mji = -1, 0
-            else:  # i < j < hi < hj
+            else:
                 d = abs(x[i]) - abs(x[j])
                 if abs(d) > 1:
                     mij = mji = 0
@@ -113,26 +93,22 @@ def integer_determinant(m: Matrix) -> int:
 
 
 def _signature_symmetric(s: Matrix) -> int:
-    """Signature (#positive - #negative eigenvalues) of a symmetric integer matrix,
-    by exact symmetric congruence."""
+    """Signature of a symmetric integer matrix by exact congruence."""
     n = len(s)
     a = [[Fraction(s[i][j]) for j in range(n)] for i in range(n)]
     pos = neg = 0
     k = 0
     while k < n:
         if a[k][k] == 0:
-            # Prefer swapping in a nonzero diagonal entry (symmetric row+col swap).
             piv = next((i for i in range(k + 1, n) if a[i][i] != 0), None)
             if piv is not None:
                 a[k], a[piv] = a[piv], a[k]
                 for r in range(n):
                     a[r][k], a[r][piv] = a[r][piv], a[r][k]
             else:
-                # No nonzero diagonal; find an off-diagonal partner and add its
-                # row+col into k to create a nonzero diagonal (2 * a[k][j]).
                 j = next((j for j in range(k + 1, n) if a[k][j] != 0), None)
                 if j is None:
-                    k += 1  # fully isotropic remainder (degenerate); contributes 0
+                    k += 1
                     continue
                 for c in range(n):
                     a[k][c] += a[j][c]
@@ -155,12 +131,12 @@ def _signature_symmetric(s: Matrix) -> int:
 
 
 def determinant(seifert: Matrix) -> int:
-    """The knot determinant |det(V + V^T)|."""
+    """|det(V + V^T)|."""
     return abs(integer_determinant(_symmetrize(seifert)))
 
 
 def signature(seifert: Matrix) -> int:
-    """The knot signature: signature of V + V^T."""
+    """The signature of V + V^T."""
     return _signature_symmetric(_symmetrize(seifert))
 
 
@@ -169,7 +145,7 @@ def _lagrange_coeffs(xs: list[int], ys: list[int]) -> list[Fraction]:
     n = len(xs)
     out = [Fraction(0)] * n
     for k in range(n):
-        basis = [Fraction(1)]  # product of (t - xs[m]) for m != k, ascending coeffs
+        basis = [Fraction(1)]
         denom = Fraction(1)
         for m in range(n):
             if m == k:
@@ -186,13 +162,7 @@ def _lagrange_coeffs(xs: list[int], ys: list[int]) -> list[Fraction]:
 
 
 def canonical_alexander(coeffs) -> tuple[int, ...]:
-    """Canonical representative of a Laurent Alexander polynomial.
-
-    Input is ascending coefficients. The Alexander polynomial is defined only up to a
-    unit +/- t^k; this drops the t^k (shifts the lowest nonzero coefficient to the
-    constant term) and fixes the sign so that constant term is positive. This matches
-    the form of KnotInfo's alexander_polynomial_vector.
-    """
+    """Canonical representative of a Laurent Alexander polynomial."""
     c = [int(v) for v in coeffs]
     while len(c) > 1 and c[-1] == 0:
         c.pop()
@@ -206,18 +176,11 @@ def canonical_alexander(coeffs) -> tuple[int, ...]:
 
 
 def alexander_polynomial(seifert: Matrix) -> tuple[int, ...]:
-    """The Alexander polynomial det(V - t*V^T), canonical (up to +/- t^k), as ascending
-    integer coefficients.
-
-    Computed by exact interpolation: det(V - x*V^T) is an integer for each integer x,
-    and the determinant has degree <= dim(V) in t, so dim(V)+1 integer-determinant
-    samples pin it down exactly -- no polynomial-ring arithmetic needed. Validated
-    against KnotInfo across the tabulated knots.
-    """
+    """det(V - t V^T) up to a unit, by exact interpolation."""
     v = seifert
     n = len(v)
     if n == 0:
-        return (1,)  # unknot
+        return (1,)
     xs = list(range(n + 1))
     ys = [
         integer_determinant([[v[i][j] - x * v[j][i] for j in range(n)] for i in range(n)])

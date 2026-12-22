@@ -1,17 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""KnotInfo backend.
-
-Read access to the offline KnotInfo table (`database_knotinfo`). Serves two roles:
-the source of structural data for tabulated knots (PD code, braid word) and the
-known-answer oracle for validation. It is optional: a missing install raises
-BackendUnavailable, never a silent fallback.
-
-KnotInfo names use the forms `3_1` (Rolfsen, <= 10 crossings) and `11n_34`
-(Hoste-Thistlethwaite, >= 11). `normalize_name` maps common spellings (a leading
-`K`, or a missing underscore as Spherogram emits) onto these.
-"""
+"""The KnotInfo table: tabulated diagrams, and tabulated answers that validate."""
 from __future__ import annotations
 
 import ast
@@ -22,7 +12,6 @@ from ..errors import BackendUnavailable, UnknownKnot
 _TABLE: list[dict] | None = None
 _BY_NAME: dict[str, dict] | None = None
 
-# Map our canonical invariant names onto KnotInfo columns (conventions.md, SPEC 7).
 _ORACLE_COLUMN = {
     "determinant": "determinant",
     "signature": "signature",
@@ -37,8 +26,7 @@ def _blank(raw) -> bool:
 
 
 def _khovanov_integral_vector(name: str):
-    """KnotInfo's unreduced integral Khovanov as a list of [torsion, mult, i, j], or
-    None if the knot has no stored vector."""
+    """Unreduced integral Khovanov as [torsion, multiplicity, i, j] rows, or None."""
     raw = lookup(name).get("khovanov_unreduced_integral_vector")
     if _blank(raw):
         return None
@@ -58,8 +46,7 @@ def _khovanov_free_ranks(name: str):
 
 
 def _khovanov_mod2(name: str):
-    """Mod-2 unreduced Khovanov by universal coefficients (cohomological): dim_F2 Kh^{i,j}
-    = free rank + 2-torsion at (i,j) + 2-torsion at (i+1,j)."""
+    """Over F2: free rank, plus 2-torsion at (i, j) and at (i + 1, j)."""
     vec = _khovanov_integral_vector(name)
     if vec is None:
         return None
@@ -79,9 +66,7 @@ def _khovanov_mod2(name: str):
 
 
 def _mirror_bigraded(table):
-    """KnotInfo tabulates Khovanov (and s) in the opposite chirality from its stored PD
-    (verified across the small-knot table). Our value is the correct invariant of the
-    given diagram, so the oracle is mirrored to match: (i, j) -> (-i, -j)."""
+    """KnotInfo tabulates Khovanov and s in the opposite chirality from its own PD."""
     return {(-i, -j): d for (i, j), d in table.items()}
 
 
@@ -106,7 +91,7 @@ def _load():
 
 
 def normalize_name(name: str) -> str:
-    """Map a knot name onto KnotInfo's spelling. Does not verify existence."""
+    """Map a knot name onto KnotInfo's spelling."""
     n = name.strip()
     if n.startswith("K"):
         n = n[1:]
@@ -119,19 +104,13 @@ def normalize_name(name: str) -> str:
 
 
 def version() -> str:
-    """The KnotInfo data-package version consulted -- KnotInfo's validator version.
-
-    KnotInfo is a validator, so the reproducibility-relevant version is the ``database_knotinfo``
-    distribution the answers are read from.
-    """
     from importlib.metadata import version as _packageVersion
 
     return _packageVersion("database_knotinfo")
 
 
 def rows() -> list[dict]:
-    """All KnotInfo rows (read-only); loads the table on first use. This is the public
-    enumerator the validation rosters build on -- callers must not mutate the result."""
+    """All KnotInfo rows (read-only); loads the table on first use."""
     _load()
     assert _TABLE is not None
     return _TABLE
@@ -157,10 +136,7 @@ def pd_notation(name: str) -> list:
 
 
 def grid_notation(name: str) -> list[list[int]]:
-    """Parse a knot's grid diagram from KnotInfo into a list of [row, col] markers
-    (1-based, 2n of them). Like the PD code and braid word, this is a *presentation* of
-    the knot -- input to the grid-homology engine -- not a precomputed answer.
-    """
+    """A knot's grid as 2n [row, column] markers, 1-based."""
     raw = lookup(name).get("grid_notation")
     if not raw:
         raise UnknownKnot(f"{name!r} has no grid_notation in KnotInfo.")
@@ -168,8 +144,7 @@ def grid_notation(name: str) -> list[list[int]]:
 
 
 def hfk_ranks(name: str) -> dict[tuple[int, int], int]:
-    """Parse KnotInfo's HFK-hat into ``{(Maslov, Alexander): rank}`` (the oracle for the
-    grid-homology engine). The stored vector lists ``rank, Alexander, Maslov`` triples."""
+    """HFK-hat as ``{(Maslov, Alexander): rank}``; the stored order is rank, Alexander, Maslov."""
     raw = lookup(name).get("hfk_polynomial_vector")
     if not raw:
         raise UnknownKnot(f"{name!r} has no hfk_polynomial_vector in KnotInfo.")
@@ -181,7 +156,6 @@ def hfk_ranks(name: str) -> dict[tuple[int, int], int]:
 
 
 def tau_invariant(name: str) -> int:
-    """KnotInfo's Ozsvath-Szabo tau invariant (the oracle for the grid tau)."""
     raw = lookup(name).get("ozsvath_szabo_tau_invariant")
     if raw is None or str(raw).strip() == "":
         raise UnknownKnot(f"{name!r} has no tau invariant in KnotInfo.")
@@ -189,10 +163,6 @@ def tau_invariant(name: str) -> int:
 
 
 def three_genus(name: str) -> int:
-    """KnotInfo's Seifert (three-)genus (the oracle for the grid Seifert genus).
-
-    Genus is chirality-independent, so unlike the Khovanov/s columns it needs no mirror adjustment.
-    """
     raw = lookup(name).get("three_genus")
     if raw is None or str(raw).strip() == "":
         raise UnknownKnot(f"{name!r} has no three_genus in KnotInfo.")
@@ -200,11 +170,7 @@ def three_genus(name: str) -> int:
 
 
 def braid_word(name: str) -> list[int]:
-    """Parse a knot's braid word from KnotInfo into a list of nonzero ints.
-
-    The braid word is a *presentation* of the knot (input to native Seifert-matrix
-    computation), not a precomputed answer.
-    """
+    """Parse a knot's braid word from KnotInfo into a list of nonzero ints."""
     raw = lookup(name).get("braid_notation")
     if not raw:
         raise UnknownKnot(f"{name!r} has no braid_notation in KnotInfo.")
@@ -218,13 +184,7 @@ def braid_word(name: str) -> list[int]:
 
 
 def known_answer(name: str, invariant: str):
-    """KnotInfo's stored value for `invariant`, or None if not available.
-
-    Integers (determinant, signature) come back as int; the Alexander polynomial comes
-    back as ascending integer coefficients (a tuple), left in KnotInfo's raw form for
-    the invariants layer to canonicalize. None means the oracle has no value
-    (blank/sentinel) -- it is never coerced to a default.
-    """
+    """KnotInfo's stored value for `invariant`, or None if not available."""
     if invariant == "alexander_polynomial":
         raw = lookup(name).get("alexander_polynomial_vector")
         if raw is None or str(raw).strip() in ("", "does not exist"):
@@ -236,11 +196,9 @@ def known_answer(name: str, invariant: str):
         raw = lookup(name).get("jones_polynomial_vector")
         if raw is None or str(raw).strip() in ("", "does not exist"):
             return None
-        vec = ast.literal_eval(str(raw))  # [low_exp, high_exp, c_low, ...]
+        vec = ast.literal_eval(str(raw))
         return (int(vec[0]), tuple(int(c) for c in vec[2:]))
 
-    # Homological invariants. KnotInfo's Khovanov/s columns use the mirror chirality of
-    # its PD, so the oracle is mirrored / sign-flipped to match our value (Phase 2c/3c).
     if invariant == "khovanov_homology":
         table = _khovanov_mod2(name)
         return None if table is None else _mirror_bigraded(table)
@@ -253,14 +211,9 @@ def known_answer(name: str, invariant: str):
         raw = lookup(name).get("rasmussen_invariant")
         if _blank(raw):
             return None
-        return -int(str(raw).strip())  # s(mirror) = -s
+        return -int(str(raw).strip())
 
-    # Knot Floer invariants. Unlike the Khovanov/s columns above, KnotInfo's HFK/tau/genus columns
-    # sit in the SAME chirality as its PD -- verified empirically: kfh computed from our PD (which
-    # carries KnotInfo's chirality) matches these raw for chiral knots (3_1/8_19/10_124, tau != 0),
-    # so no mirror or sign flip is applied. hfk_ranks is keyed (Maslov, Alexander), the native
-    # hfk_hat convention; the native engine's grading orientation is checked against this raw oracle
-    # where the two meet (fail-loud-on-mirror at the compute wiring).
+    # Unlike Khovanov and s, these columns share the chirality of KnotInfo's PD: no mirror, no sign.
     if invariant == "knot_floer_homology":
         try:
             return hfk_ranks(name)

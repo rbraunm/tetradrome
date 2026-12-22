@@ -1,17 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Combinatorial knot Floer homology via grid diagrams (engine Phase 6).
-
-A peer front end to Khovanov: a grid diagram emits graded F2 complexes (one per Alexander
-grading) that the shared algebra back end reduces (bitint by default, GPU where present). The one
-compute scheduler runs the grading histogram, generation, and reduction -- spawning the work, holding the memory
-model, and reproducing the serial reference exactly. Provides the grid model, the Maslov /
-Alexander gradings, the empty-rectangle differentials (bigraded and Alexander-filtered), the
-reduction to HFK-hat with the Seifert genus, the tau invariant, and the synthetic staircase grid
--- all validated against KnotInfo, with the grid in the standard chirality so invariants match it
-directly.
-"""
+"""Combinatorial knot Floer homology via grid diagrams."""
 from .differential import differential, filtered_differential
 from .gradings import alexander, alexander_euler_characteristic, maslov
 from .grid import GridDiagram, staircase_grid

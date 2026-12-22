@@ -1,18 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""A bisected vertex leveling of a reduced knot diagram (No, Oh and Yoo, arXiv:1806.09719).
-
-The crossings are put in an order v_1, ..., v_c, read as heights, so that v_1 and v_c lie on one
-face and every cut between the first k and the rest leaves both sides connected. A reduced
-diagram (``reduction.reduced``) has no cut vertex, so the order exists, and the greedy choice the
-proof makes always finds the next crossing. Sweeping up through it, each crossing's arcs to
-crossings below it are consecutive among the arcs crossing the sweep line, in the order its PD
-entry lists them.
-
-The face in the angle at crossing 0 from PD position 0 counterclockwise to position 1 is taken as
-the outer one: the sweep starts at crossing 0, whose four arcs leave upward, left to right, in
-positions 0, 3, 2, 1, and ends at another crossing on that face.
-"""
+"""A bisected vertex leveling of a reduced knot diagram (No, Oh and Yoo, arXiv:1806.09719)."""
 from __future__ import annotations
 
 from ..errors import TetradromeError
@@ -66,8 +54,7 @@ def leveling(pd: PDCode) -> list:
     order = [0]
     rest = set(range(len(pd))) - {0}
     while len(rest) > 1:
-        # Of the crossings that may come next, the one with the most arcs reaching below the
-        # sweep line narrows the line most: each such arc leaves it, each other arc joins it.
+        # The crossing with the most arcs below the sweep line narrows the line most.
         reaching = {candidate: sum(1 for position in range(4)
                                    if across(candidate, position)[0] not in rest)
                     for candidate in rest - {last}}
@@ -85,11 +72,7 @@ def leveling(pd: PDCode) -> list:
 
 
 def sweep(pd: PDCode):
-    """Walk the leveling upward. The sweep line is the arcs it cuts, left to right; it starts as
-    crossing 0's arcs in positions 0, 3, 2, 1. Yields, for each crossing after the first,
-    ``(crossing, i, s, p)``: its lower arcs are the line's arcs i .. i + p - 1, which are its PD
-    positions s, s + 1, ..., s + p - 1, and its upper arcs replace them, left to right, in
-    positions s - 1, s - 2, ..., s - (4 - p). The last crossing has p = 4."""
+    """Walk the leveling upward."""
     ends = slots(pd)
 
     def across(index, position):

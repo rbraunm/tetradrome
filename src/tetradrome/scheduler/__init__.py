@@ -1,13 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""A general, resource-aware compute scheduler.
-
-Domain-agnostic and above the math layers: it knows the machine (cores and RAM per NUMA
-node, GPUs, the real memory ceiling) and runs submitted jobs against it, memory-bounded and
-parallel, with dependencies. The math engines submit work to it rather than each reinventing
-parallel + memory-bounded execution. Design: roadmap/design/scheduler.md.
-"""
+"""Runs graphs of jobs on the machine: where, when, and within its memory."""
 from . import calibration_store
 from .executor import RunReport, Scheduler, WorkerPool
 from .graph import JobGraph

@@ -1,17 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the grid differential and its homology (engine Phase 6).
-
-Structural: the differential lowers Maslov by one, preserves Alexander, and squares to zero.
-Against KnotInfo: HFK-hat matches the tabulated ranks and its top Alexander grading recovers
-the three-genus, by direct equality over the derived roster (n <= 8 by default, n <= 10 under
---heavy), the whole roster computed as one batch. HFK and the genus share one computation per
-knot. The KnotInfo
-grid_notation chirality has matched the tabulated convention across the validated set; a mirror
-mismatch on the wider sweep would be a chirality (D1) finding to systematize, not something to
-paper over with an up-to-mirror fallback.
-"""
 from collections import defaultdict
 
 import pytest
@@ -21,8 +10,7 @@ from tetradrome.engines.floer import differential, seifert_genus
 from tetradrome.engines.floer.grid import GridDiagram
 from tetradrome.engines.floer.gradings import alexander, maslov
 
-STRUCTURAL_KNOTS = ["3_1", "4_1"]          # the d^2 sweep over all n! states, kept cheap
-
+STRUCTURAL_KNOTS = ["3_1", "4_1"]
 
 
 @pytest.mark.parametrize("name", STRUCTURAL_KNOTS)
@@ -48,5 +36,4 @@ def test_hfk_and_genus_match_knotinfo(floer_knot, floer_hfk):
 
 
 def test_seifert_genus_reads_top_grading():
-    # cover the public wrapper directly (the roster test derives the genus inline)
     assert seifert_genus(GridDiagram.from_knotinfo("4_1")) == 1

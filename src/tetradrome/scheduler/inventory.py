@@ -1,23 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Machine inventory: the schedulable description of one box -- per-NUMA-node cores and RAM,
-GPUs, and the true ceiling on total memory.
-
-This is the data model the scheduler places work against, plus ``detect_machine``, which
-assembles it by composing the two probe axes: the host platform (cores, RAM, ceiling) and the
-accelerator (GPU devices). Both axes live in their own modules; this one stays free of
-OS-specific and vendor-specific code so it imports cleanly anywhere.
-"""
+"""What a machine has: cores and RAM per NUMA node, GPUs, and its memory ceiling."""
 from __future__ import annotations
 
 import dataclasses
 
 @dataclasses.dataclass(frozen=True)
 class NumaNode:
-    """One NUMA node: the logical CPUs we are allowed to run on there, and its RAM. ``physical``
-    groups those CPUs into physical cores (hyperthread siblings together); left empty, every CPU
-    is a core of its own."""
+    """One node's CPUs and RAM; ``physical`` groups the CPUs into cores."""
     index: int
     cores: frozenset[int]
     ram_bytes: int
@@ -36,7 +27,6 @@ class NumaNode:
 
 @dataclasses.dataclass(frozen=True)
 class GPU:
-    """One CUDA device. ``numa_node`` is the node it is attached to, or None if not known."""
     index: int
     vram_bytes: int
     numa_node: int | None = None
@@ -44,13 +34,7 @@ class GPU:
 
 @dataclasses.dataclass(frozen=True)
 class Machine:
-    """The schedulable inventory of one box.
-
-    ``mem_cap_bytes`` is the ceiling on TOTAL resident memory (the cgroup limit, or physical
-    RAM when there is no tighter limit). Per-node ``ram_bytes`` is the physical RAM of each
-    node. The scheduler must respect both: per-node usage <= that node's RAM, and the sum over
-    nodes <= mem_cap_bytes.
-    """
+    """The schedulable inventory of one box."""
     nodes: tuple[NumaNode, ...]
     gpus: tuple[GPU, ...]
     mem_cap_bytes: int
@@ -76,8 +60,6 @@ class Machine:
 
 
 def detect_machine() -> "Machine":
-    """Probe the box into a schedulable inventory by composing the host-platform and accelerator
-    axes. Imported locally so the data model above stays free of axis dependencies."""
     from .hostplatform import for_host
     from .accelerator import detect_accelerator
     platform = for_host()

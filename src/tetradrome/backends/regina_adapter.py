@@ -1,37 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Regina as a SPEC 6 validator: determinant, Alexander, and Jones cross-checks.
-
-Self-contained by design: the comparison layer (``scripts/comparison/adapters.py``)
-keeps its own measurement-oriented Regina path, and the two deliberately do not share
-code -- the operator's call, made when this validator was wired. Do not unify them.
-
-Conventions, verified empirically on chiral and amphichiral knots (3_1, 4_1, 5_2,
-8_19, 10_124) before wiring:
-
-- Jones: regina returns a Laurent polynomial in x = t^(1/2) whose exponents are all
-  even for a knot; halving them gives native's t variable DIRECTLY (no t <-> t^-1
-  flip). Odd exponents fail loud.
-- Alexander: regina's polynomial, canonicalized up to the defining +/- t^k unit,
-  equals native's canonical form exactly.
-- Determinant: |Delta(-1)| evaluated from regina's Alexander polynomial -- the
-  defining identity computed through an independent code path (regina's Link API
-  exposes no direct determinant or signature).
-
-Any future disagreement raises through the validation machinery; nothing is silently
-re-normalized beyond the fixed transforms above. Cross-package imports are deferred to
-call time (the registry imports this module while ``invariants`` may still be
-mid-initialization).
-"""
+"""Regina as a validator: determinant, Alexander, and Jones (whose exponents it doubles)."""
 from __future__ import annotations
 
 _COVERED = {"determinant", "alexander_polynomial", "jones_polynomial"}
 
 
 def _split_laurent_terms(text: str) -> list[str]:
-    """Split a single-variable Laurent polynomial into signed terms, treating ``+``/``-``
-    as separators except immediately after ``^`` (an exponent sign)."""
+    """Signed terms; a ``+`` or ``-`` right after ``^`` belongs to the exponent."""
     text = text.replace(" ", "")
     terms: list[str] = []
     current = ""
@@ -47,12 +24,7 @@ def _split_laurent_terms(text: str) -> list[str]:
 
 
 def _parse_laurent(text: str, variable: str) -> dict[int, int]:
-    """``[sign][coeff]var[^exp]`` terms -> {exponent: coefficient}, zeros dropped.
-
-    Handles signs, negative exponents, an implicit exponent 1, a bare constant term,
-    and ``*``-joined factors. Anything else fails loud, as does an empty polynomial
-    (no invariant this validator reads is ever zero).
-    """
+    """``[sign][coeff]var[^exp]`` terms -> {exponent: coefficient}, zeros dropped."""
     poly: dict[int, int] = {}
     for term in _split_laurent_terms(text):
         if not term or term in "+-":
@@ -83,8 +55,6 @@ def _ascending_coefficients(poly: dict[int, int]) -> tuple[int, list[int]]:
 
 
 class ReginaValidator:
-    """Read-only cross-check against Regina's Link engine (SPEC 6)."""
-
     name = "regina"
     covered_invariants = _COVERED
 
@@ -96,7 +66,6 @@ class ReginaValidator:
         return True
 
     def version_info(self) -> dict:
-        """Pip metadata, mirroring the install_oracles.sh / comparison-layer derivation."""
         from importlib.metadata import PackageNotFoundError, version
 
         try:
@@ -105,8 +74,7 @@ class ReginaValidator:
             return {"regina": "absent"}
 
     def known_value(self, knot, invariant: str):
-        """Regina's value under the canonical name and convention, or None when regina
-        cannot check this input (uncovered invariant, or a knot with no PD)."""
+        """Regina's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
         import regina

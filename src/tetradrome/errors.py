@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Public error types.
-
-No silent fallbacks: Tetradrome raises loudly rather than returning a plausible
-wrong answer. The remaining
-members of the error set (ConventionMismatch, ExportHashMismatch) are added here as
-the code that raises them lands.
-"""
-
 
 class TetradromeError(Exception):
     """Base class for all Tetradrome errors."""

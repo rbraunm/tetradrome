@@ -1,22 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Deterministic memory model for the grid F2 reducer.
-
-Histograms generators per (Alexander, degree) grading for a staircase grid WITHOUT building
-differentials or matrices (memory-safe at any n), then reports the exact dense reduction-matrix
-bytes the packed reducer would allocate. The histogram comes from the engine
-(``grading_histogram``); the cost functions live in the algebra layer (``max_grading_bytes``,
-``dense_reduction_bytes``), and the same model is what the scheduler prices the Floer reduction
-graph against.
-
-Two figures: ``largestGrad`` is the largest single grading's reduction peak -- the minimum
-budget at which the workload is reducible at all, since the scheduler holds the live peak below
-the budget by ordering reductions and spilling held results, so a size is feasible when its
-largest grading fits. ``denseCoresident`` is the sum over gradings, the memory unbounded
-concurrency (every grading reduced at once) would need. The dense matrices scale as D^2,
-negligible at small n and dominant by n=10, so the projection predicts the fit/OOM boundary at
-sizes too large to run.
-"""
+"""Deterministic memory model for the grid F2 reducer."""
 from __future__ import annotations
 
 import argparse

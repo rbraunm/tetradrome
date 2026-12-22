@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""The native Floer invariants through compute() (checkpoint 4b).
-
-The chirality claim is load-bearing: KnotInfo's HFK/tau/genus columns share its PD
-chirality and the native grid is built in that standard chirality, so the native value
-must equal the RAW KnotInfo oracle -- no mirror, no transpose. The tier-0 set includes
-chiral knots (nonzero tau), so a stray sign flip or reflection cannot pass. Under
-strict, every result here is cross-checked by a computed oracle (kfh) AND KnotInfo.
-"""
 import pytest
 
 from tetradrome import invariants, knots
@@ -20,14 +12,11 @@ TIER0 = ["3_1", "4_1", "8_19"]
 FLOER = ["knot_floer_homology", "ozsvath_szabo_tau", "three_genus"]
 
 
-# --- the mirror check: native equals the RAW oracle on chiral knots ---
-
 @pytest.mark.parametrize("name", TIER0)
 @pytest.mark.parametrize("invariant", FLOER)
 def test_native_floer_matches_knotinfo_raw_under_strict(invariant, name):
-    result = invariants.compute(knots.from_name(name), invariant)  # strict default
+    result = invariants.compute(knots.from_name(name), invariant)
     assert result.value == ki.known_answer(name, invariant)
-    # strict passed, so a computed oracle agreed; both validators are on record.
     assert result.validation.verdict("knot_floer_homology") == "pass"
     assert result.validation.verdict("knotinfo") == "pass"
     assert result.validation.is_validated
@@ -42,14 +31,11 @@ def test_known_scalar_floer_values():
     assert invariants.compute(knots.from_name("3_1"), "three_genus").value == 1
 
 
-# --- provenance of the native path ---
-
 def test_grid_provenance_records_the_libraries_its_kernels_run_on():
     result = invariants.compute(knots.from_name("3_1"), "knot_floer_homology", engine="grid")
     assert result.provenance.backend == "tetradrome-native"
     assert result.provenance.method == "grid_hfk_hat"
     assert result.provenance.inputs == "pd_code"
-    # The grid kernels run on numpy, compiled by Numba when it is installed.
     from tetradrome.engines.floer.differential_jit import HAVE_NUMBA
 
     expected = ["python", "numpy", "numba"] if HAVE_NUMBA else ["python", "numpy"]
@@ -71,8 +57,6 @@ def test_floer_method_labels_per_invariant_and_engine():
         ("ozsvath_szabo_tau", "grid"): "grid_filtered_tau",
     }
 
-
-# --- the engine choice ---
 
 @pytest.mark.parametrize("name", ["3_1", "6_2", "8_19", "8_20"])
 def test_both_engines_give_the_same_floer_values(name):
@@ -116,8 +100,6 @@ def test_naming_an_engine_that_cannot_answer_raises():
         invariants.compute(knots.from_name("3_1"), "knot_floer_homology", engine="szabo")
 
 
-# --- modes on the Floer path ---
-
 def test_floer_off_returns_full_provenance_without_validators():
     result = invariants.compute(
         knots.from_name("3_1"), "knot_floer_homology", validate="off"
@@ -153,7 +135,7 @@ def test_provenance_records_every_job_the_calculation_ran():
     computation = result.provenance.computation
     grid = result.provenance.presentation.grid
     graph, _ = whole_knot_graph(grid, grading_histogram(grid))
-    # The histogram run's jobs, then the calculation's: one record per job, none lost or doubled.
+    # The histogram run's jobs, then the calculation's.
     assert len(computation.jobs) == len({record.job for record in computation.jobs})
     assert {repr(job.key) for job in graph.jobs()} <= {record.job for record in computation.jobs}
     kinds = {record.kind for record in computation.jobs}
@@ -167,10 +149,8 @@ def test_provenance_records_every_job_the_calculation_ran():
     assert computation.machine["nodes"]
 
 
-# --- any knot: a PD code without a name, or a braid ---
-
 def test_floer_of_an_unnamed_pd_code_is_validated_by_the_computed_oracle():
-    raw = knots.from_pd(knots.from_name("3_1").pd_code)  # identity is None
+    raw = knots.from_pd(knots.from_name("3_1").pd_code)
     result = invariants.compute(raw, "knot_floer_homology")
     assert result.value == ki.known_answer("3_1", "knot_floer_homology")
     assert result.validation.verdict("knot_floer_homology") == "pass"

@@ -1,32 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Compute a knot invariant and return a validated, provenanced result.
-
-Validate-by-default: ``validate`` is a three-mode enum, default
-"strict". Strict requires a computed oracle wherever one exists anywhere (the registry
-knows), and the raise distinguishes "not installed" from "not yet wired"; soft
-tolerates a computed oracle's absence (falling back to KnotInfo with an info message)
-but never a disagreement; off skips validation entirely while keeping full provenance.
-In every validating mode, ANY oracle that runs and disagrees raises UnvalidatedResult.
-
-Supported invariants: the Seifert-form invariants `determinant`, `signature`, and
-`alexander_polynomial` (from the Collins braid Seifert matrix); `jones_polynomial` (from
-the Kauffman bracket over the resolution cube); and the native homological invariants
-`khovanov_homology` (over F2), `rational_khovanov_homology` (over Q), and `rasmussen_s`
-(from the Lee quantum filtration); and the native grid Floer invariants
-`knot_floer_homology` (HFK-hat), `ozsvath_szabo_tau`, and `three_genus`. All are checked
-against KnotInfo when the knot is tabulated -- the Khovanov/s oracles are
-mirrored/sign-flipped to KnotInfo's chirality convention (Phase 2c/3c), while the Floer
-oracles compare RAW: KnotInfo's HFK/tau/genus columns share its PD chirality, and the
-native grid is built in that standard chirality, so any mismatch is a genuine error and
-raises -- never a silent reflect/transpose. Seifert-form invariants accept a braid word
-(from_braid, off-table included) or a tabulated knot's KnotInfo braid; the diagrammatic
-invariants need a PD diagram (from_name or from_pd); the Floer invariants take any knot, its
-grid built from the PD diagram or the braid's closure. Off-table results have no KnotInfo oracle,
-so until their computed oracles are wired they raise under strict and soft; pass
-validate="off" to opt in.
-"""
+"""Compute an invariant, validate it, and return it with its provenance."""
 from __future__ import annotations
 
 import logging
@@ -49,26 +24,20 @@ logger = logging.getLogger(__name__)
 
 _VALIDATE_MODES = ("strict", "soft", "off")
 
-# Invariants read from the braid Seifert matrix (Collins).
 _SEIFERT_INVARIANTS = {
     "determinant": seifert.determinant,
     "signature": seifert.signature,
     "alexander_polynomial": seifert.alexander_polynomial,
 }
-# Invariants read from the PD diagram via the resolution cube: (function, method label).
 _PD_INVARIANTS = {
     "jones_polynomial": (jones.jones_polynomial, "kauffman_bracket"),
     "khovanov_homology": (khovanov.khovanov_homology, "khovanov_cube_f2"),
     "rational_khovanov_homology": (khovanov.khovanov_homology_q, "khovanov_cube_q"),
     "rasmussen_s": (khovanov.rasmussen_s, "lee_quantum_filtration"),
 }
-# PD invariants whose computation verifies d^2 = 0 over its coefficient ring.
 _RUNS_D_SQUARED = {"khovanov_homology", "rational_khovanov_homology", "rasmussen_s"}
-# Invariants read from the grid diagram via the native Floer engine: (function, method label).
-# The grid is built from the knot's crossing diagram, or its braid's closure, and kept in the
-# grid store (engines/floer/grid_store.py). The engine carries its own fail-loud self-checks
-# (hfk_hat verifies the V-factor division by reconstruction; tau verifies dim H_0 = 1), which
-# are not d^2 checks, so d_squared_check stays not_applicable here.
+# Their own checks (the V-factor division rebuilt, dim H_0 = 1) are not d^2 checks, so
+# d_squared_check stays not_applicable.
 _FLOER_INVARIANTS = {
     "knot_floer_homology": (floer.hfk_hat, "grid_hfk_hat"),
     "ozsvath_szabo_tau": (floer.tau, "grid_filtered_tau"),
@@ -81,13 +50,10 @@ def _hfk_itself(ranks: dict) -> dict:
 
 
 def _genus_from_hfk(ranks: dict) -> int:
-    # Genus detection: the top Alexander grading carrying HFK-hat.
+    # HFK detects the genus.
     return max(alexander for _, alexander in ranks)
 
 
-# The Floer invariants the bordered engine reads from HFK-hat: (method label, reading). By default
-# compute() takes the bordered engine for these and the grid engine for the rest (homology-engine.md
-# section 7, Phase 10).
 _BORDERED_INVARIANTS = {
     "knot_floer_homology": ("bordered_hfk_hat", _hfk_itself),
     "three_genus": ("bordered_hfk_genus", _genus_from_hfk),
@@ -95,13 +61,9 @@ _BORDERED_INVARIANTS = {
 _ENGINES = ("auto", "grid", "bordered")
 
 
-# What a worker dirties before it holds any of the calculation: the scheduler's measured figure
-# for a pre-warmed worker, as engines/floer/scheduling.py prices its slices.
+# What a pre-warmed worker holds before the calculation, as measured.
 _WORKER_BASE_BYTES = 16 * 2**20
-# A cube calculation holds on the order of its 2^c resolution states; priced per state, and
-# tuned, like every footprint, by the scheduler's over-budget warnings. The two that reduce over
-# the rationals hold exact fractions: measured at 64 MB for the 1,024 states of a ten-crossing
-# knot and 34 MB for 256 states.
+# Bytes per resolution state, measured on ten-crossing knots; over Q the entries are fractions.
 _CUBE_STATE_BYTES = {
     "jones_polynomial": 2048,
     "khovanov_homology": 2048,
@@ -109,8 +71,7 @@ _CUBE_STATE_BYTES = {
     "rasmussen_s": 56 * 1024,
 }
 _SEIFERT_ENTRY_BYTES = 256
-# The bordered engine's work grows with each level's 2^width; its memory was measured at 3 to 5
-# KiB per such unit on knots of 9 to 12 crossings.
+# Bytes per unit of 2^width, measured at 3 to 5 KiB on knots of 9 to 12 crossings.
 _BORDERED_UNIT_BYTES = 6 * 1024
 
 
@@ -129,8 +90,7 @@ def _bordered_run(inputs, deps):
 
 
 def _job(invariant: str, run, inputs, cost: float, working_bytes: int) -> Job:
-    """One calculation as a scheduler job. It can run in this process or in a worker; the
-    scheduler chooses by the benchmark's figure for this invariant (its own kind)."""
+    """One calculation as a job that can run in this process or in a worker."""
     return Job(
         key=(invariant,), run=run, inputs=inputs, kind=f"invariant.{invariant}", cost=cost,
         paths=(ComputePath(Placement.INLINE, cores=1, ram_bytes=working_bytes),
@@ -147,7 +107,7 @@ def _seifert_job(invariant: str, braid) -> Job:
 
 
 def _pd_job(invariant: str, pd_code) -> Job:
-    states = 2 ** len(pd_code)                       # the resolution cube's vertices
+    states = 2 ** len(pd_code)
     return _job(invariant, _pd_run, (invariant, pd_code),
                 cost=float(states), working_bytes=states * _CUBE_STATE_BYTES[invariant])
 
@@ -162,14 +122,11 @@ def _scheduled(job: Job):
     return run_to_result(JobGraph([job]), job.key)
 
 
-# The knot the benchmark computes the Seifert, cube and bordered invariants of: six crossings,
-# between the smallest table knots and the ones whose cube takes most of a second.
 _BENCHMARK_KNOT = "6_2"
 
 
 def benchmark(run) -> None:
-    """The Seifert, cube and bordered engines' representative calculations for
-    ``tetradrome.calibrate``: every invariant of one knot, each run through ``run(graph, key)``."""
+    """Every Seifert, cube and bordered invariant of one knot, for ``tetradrome.calibrate``."""
     knot = build.from_name(_BENCHMARK_KNOT)
     braid = knotinfo_backend.braid_word(knot.identity)
     jobs = [_seifert_job(invariant, braid) for invariant in _SEIFERT_INVARIANTS]
@@ -180,20 +137,12 @@ def benchmark(run) -> None:
 
 
 def _supported() -> list[str]:
-    """Every invariant name compute() accepts -- the single source for that set, read by
-    the unsupported-name error below and by the tests pinning the canonical-name record."""
+    """Every invariant name compute() accepts."""
     return sorted(_SEIFERT_INVARIANTS) + sorted(_PD_INVARIANTS) + sorted(_FLOER_INVARIANTS)
 
 
 def _library_versions(used: tuple[str, ...] = ()) -> tuple[tuple[str, str], ...]:
-    """Versions of the computational libraries a result depends on.
-
-    Always records the interpreter, then each library the computation actually used: the true
-    record, not the set of libraries that merely happen to be installed. The Seifert-form and cube
-    engines use none, so their results record only the interpreter; the grid engine's kernels run
-    on numpy and, when it is installed, Numba. A declared library that is missing is a fail-loud
-    error (the caller claimed to use something absent), never a silent skip.
-    """
+    """The interpreter's version and that of each library the calculation used."""
     import platform
     from importlib.metadata import version as _packageVersion
 
@@ -204,14 +153,13 @@ def _library_versions(used: tuple[str, ...] = ()) -> tuple[tuple[str, str], ...]
 
 
 def _floer_libraries() -> tuple[str, ...]:
-    """The numerical libraries the grid engine's block kernels run on."""
     from ..engines.floer.differential_jit import HAVE_NUMBA
 
     return ("numpy", "numba") if HAVE_NUMBA else ("numpy",)
 
 
 def _computed_oracle_gap(invariant, not_installed, could_not_check):
-    """Why no computed oracle checked this result: provisioning gap vs dev gap."""
+    """Why no computed oracle checked this result."""
     parts = []
     if not_installed:
         parts.append(
@@ -228,14 +176,7 @@ def _computed_oracle_gap(invariant, not_installed, could_not_check):
 def _finalize(knot, invariant, value, method, inputs, fallback_label, validate, computation,
               d_squared="not_applicable", libraries: tuple[str, ...] = (), presentation=None,
               engine_choice=None):
-    """Attach the validator verdicts, provenance, and validation outcome to a value.
-
-    Every wired + installed validator covering the invariant is consulted (registry), then
-    KnotInfo rides along as one more record -- an extra cross-check, never the primary
-    validator. ``libraries`` names the third-party computational libraries the
-    computation used, if any; the native core uses none, so it defaults to empty and the
-    result records only the interpreter.
-    """
+    """Validate a value and attach its verdicts and provenance."""
     records: list[ValidatorRecord] = []
     known_values: dict[str, object] = {}
     not_installed: list[str] = []
@@ -249,7 +190,6 @@ def _finalize(knot, invariant, value, method, inputs, fallback_label, validate, 
             version = registry.flat_version(validator)
             known = validator.known_value(knot, invariant)
             if known is None:
-                # Consulted, but it cannot check this input -- honest record, never a guess.
                 records.append(ValidatorRecord(validator.name, version, "not_run"))
                 could_not_check.append(validator.name)
                 continue
@@ -295,8 +235,6 @@ def _finalize(knot, invariant, value, method, inputs, fallback_label, validate, 
     if validate == "off":
         return result
 
-    # Strict and soft alike: ANY oracle that ran and disagrees raises. Soft tolerates
-    # absence, never disagreement.
     if result.validation.has_disagreement:
         disagreeing = next(v for v in records if v.verdict == "fail")
         raise UnvalidatedResult(
@@ -306,11 +244,10 @@ def _finalize(knot, invariant, value, method, inputs, fallback_label, validate, 
         )
 
     if any(v.verdict == "pass" and v.oracle != "knotinfo" for v in records):
-        return result  # a computed oracle passed: validated in every mode
+        return result
 
     knotinfo_passed = result.validation.verdict("knotinfo") == "pass"
     if not registry.computed_oracle_exists(invariant):
-        # No computed oracle exists anywhere: KnotInfo is the fallback of last resort.
         if knotinfo_passed:
             return result
         raise UnvalidatedResult(
@@ -324,7 +261,6 @@ def _finalize(knot, invariant, value, method, inputs, fallback_label, validate, 
             f"{invariant} for {result.knot}: strict validation requires a computed "
             f"oracle; {gap}."
         )
-    # soft: the computed oracle's absence is tolerated; KnotInfo must carry the result.
     if knotinfo_passed:
         logger.info(
             "%s for %s: soft validation passed on KnotInfo only; strict would have "
@@ -344,9 +280,12 @@ def compute(
     validate: Literal["strict", "soft", "off"] = "strict",
     engine: Literal["auto", "grid", "bordered"] = "auto",
 ) -> InvariantResult:
-    """``engine`` applies to the Floer invariants. "auto" takes the bordered engine wherever it
-    computes the invariant and the grid engine otherwise; "grid" runs the grid engine on any
-    knot; "bordered" raises for an invariant it does not compute."""
+    """The invariant of a knot, validated and with its provenance.
+
+    ``validate`` is "strict", "soft" or "off". ``engine`` applies to the Floer invariants: "auto"
+    takes the bordered engine wherever it computes the invariant, "grid" runs on any knot, and
+    "bordered" raises for an invariant it does not compute.
+"""
     if validate not in _VALIDATE_MODES:
         raise ValueError(
             f"validate must be one of {_VALIDATE_MODES}, got {validate!r}; the boolean "

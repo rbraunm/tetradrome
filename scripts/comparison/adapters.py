@@ -1,21 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Measurement adapters for the comparison artifact.
-
-Two kinds, behind one rule: only what is actually present is timed; an absent tool reports its
-absence, never a guessed number (CLAUDE.md: the artifact reports data, never fakes it).
-
-  * Tetradrome side -- ``measureTetradrome`` times ``invariants.compute`` for the invariants that
-    are implemented, and carries the validation status the result already knows (so the artifact
-    doubles as a known-answer check).
-  * Oracle side -- one probe + one timed call per external tool. ``knot_floer_homology`` is wired
-    for real (it is pip-installable and standalone). SnapPy / KnotJob / Sage / Khoca are probed for
-    presence only; their timed calls are filled in once a host (CT 250) has them installed and the
-    real invocation is confirmed -- until then they report "adapter pending".
-
-Timing is best-of-``reps`` wall seconds (the floor is the least noisy estimate of compute cost).
-"""
+"""Runs each oracle and Tetradrome on a knot, timed, and judges agreement."""
 from __future__ import annotations
 
 import ast
@@ -33,8 +19,8 @@ import time
 
 @dataclasses.dataclass
 class Measurement:
-    value: str                  # short repr of the computed value (for the cross-check column)
-    seconds: float | None       # best-of-reps wall seconds; None if not measured
+    value: str
+    seconds: float | None
     note: str = ""              # e.g. "same pd_to_hfk call", "adapter pending", "absent"
     agree: str = ""             # pass | mirror | mismatch | oracle | n/a | ""
 
@@ -52,8 +38,6 @@ def _best(callable_, reps):
     return result, floor
 
 
-# ---- knot construction & PD ---------------------------------------------------------------
-
 def buildLadder(names):
     """[(name, knot)] for tabulated knots; a knot exposes ``pd_code`` and ``identity``."""
     from tetradrome import knots
@@ -67,8 +51,6 @@ def pdAsList(knot):
     """kfh wants a list of tuples (or a PD string), not Tetradrome's tuple-of-tuples."""
     return [list(crossing) for crossing in knot.pd_code]
 
-
-# ---- Tetradrome side ----------------------------------------------------------------------
 
 _NATIVE_TIMER = """
 import json, sys, time
@@ -85,10 +67,7 @@ print(json.dumps({"seconds": best, "value": repr(result.value)}))
 
 
 def timeNative(knot, computeName, reps):
-    """``(repr of the value, best-of-reps wall seconds)`` for the native computation, timed in a
-    process of its own. What one invariant leaves behind in a process (imported libraries, a
-    grown heap, started workers) changes how fast the next one runs there, so each is measured
-    from the same start. With two or more reps the best excludes what a first call pays once."""
+    """``(repr of the value, best seconds)`` of a native calculation in its own process."""
     if knot.identity is None:
         raise RuntimeError("the native timer names its knot to a fresh process; this knot has "
                            "no name")
@@ -104,19 +83,7 @@ def timeNative(knot, computeName, reps):
 
 
 def measureTetradrome(knot, computeName, reps):
-    """Time the native computation and capture its validation verdict -- separately.
-
-    The timed call runs validate="off", in a process of its own (``timeNative``), so the
-    artifact's native timing claim contains no oracle time (a knotjob subprocess inside the timed
-    call would skew a 10ms Khovanov cell by 20x) and nothing another invariant left behind; the
-    verdicts come from one untimed soft call, and the two values must agree or this raises. An
-    invariant whose wired computed oracles are ALL missing from
-    this host is a provisioning failure of the artifact run itself, not a per-cell state --
-    fail loud before timing anything. A partially-provisioned invariant is fine:
-    strict's own rule is >= 1 computed pass, so regina alone validates a classical cell on a
-    sage-less host. Soft mode then tolerates only the honestly-recorded gaps. The agree
-    verdict prefers a computed oracle's pass over KnotInfo's.
-    """
+    """Time the native computation and capture its validation verdict -- separately."""
     from tetradrome import invariants
     from tetradrome.backends import registry
     wired = registry.wired_validators(computeName)
@@ -128,10 +95,9 @@ def measureTetradrome(knot, computeName, reps):
             f"generating the artifact."
         )
     try:
-        # Verdicts come from ONE untimed soft call, so oracle consultations (e.g. the
-        # knotjob subprocess) never contaminate the native timing the artifact claims.
+        # One untimed call, so that oracle runs never enter the native timing.
         validated = invariants.compute(knot, computeName, validate="soft")
-    except Exception as error:                       # an engine that cannot run on this knot
+    except Exception as error:
         return Measurement(value=f"error: {type(error).__name__}", seconds=None,
                            note=str(error)[:60], agree="n/a")
     timedValue, seconds = timeNative(knot, computeName, reps)
@@ -150,9 +116,6 @@ def _shortValue(value):
     return text if len(text) <= 40 else text[:37] + "..."
 
 
-
-# ---- knot_floer_homology (real) -----------------------------------------------------------
-
 def kfhAvailable():
     try:
         importlib.import_module("knot_floer_homology")
@@ -161,7 +124,6 @@ def kfhAvailable():
         return False, "knot_floer_homology not importable"
 
 
-# What a single pd_to_hfk call yields -> our invariant names.
 KFH_FIELDS = {
     "tau": "tau",
     "seifert_genus": "seifert_genus",
@@ -173,9 +135,7 @@ KFH_FIELDS = {
 
 
 def kfhRun(knot, reps):
-    """One timed kfh call, delegated to the src ``hfk_adapter.raw_hfk`` (the single caller of
-    the library); returns {invariantName: Measurement}. The HFK ranks carry the measured time;
-    the scalar invariants come from the SAME call and are noted as such."""
+    """One timed kfh call; the scalar invariants come from the same call as the ranks."""
     from tetradrome.backends import hfk_adapter
     try:
         out, seconds = _best(lambda: hfk_adapter.raw_hfk(knot), reps)
@@ -192,24 +152,13 @@ def kfhRun(knot, reps):
     return results
 
 
-# ---- shared oracle normalization: Khovanov polynomials, mirror, agreement ------------------
-#
-# Several oracles (KnotJob, JavaKh, KhoHo, ...) emit Khovanov homology as a Laurent polynomial in
-# t (homological) and q (quantum). We parse those to {(h, q): rank} -- the shape
-# ``invariants.compute`` returns natively -- then judge agreement up to the per-oracle mirror the
-# design pass fixed: a knot read with the opposite PD/orientation convention is the mirror knot,
-# whose Khovanov is (h, q) -> (-h, -q) and whose Rasmussen s negates. So a verdict is "pass"
-# (equal outright, e.g. an amphichiral knot), "mirror" (equal after the transform -- the expected
-# result for a mirror-convention oracle), or "mismatch" (a real disagreement).
-
 def _bracketPD(knot):
     """Tetradrome's PD as the ``PD[X[...],...]`` bracket string KnotJob / JavaKh read."""
     return "PD[" + ",".join("X[%d,%d,%d,%d]" % tuple(crossing) for crossing in knot.pd_code) + "]"
 
 
 def _monomial(term):
-    """One ``c t^h q^q`` monomial (factors ``*``-joined or juxtaposed, exponents optional and
-    possibly negative) -> ((h, q), coefficient)."""
+    """A ``c t^h q^q`` monomial as ((h, q), coefficient)."""
     term = term.replace("*", "").strip()
     leading = re.match(r"[+-]?\d+", term)
     coefficient = int(leading.group(0)) if leading else 1
@@ -221,10 +170,7 @@ def _monomial(term):
 
 
 def _parseKhovanovPoly(text):
-    """Sum of Khovanov monomials in t, q -> {(h, q): rank} (zeros dropped). Handles ``*`` or
-    juxtaposed factors and negative exponents. A parenthesized group raises: a factor such as
-    ``(q^6 + q^4)*t^2`` distributes over the group, and splitting on ``+`` would attach it to one
-    term only -- the total rank survives but the gradings are silently wrong."""
+    """Sum of Khovanov monomials in t, q -> {(h, q): rank} (zeros dropped)."""
     if "(" in text or ")" in text:
         raise ValueError(f"parenthesized Khovanov polynomial is ambiguous here: {text[:80]!r}")
     text = text.replace(" ", "")
@@ -243,9 +189,7 @@ def _mirrorKhovanov(groups):
 
 
 def _f2FromIntegral(free, torsion):
-    """Khovanov dimensions over F2 from the integral free ranks plus the order-2 torsion, by the
-    universal coefficient theorem: a Z/2 summand at (h, q) gives an F2 class at (h, q) and at
-    (h-1, q). Tetradrome's ``khovanov_homology`` is this F2 theory."""
+    """F2 dimensions: a Z/2 at (h, q) gives a class there and at (h - 1, q)."""
     f2 = dict(free)
     for (h, q), count in torsion.items():
         f2[(h, q)] = f2.get((h, q), 0) + count
@@ -263,9 +207,7 @@ def _verdict(oracleValue, nativeValue, mirror):
 
 
 def _nativeValue(knot, computeName):
-    """The native value as an untimed reference for judging an oracle's output. Validation
-    of the native value itself is the tetra cell's job, so no validators are consulted here
-    (they would only add oracle subprocesses to every agreement judgment)."""
+    """The native value as an untimed reference for judging an oracle's output."""
     from tetradrome import invariants
     return invariants.compute(knot, computeName, validate="off").value
 
@@ -276,25 +218,15 @@ def _agreeGroups(knot, computeName, oracleGroups):
 
 
 def _agreeScalar(knot, computeName, oracleValue, mirror=lambda v: -v):
-    """Verdict for a scalar (e.g. Rasmussen s) against native; the mirror knot's value is
-    ``mirror(oracleValue)`` (negation for s)."""
+    """Verdict for a scalar (e.g."""
     return _verdict(oracleValue, _nativeValue(knot, computeName), mirror)
 
-
-# ---- KnotJob (Khovanov family, Rasmussen s, sl(3)) -----------------------------------------
 
 _KNOTJOB_TORSION = re.compile(r"^Torsion of order (\d+)$")
 
 
 def _knotjobSections(text):
-    """KnotJob output -> ({heading: {"free": groups, "torsion": {order: groups}}}, {scalar: str}).
-
-    A ``<heading> : <polynomial>`` line whose heading names a Homology opens a section, and every
-    ``Torsion of order N : <polynomial>`` line after it belongs to that section -- KnotJob prints
-    torsion per section and per order, so reading only the first ``Torsion of order 2`` line would
-    silently drop reduced-section torsion and any 2^k-torsion. Other ``name : value`` lines
-    (``S-Invariant mod 0``) are scalars; the ``Knot 1`` label carries no colon. A torsion line
-    with no section above it raises."""
+    """KnotJob output as ({heading: free and torsion groups}, {scalar: text})."""
     sections, scalars, current = {}, {}, None
     for line in (raw.strip() for raw in text.splitlines()):
         if ":" not in line:
@@ -320,9 +252,7 @@ def _knotjobSection(sections, heading):
 
 
 def _evenTorsion(section):
-    """Every torsion summand of even order, merged: each Z/N with N even contributes to F2 by the
-    universal coefficient theorem (Z/N (x) F2 = Tor(Z/N, F2) = F2), and odd orders contribute
-    nothing."""
+    """Torsion of every even order, merged: only that survives to F2."""
     merged = {}
     for order, groups in section["torsion"].items():
         if order % 2 == 0:
@@ -332,8 +262,7 @@ def _evenTorsion(section):
 
 
 def _integralSummary(section):
-    """``free=R`` plus ``Z/N x k`` per torsion order -- a mirror-independent summary for cells
-    with no native value to compare against."""
+    """Free rank and torsion counts, which a mirror does not change."""
     parts = [f"free={sum(section['free'].values())}"]
     for order in sorted(section["torsion"]):
         parts.append(f"Z/{order}x{sum(section['torsion'][order].values())}")
@@ -341,9 +270,7 @@ def _integralSummary(section):
 
 
 def _khovanovWidth(section):
-    """Homological width: the number of diagonals delta = q - 2h carrying any generator, free or
-    torsion. For a knot every delta has the same parity, so width = (max - min) / 2 + 1; a
-    mixed-parity support means the groups were mis-parsed, and raises."""
+    """The number of diagonals q - 2h carrying a generator."""
     keys = set(section["free"])
     for groups in section["torsion"].values():
         keys |= set(groups)
@@ -357,8 +284,7 @@ def _khovanovWidth(section):
 
 
 def _knotjobCall(bracket, flags, outputName, reps):
-    """One timed knotjob run in a fresh scratch directory, returning (output text, seconds).
-    Each rep gets its own directory because ``-ks`` writes its result over the input file."""
+    """One timed knotjob run in a fresh scratch directory, returning (output text, seconds)."""
     import os
     import tempfile
 
@@ -385,14 +311,7 @@ def _knotjobMiss(names, error):
 
 
 def knotjobRun(knot, reps):
-    """Three KnotJob runs, each timed. KnotJob reads Tetradrome's PD in the mirror convention.
-
-    ``-kb0 -s0`` yields rational Khovanov (the integral free part), F2 Khovanov (that free part
-    plus all even-order torsion via UCT), and Rasmussen s -- native rows, judged up to mirror --
-    plus integral Khovanov with torsion, the reduced theory, and the homological width, which
-    have no native engine yet and so are oracle-only cells. ``-ko0`` is odd Khovanov and
-    ``-ks0`` is sl(3) homology, both oracle-only. The -kb0 call carries its measured time; the
-    other rows from it say "same call"."""
+    """Three KnotJob runs, each timed."""
     rows = {}
     bracket = _bracketPD(knot)
     evenNames = ("rational_khovanov_homology", "khovanov_homology", "rasmussen_s",
@@ -454,8 +373,6 @@ def knotjobRun(knot, reps):
     return rows
 
 
-# ---- JavaKh (rational Khovanov) ------------------------------------------------------------
-
 def javakhAvailable():
     return _probeBinary("javakh", "JavaKh")
 
@@ -464,11 +381,7 @@ _JAVAKH_TERM = re.compile(r"^(?:(\d+)\*)?q\^(-?\d+)\*t\^(-?\d+)\*Z\[([\d,]+)\]$"
 
 
 def _parseJavakhIntegral(text):
-    """``javakh -Z`` output -> {"free": groups, "torsion": {order: groups}}, RAW convention.
-
-    Each term is ``q^a*t^b*Z[o1,o2,...]`` with one entry per cyclic summand at that bidegree:
-    0 is a free Z and n is Z/n, so ``Z[0,0,2]`` is Z^2 + Z/2. An optional leading ``c*``
-    multiplies the term. Any term that does not match raises rather than being skipped."""
+    """``javakh -Z`` output -> {"free": groups, "torsion": {order: groups}}, RAW convention."""
     body = text.strip().strip('"').strip()
     if not body:
         raise ValueError("empty javakh -Z output")
@@ -491,16 +404,7 @@ def _javakh(flag, bracket):
 
 
 def javakhRun(knot, reps):
-    """Two JavaKh calls on the bracket PD (stdin), each timed. JavaKh reads Tetradrome PD in the
-    mirror convention.
-
-    ``-Q`` gives rational Khovanov as a quoted ``q^a*t^b`` string, judged up to mirror.
-    ``-Z`` gives integral Khovanov with torsion, which fills three more rows. F2 comes from it by
-    UCT applied to the RAW groups and then mirrored -- that order reproduces native F2 on 3_1,
-    4_1, 5_2, 6_1, 7_4, 8_19 and 10_124, while mirroring first fails on all seven, because
-    mirroring integral homology also moves torsion one degree. Integral and width are
-    oracle-only cells; width is taken on the raw groups, which is sound since width is
-    mirror-invariant. JavaKh has no reduced theory."""
+    """Two JavaKh calls on the bracket PD (stdin), each timed."""
     rows = {}
     bracket = _bracketPD(knot)
     try:
@@ -543,17 +447,11 @@ def javakhRun(knot, reps):
     return rows
 
 
-# ---- KhoHo (rational Khovanov, any PD) ----------------------------------------------------
-
 def khohoAvailable():
     return _probeBinary("khoho", "KhoHo")
 
 
-# A KhoHo diagram is a PD matrix -- one row per crossing, and KhoHo's writePD prints each row as
-# X[...] -- with KnotTheory's crossing-sign rule, so init_diagr takes Tetradrome's PD as-is. gp
-# itself expands the result into [h, q, rank] rows: KhPol_Q prints a Laurent polynomial as a
-# fraction when exponents go negative, and groups terms as (q^6 + q^4)*t^2, neither of which a
-# term-splitting text parser reads correctly.
+# gp expands the result into rows, because KhPol_Q prints fractions and factored terms.
 _KHOHO_GP = """D = init_diagr([%s], "tetradrome");
 P = KhPol_Q(D);
 Nu = numerator(P); De = denominator(P);
@@ -565,8 +463,7 @@ print("KHOHO_ROWS ", Vec(L));
 
 
 def _parseKhohoRows(out):
-    """The ``KHOHO_ROWS [[h, q, rank], ...]`` line of a KhoHo run -> {(h, q): rank}, RAW. Exactly
-    one such line, a nonempty result and positive ranks, or it raises."""
+    """The ``KHOHO_ROWS [[h, q, rank], ...]`` line of a KhoHo run -> {(h, q): rank}, RAW."""
     lines = [line for line in out.splitlines() if line.startswith("KHOHO_ROWS ")]
     if len(lines) != 1:
         raise ValueError(f"expected one KHOHO_ROWS line in khoho output, found {len(lines)}")
@@ -581,10 +478,7 @@ def _parseKhohoRows(out):
 
 
 def khohoRun(knot, reps):
-    """One KhoHo (gp) run on the knot's PD -> rational Khovanov. KhoHo reads Tetradrome's PD in
-    the mirror convention -- verified on 3_1, 4_1, 5_2, 6_1, 7_4, 8_19 and 10_124 (mirror 7/7,
-    direct only on the amphichiral 4_1) -- so the mirror is applied here and agreement is judged
-    direct."""
+    """One KhoHo (gp) run on the knot's PD -> rational Khovanov."""
     try:
         matrix = ";".join(",".join(str(x) for x in crossing) for crossing in pdAsList(knot))
         program = _KHOHO_GP % matrix
@@ -604,16 +498,9 @@ def khohoRun(knot, reps):
         note="KhoHo KhPol_Q on the PD; mirrored to canonical",
         agree=_agreeGroups(knot, "rational_khovanov_homology", groups))}
 
-# ---- Khoca (rational + F2 Khovanov, natively per coefficient ring) -------------------------
 
 def _khocaGroups(pd, ring):
-    """Unreduced sl(2) homology over a FIELD coefficient ring (1 = Q, 2 = F2) -> {(h, q): dim}
-    in KnotInfo's q-convention. Khoca's own quantum grading is negated relative to KnotInfo's
-    (verified empirically on 3_1/4_1/5_2/8_19/10_124: q-negation matched 10/10 across both
-    rings; direct and full mirror matched 0/10), so q is negated here as a fixed, documented
-    normalization. Rows are [t, q, torsionOrder, multiplicity] and the output is
-    [reduced, unreduced]; a field ring must never produce a torsion row or a negative
-    aggregate, and both fail loud."""
+    """Unreduced homology over a field as {(h, q): dim}, with khoca's q negated."""
     import khoca
     out = khoca.InteractiveCalculator(coefficient_ring=ring)(pd)
     groups = {}
@@ -629,13 +516,7 @@ def _khocaGroups(pd, ring):
 
 
 def _khocaIntegralSection(rows):
-    """One half of a ring-0 (integral) khoca result -> {"free": groups, "torsion": {order: groups}}
-    in the canonical convention. Rows are ``[t, q, torsionOrder, multiplicity]`` and may carry
-    zero or negative multiplicities that cancel per key, so they are aggregated before use and a
-    negative aggregate raises. The q-negation is khoca's verified transform. The torsion needs no
-    further shift: F2 derived from these groups by UCT reproduces native F2 exactly (checked on
-    3_1, 4_1, 5_2, 6_1, 7_4, 8_19, 10_124), whereas moving torsion one homological degree fails
-    on all of them."""
+    """Half of a ring-0 result as free and torsion groups; its rows may cancel."""
     free, torsion = {}, {}
     for t, q, order, multiplicity in rows:
         bucket = free if order == 0 else torsion.setdefault(order, {})
@@ -651,16 +532,7 @@ def _khocaIntegralSection(rows):
 
 
 def khocaRun(knot, reps):
-    """Khovanov over Q (coefficient ring 1) and over F2 (ring 2), each computed natively by
-    khoca from the PD -- no UCT derivation, unlike the KnotJob path -- plus one integral call
-    (ring 0) whose unreduced and reduced halves fill the integral, reduced and width target
-    rows. Each call carries its own measured time. Values are normalized to KnotInfo's
-    q-convention, so agreement on the native rows is judged direct rather than up to mirror.
-
-    sl(N) for N > 2 is not measured: khoca's own documentation says PD and braid input are
-    valid only for sl(2) and give nonsensical output otherwise -- sl(N) needs a bipartite knot
-    as a matched diagram, which Tetradrome does not produce. The cell says so rather than
-    showing a number. KnotJob measures sl(3) from the PD."""
+    """Khovanov over Q, over F2 and over Z, each a call of its own."""
     rows = {}
     try:
         pd = pdAsList(knot)
@@ -715,8 +587,6 @@ def khocaRun(knot, reps):
     return rows
 
 
-# ---- knotkit (Rasmussen s, Khovanov over F2 and Q) ------------------------------------------
-
 _KNOTKIT_AXIS_T = re.compile(r"\\draw \(([-\d.]+),-\.2\) node\[below\] \{\$(-?\d+)\$\};")
 _KNOTKIT_AXIS_Q = re.compile(r"\\draw \(-\.2,([-\d.]+)\) node\[left\] \{\$(-?\d+)\$\};")
 _KNOTKIT_FILL = re.compile(r"\\fill \(([-\d.]+), ([-\d.]+)\) circle \(\.15\);")
@@ -728,12 +598,7 @@ _KNOTKIT_S = re.compile(r"^s\(.*\) = (-?\d+)$")
 
 
 def _parseKnotkitGrid(latex):
-    """``kk kh`` stdout -- a standalone LaTeX document -> {(t, q): rank}, RAW convention.
-
-    The TikZ grid's axis labels map cell centres to gradings; a generator is a filled circle
-    (rank 1) or a ``node {$N$}`` (rank N) at its cell centre. Every line of the picture must be
-    one of those or known furniture, and the parsed ranks must sum to kk's own ``\rank Kh``
-    total: an unfamiliar drawing element raises rather than silently dropping generators."""
+    """``kk kh`` stdout -- a standalone LaTeX document -> {(t, q): rank}, RAW convention."""
     if r"\begin{tikzpicture}" not in latex:
         raise ValueError("no tikzpicture in kk kh output")
     body = latex.split(r"\begin{tikzpicture}", 1)[1].split("\n", 1)[1]
@@ -774,7 +639,7 @@ def _parseKnotkitGrid(latex):
 
 
 def _parseKnotkitS(text):
-    """``kk s`` stdout -> s, RAW convention. Exactly one ``s(...) = n`` line or it raises."""
+    """``kk s`` stdout -> s, RAW convention."""
     matches = [_KNOTKIT_S.match(line.strip()) for line in text.splitlines()]
     values = [int(match.group(1)) for match in matches if match]
     if len(values) != 1:
@@ -787,13 +652,7 @@ def _knotkit(arguments):
 
 
 def knotkitRun(knot, reps):
-    """Rasmussen s over Q, and Khovanov over F2 and over Q, each one ``kk`` call on the bracket
-    PD with its own measured time. Conventions verified on the chiral sweep before wiring (see
-    roadmap/research/knotkit.md): s is negated relative to native (10/10, both fields) and
-    Khovanov is the full mirror (h, q) -> (-h, -q) (14/14, both fields, rank > 1 cells
-    included). The transforms are applied here, so agreement is judged direct -- this is a
-    genuine mirror, unlike khoca's q-negation. s uses Q because native s is Rasmussen's
-    original, read off Lee homology over Q; kk's own default field is Z2."""
+    """Rasmussen s over Q, and Khovanov over F2 and Q, each a call of its own."""
     try:
         bracket = _bracketPD(knot)
         rawS, secondsS = _best(lambda: _parseKnotkitS(_knotkit(["s", "-f", "Q", bracket])), reps)
@@ -824,33 +683,12 @@ def knotkitRun(knot, reps):
     }
 
 
-# ---- kht++ (reduced Khovanov over F2, and F2 Khovanov by the Shumakovitch tensor) ----------
-#
-# kht++ reads only its own Morse-word tangle format (roadmap/research/khtpp.md), so the input is a
-# braid word closed as a 1-1 tangle: nested caps l1..l(n-1) open the return arcs, each generator
-# becomes a crossing slice at index |g| - 1 (sigma+ -> x, sigma- -> y), and cups u(n-1)..u1 close
-# them, with the single top end pointing down. The word is KnotInfo's braid notation for the
-# knot's name: with that sign mapping the result is our knot's own chirality, 10/10 against native
-# F2 on 3_1, 4_1, 5_2, 6_1, 6_2, 7_4, 7_7, 8_19, 9_42 and 10_124 (the swapped mapping gives the
-# mirror), which also confirms KnotInfo's braid words share our PD's chirality there. A
-# braid-presented knot is NOT fed its own word: native Khovanov needs a PD, so that route could
-# never be checked against native.
-#
-# Only F2 is used: kht++'s own documentation calls its rational arithmetic experimental and
-# unchecked for overflow. That is also why kht++ gets no rasmussen_s cell -- s over F2 is a
-# different invariant from Rasmussen's s over Q, and the two are known to differ on some knots.
-
 _KHTPP_LINE = re.compile(r"^\s*\d+\)\s*h\^\s*(-?\d+)\s*q\^\s*(-?\d+)\s*δ\^\s*(-?\d+)\s*(.*?)\s*$")
 _KHTPP_TAIL = re.compile(r"^⬮(?:——H(?:\^(\d+))?—>⬮)?$")
 
 
 def _parseBraidNotation(text):
-    """A KnotInfo ``braid_notation`` string -> one braid word as a list of signed generators.
-
-    Usually a flat list such as ``[1,-2,1,-2]``. For a few knots KnotInfo lists alternative words
-    as a list of lists (10_136 is the only one through 10 crossings); the first is used, and on
-    10_136 it gives native F2 directly. Anything else -- empty, a zero generator, other nesting --
-    raises."""
+    """A KnotInfo ``braid_notation`` string -> one braid word as a list of signed generators."""
     parsed = ast.literal_eval(text.strip())
     if isinstance(parsed, list) and parsed and all(isinstance(word, list) for word in parsed):
         parsed = parsed[0]
@@ -861,8 +699,7 @@ def _parseBraidNotation(text):
 
 
 def _khtppBraid(knot):
-    """KnotInfo's braid word for the knot's name, or None when it has no name or KnotInfo has no
-    braid notation for it."""
+    """KnotInfo's braid word for the knot, or None."""
     name = getattr(knot, "identity", None)
     if not name:
         return None
@@ -872,7 +709,7 @@ def _khtppBraid(knot):
 
 
 def _khtppMorseWord(word):
-    """A braid word closed as a 1-1 tangle, in kht++'s .kht format (see the section note)."""
+    """A braid word closed as a 1-1 tangle, in kht++'s .kht format."""
     strands = max(abs(generator) for generator in word) + 1
     slices = [f"l{k}" for k in range(1, strands)]
     slices += [("x" if generator > 0 else "y") + str(abs(generator) - 1) for generator in word]
@@ -881,13 +718,7 @@ def _khtppMorseWord(word):
 
 
 def _parseKhtppComplex(text):
-    """A kht++ ``cxCKh`` data file -> reduced Khovanov {(h, q): dim} over its field, at H = 0.
-
-    Each summand line is ``N) h^a q^b d^c`` then either a single object (C_0) or two objects
-    joined by H^n (C_n). Setting H = 0 keeps every object: C_0 gives (h, q); C_n gives its printed
-    source (h, q) and its target (h + 1, q + 2n), since the differential raises h by one and H has
-    q-degree -2. Every line must parse and satisfy kht++'s own grading identity q/2 = h + d, or it
-    raises."""
+    """A kht++ ``cxCKh`` data file -> reduced Khovanov {(h, q): dim} over its field, at H = 0."""
     groups = {}
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith("%"):
@@ -910,8 +741,7 @@ def _parseKhtppComplex(text):
 
 
 def _shumakovitchF2(reduced):
-    """Unreduced Khovanov over F2 from reduced Khovanov over F2: the reduced groups tensored with
-    (q + q^-1). A theorem over F2 only -- it fails over Q."""
+    """Unreduced from reduced over F2: tensor with q + q^-1. False over Q."""
     unreduced = {}
     for (h, q), dim in reduced.items():
         for shift in (-1, 1):
@@ -920,9 +750,7 @@ def _shumakovitchF2(reduced):
 
 
 def _khtppCall(morse):
-    """One kht++ run in a scratch directory. kht++ refuses a .kht file in the working directory
-    itself and strips a leading slash from absolute paths, so the file goes in a subdirectory and
-    is passed relatively."""
+    """kht++ refuses a file in its working directory and an absolute path."""
     import tempfile
     with tempfile.TemporaryDirectory() as work:
         os.makedirs(os.path.join(work, "in"))
@@ -935,9 +763,7 @@ def _khtppCall(morse):
 
 
 def khtppRun(knot, reps):
-    """One kht++ run over F2 on the knot's braid word -> reduced Khovanov (a target row) and, by
-    the Shumakovitch tensor, unreduced F2 Khovanov (a native row, judged direct: the encoding
-    lands on our knot's own chirality)."""
+    """Reduced and unreduced Khovanov over F2 from the knot's braid word."""
     names = ("khovanov_reduced", "khovanov_homology")
     try:
         word = _khtppBraid(knot)
@@ -964,14 +790,8 @@ def khtppRun(knot, reps):
     }
 
 
-# ---- SnapPy (hyperbolic volume) ------------------------------------------------------------
-
 def snappyRun(knot, reps):
-    """SnapPy's hyperbolic volume and Chern-Simons invariant for a hyperbolic knot (by its
-    KnotInfo name), each from its own timed call. Neither is a native invariant, so both are
-    oracle-only data (no agreement verdict). Non-hyperbolic knots (torus knots, etc.) report n/a
-    rather than a number read off a degenerate solution: SnapPy will return a Chern-Simons value
-    for a torus knot from a triangulation with flat tetrahedra, and that is not published here."""
+    """Volume and Chern-Simons of a hyperbolic knot."""
     import snappy
     name = getattr(knot, "identity", None)
     names = ("hyperbolic_volume", "chern_simons")
@@ -999,17 +819,14 @@ def snappyRun(knot, reps):
                                     note="not hyperbolic (%s)" % type(error).__name__,
                                     agree="n/a")
         else:
-            # round-then-add-zero turns a -1e-17 residue (an amphichiral knot's CS) into 0.0
+            # adding zero turns -0.0 into 0.0
             rows[row] = Measurement(value=f"{round(value, 10) + 0.0:.10f}", seconds=seconds,
                                     note=f"snappy Manifold(name).{label}", agree="oracle")
     return rows
 
 
-# ---- shared classical-polynomial normalization (single-variable Laurent) -------------------
-
 def _splitLaurentTerms(text):
-    """Split a single-variable Laurent polynomial into signed terms, treating ``+``/``-`` as term
-    separators except when they are an exponent sign (immediately after ``^``)."""
+    """Signed terms; a sign right after ``^`` belongs to the exponent."""
     text = text.replace(" ", "")
     terms, current = [], ""
     for i, ch in enumerate(text):
@@ -1040,9 +857,7 @@ def _parseLaurentTerm(term, var):
 
 
 def _parseLaurent(text, var):
-    """Single-variable Laurent polynomial (e.g. regina's Jones in x) -> {exponent: coefficient},
-    zero coefficients dropped. Handles signs, negative exponents, an implicit exponent 1, and a
-    bare constant term."""
+    """A Laurent polynomial in one variable as {exponent: coefficient}."""
     poly: dict = {}
     for term in _splitLaurentTerms(text):
         if not term or term in "+-":
@@ -1068,8 +883,6 @@ def _agreeJones(knot, oracleJones):
     return _verdict(oracleJones, _nativeJonesDict(knot), _negateExponents)
 
 
-# ---- regina (Jones, HOMFLY) ----------------------------------------------------------------
-
 def reginaAvailable():
     return _probeImport("regina", "Regina")
 
@@ -1080,14 +893,7 @@ def _determinantFromAlexander(alexander):
 
 
 def reginaRun(knot, reps):
-    """regina's Jones (a Laurent poly in x = t^(1/2)) mapped to native's t by halving exponents,
-    judged up to the t <-> t^-1 convention (regina matches native directly). HOMFLY is reported as
-    oracle-only data -- native computes no HOMFLY. regina reads the PD via Link.fromPD.
-
-    Alexander comes from its own timed call, so the Jones cell's time is not inflated by it. It
-    is judged up to the +/- t^k unit, and the determinant is |Alexander(-1)| from the same call --
-    the same derivation the regina validator uses. Both matched native on 3_1, 4_1, 5_2, 8_19
-    and 10_124. Regina has no signature."""
+    """Jones (its exponents halved), HOMFLY-PT, Alexander and determinant."""
     import regina
     try:
         pd = pdAsList(knot)
@@ -1137,14 +943,6 @@ def reginaRun(knot, reps):
     return rows
 
 
-# ---- SageMath (Jones, Alexander, determinant, signature, Khovanov) --------------------------
-#
-# Sage runs once per knot and prints structured data (coefficient dicts, invariant-factor tuples,
-# ints), so there is nothing fragile to parse. Sage reads Tetradrome PD in native's own
-# convention: Khovanov and determinant match directly, Alexander matches after re-canonicalizing
-# (it is defined only up to a unit +/- t^k), while Jones and signature come back in the opposite
-# convention (t <-> t^-1 for Jones, a sign flip for signature) and so read as "mirror".
-
 _SAGE_SCRIPT = """L = Link(%(pd)s)
 J = L.jones_polynomial()
 print("JONES", {int(e): int(c) for c, e in J.coefficients()})
@@ -1176,8 +974,7 @@ def _parseSageFields(text, tags=None):
 
 
 def _sageKhovanov(cells):
-    """{(h, q): invariant-factor tuple} (0 = a Z summand) -> (free ranks, order-2 torsion counts);
-    even-order factors are the ones that survive to F2."""
+    """Free ranks and even-torsion counts from invariant factors."""
     free, torsion = {}, {}
     for (h, q), invariants in cells.items():
         rank = sum(1 for x in invariants if x == 0)
@@ -1196,9 +993,7 @@ def _nativeAlexanderDict(knot):
 
 
 def _canonicalAlexander(poly):
-    """Put a Laurent Alexander polynomial in native's canonical form: shift the lowest nonzero term
-    to t^0, then flip the sign so the constant term is positive (Alexander is defined up to a unit
-    +/- t^k)."""
+    """Shifted to start at t^0 with a positive constant term."""
     if not poly:
         return {}
     low = min(poly)
@@ -1214,10 +1009,7 @@ def _agreeAlexander(knot, oracleAlexander):
 
 
 def _sageNativeRun(knot, reps):
-    """One sage run per knot -> Jones, Alexander, determinant, signature, and rational + F2
-    Khovanov (F2 via UCT from the invariant factors). Sage shares native's PD convention, so
-    Khovanov and determinant are direct, Alexander is up to canonicalization, and Jones/signature
-    read as mirror (opposite variable / sign convention). One call carries the time."""
+    """One run for every invariant Tetradrome also computes."""
     import os
     import subprocess
     import tempfile
@@ -1273,14 +1065,7 @@ def _sageNativeRun(knot, reps):
     }
 
 
-# ---- SageMath target rows (no native engine) ------------------------------------------------
-#
-# Probed on CT 250 (scripts/probe_sage_targets.py, SageMath 9.5): homfly_polynomial,
-# omega_signature and Knot.arf_invariant exist; conway_polynomial, kauffman_polynomial,
-# signature_function, algebraic_concordance_order and braid_index do not. These rows get their
-# own sage run so the native-row cells' times are not inflated, and each operation is timed
-# INSIDE sage (best of reps), because a whole-subprocess time here would be almost entirely the
-# runtime boot rather than the computation a future engine has to beat.
+# SageMath 9.5 has no Conway, Kauffman, algebraic concordance order or braid index.
 
 _SAGE_TARGET_SCRIPT = """import time
 L = Link(%(pd)s)
@@ -1311,12 +1096,7 @@ _SAGE_ABSENT = ("conway_polynomial", "kauffman_polynomial", "algebraic_concordan
 
 
 def _canonicalSignatureFunction(samples, signature):
-    """Sage's Levine-Tristram samples at e^(2 pi i k/12), k = 1..6, in the canonical sign.
-
-    Sage's signature is the negation of native's (verified by scripts/verify_sage_conventions.py),
-    and omega_signature is the same form evaluated at omega, so the same negation applies -- but
-    only after checking the sample at omega = -1 (k = 6) IS sage's own signature(). If it is not,
-    the samples are not what this assumes and it raises."""
+    """Sage's Levine-Tristram samples at e^(2 pi i k/12), k = 1..6, in the canonical sign."""
     if len(samples) != 6:
         raise ValueError(f"expected 6 Levine-Tristram samples, got {samples!r}")
     if samples[-1] != signature:
@@ -1325,9 +1105,6 @@ def _canonicalSignatureFunction(samples, signature):
 
 
 def _sageTargetRun(knot, reps):
-    """One sage run for the Sage-group target rows: HOMFLY-PT, the Levine-Tristram signature
-    function (sampled at e^(2 pi i k/12), k = 1..6, canonical sign), and Arf. All oracle-only.
-    The rows SageMath 9.5 lacks report n/a with that reason rather than 'adapter pending'."""
     import os
     import tempfile
     rows = {name: Measurement(value="n/a", seconds=None,
@@ -1369,14 +1146,11 @@ def _sageTargetRun(knot, reps):
 
 
 def sageRun(knot, reps):
-    """Both sage runs: the native rows (one run, whole-subprocess time) and the target rows
-    (a second run, each operation timed inside sage)."""
+    """The native rows and the target rows, one run each."""
     rows = _sageNativeRun(knot, reps)
     rows.update(_sageTargetRun(knot, reps))
     return rows
 
-
-# ---- probe-only oracles (timed calls land once a host has them) ---------------------------
 
 def _probeImport(moduleName, label):
     try:
@@ -1412,18 +1186,11 @@ def sageAvailable():
 
 
 def khocaAvailable():
-    # Khoca ships as a CLI and/or a python module; probe both.
     ok, detail = _probeBinary("khoca", "Khoca")
     if ok:
         return ok, detail
     return _probeImport("khoca", "Khoca")
 
-
-# ---- oracle versions -----------------------------------------------------------
-# Each probe mirrors what scripts/install_oracles.sh records, so the artifact's versions match the
-# provisioned host exactly: pip distributions by metadata, source oracles by their built git sha,
-# the rolling KnotJob jar by content hash. An absent oracle reports "absent" (the generator only
-# records versions for oracles it also found present).
 
 def _oracleHome():
     return os.environ.get("ORACLE_HOME", "/opt/oracles")
@@ -1500,9 +1267,7 @@ def sageVersion():
     return line.split(marker, 1)[1].split(",")[0].strip() if marker in line else "present"
 
 
-# Registry the generator iterates. ``run`` is None for probe-only oracles -- the generator prints
-# "adapter pending" for the invariants they cover until a run is wired against a real install.
-# ``version`` mirrors what install_oracles.sh recorded for the oracle.
+# ``run`` is None for an oracle that is only detected.
 @dataclasses.dataclass
 class Oracle:
     key: str

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Tests for the job value types and the DAG: validation, cycle detection, ready progression."""
 import pytest
 
 from tetradrome.scheduler import ComputePath, Job, JobGraph, Placement
@@ -16,8 +15,6 @@ def _job(key, deps=()):
                paths=(_cpu_path(),), dependencies=deps)
 
 
-# ---- ComputePath validation ----
-
 def test_cpu_path_valid():
     p = ComputePath(Placement.CPU_PINNED, cores=2, ram_bytes=100)
     assert p.cores == 2 and p.vram_bytes == 0
@@ -25,7 +22,7 @@ def test_cpu_path_valid():
 
 def test_gpu_path_requires_vram():
     with pytest.raises(ValueError):
-        ComputePath(Placement.GPU, cores=1, ram_bytes=100)  # vram defaults to 0
+        ComputePath(Placement.GPU, cores=1, ram_bytes=100)
 
 
 def test_gpu_path_valid():
@@ -43,8 +40,6 @@ def test_path_rejects_zero_cores():
         ComputePath(Placement.CPU_PINNED, cores=0, ram_bytes=100)
 
 
-# ---- Job validation/normalization ----
-
 def test_job_requires_paths():
     with pytest.raises(ValueError):
         Job(key="x", run=lambda i, d: None, inputs=None, paths=())
@@ -56,8 +51,6 @@ def test_job_normalizes_paths_and_deps():
     assert isinstance(j.paths, tuple)
     assert j.dependencies == frozenset({"a", "b"})
 
-
-# ---- JobGraph ----
 
 def test_graph_rejects_duplicate_keys():
     with pytest.raises(ValueError):
@@ -86,7 +79,6 @@ def test_graph_dependents():
 
 
 def test_ready_progression_floer_shape():
-    # generation -> per-grading reductions -> assembly: the actual Floer DAG.
     g = JobGraph([
         _job("gen"),
         _job("rA", deps=("gen",)),
@@ -109,7 +101,7 @@ def test_component_groups_whole_dag():
         _job("other"),
     ])
     whole = {"gen", "r1", "r2", "asm"}
-    assert g.component("r1") == whole          # reaches root above and siblings/assembly below
+    assert g.component("r1") == whole
     assert g.component("gen") == whole
     assert g.component("asm") == whole
     assert g.component("other") == {"other"}

@@ -1,25 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The DA bimodule Omega^c of a local maximum (arXiv:1603.06559, section 8).
-
-Read downwards, the maximum opens two new strands, ``strand`` and ``strand + 1`` of the output
-(the paper's c and c + 1), around the position ``strand + 1``. The upward one of the two is
-given. A generator Q_y is an allowed output idempotent y: it holds the position inside the cap
-and at most one of the two positions beside it. Its input idempotent psi'(y) forgets the inside
-position and merges the two beside it.
-
-delta^1_1 sends Q_y along R_{c+1} R_c, L_c L_{c+1} and the C U term on the new strands;
-delta^1_2(Q_x, a) is Phi_x(a) (x) Q_y (Lemma 8.1): the input's weights and C's moved to the output
-strands, zero weight on the new strands, y the allowed idempotent over the input's right
-idempotent whose relative weight to x vanishes on the new strands. The lemma's proof pairs each of
-its cases with the types of x it allows; for the other type no such y exists (Y with input
-L_{c-1}, for one) and delta^1_2 is zero. Every generator has Maslov and Alexander grading 0. With
-no strands above, this is the global maximum's type D structure (section 8.1).
-
-Over a curved algebra (arXiv:1707.00597, section 5) the two new strands are matched to each
-other, and the C U loop is gone: with the C's that delta^1_2 carries through it is C^2 (x) Q,
-which the curved form drops (section 13.1).
-"""
+"""The DA bimodule Omega^c of a local maximum (arXiv:1603.06559, section 8)."""
 from __future__ import annotations
 
 from ...errors import TetradromeError

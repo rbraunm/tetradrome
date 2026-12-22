@@ -1,28 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""KnotJob as a SPEC 6 validator: Khovanov over F2 and Q, and Rasmussen s.
-
-Self-contained by design: the comparison layer (``scripts/comparison/adapters.py``)
-keeps its own measurement-oriented KnotJob path, and the two deliberately do not share
-code -- the operator's call, made when this validator was wired. Do not unify them.
-
-One ``knotjob knot.txt -kb0 -s0`` subprocess yields everything at once: the integral
-unreduced Khovanov homology (whose free part is the rational theory), its torsion
-(which gives the F2 theory via the universal coefficient theorem: a Z/N summand at
-(h, q) with N even contributes F2 classes at (h, q) and at (h-1, q), and odd N
-contributes nothing), and the s-invariant. KnotJob prints torsion per section and per
-order, so only the ``Torsion of order N`` lines following the unreduced heading count. There is deliberately NO caching: a warm run costs ~0.2s (measured
-across tier-0 through 10_124), so every known_value call invokes the jar and the
-provenance record never claims a run that did not happen.
-
-Convention, verified empirically on chiral and amphichiral knots (3_1, 4_1, 5_2,
-8_19, 10_124) before wiring: KnotJob reads Tetradrome's PD in the mirror convention,
-so the fixed transform to canonical is (h, q) -> (-h, -q) on the group dicts and
-s -> -s. Any future disagreement raises through the validation machinery; a broken
-run (missing binary output, unparseable text) raises rather than returning None --
-None is reserved for inputs KnotJob cannot check at all (no PD).
-"""
+"""KnotJob as a validator: Khovanov over F2 and Q (mirrored) and Rasmussen s (negated)."""
 from __future__ import annotations
 
 import os
@@ -55,11 +34,7 @@ def _field_after_colon(text: str, marker: str) -> str | None:
 
 
 def _unreduced_even_torsion(text: str) -> dict[tuple[int, int], int]:
-    """Every even-order torsion summand of the integral UNREDUCED homology, merged.
-
-    Torsion lines belong to the homology heading above them; the reduced section can
-    carry its own, which must not leak into the unreduced theory. Z/N with N even
-    (Z/2, Z/4, ...) contributes to F2 by UCT; odd N contributes nothing."""
+    """Even torsion of the unreduced homology; the reduced section has its own."""
     torsion_line = re.compile(r"^Torsion of order (\d+)\s*:\s*(.*)$")
     merged: dict[tuple[int, int], int] = {}
     in_unreduced = False
@@ -75,8 +50,7 @@ def _unreduced_even_torsion(text: str) -> dict[tuple[int, int], int]:
 
 
 def _monomial(term: str) -> tuple[tuple[int, int], int]:
-    """One ``c t^h q^q`` monomial (factors ``*``-joined or juxtaposed, exponents
-    optional and possibly negative) -> ((h, q), coefficient)."""
+    """A ``c t^h q^q`` monomial as ((h, q), coefficient)."""
     term = term.replace("*", "").strip()
     leading = re.match(r"[+-]?\d+", term)
     coefficient = int(leading.group(0)) if leading else 1
@@ -88,8 +62,7 @@ def _monomial(term: str) -> tuple[tuple[int, int], int]:
 
 
 def _parse_khovanov(text: str) -> dict[tuple[int, int], int]:
-    """Sum of Khovanov monomials in t, q -> {(h, q): rank}, zeros dropped. An empty
-    parse fails loud (unreduced Khovanov homology is never zero)."""
+    """Sum of Khovanov monomials in t, q -> {(h, q): rank}, zeros dropped."""
     cleaned = text.replace("(", "").replace(")", "").replace(" ", "")
     groups: dict[tuple[int, int], int] = {}
     for term in cleaned.split("+"):
@@ -104,8 +77,7 @@ def _parse_khovanov(text: str) -> dict[tuple[int, int], int]:
 
 
 def _f2_from_integral(free, torsion) -> dict[tuple[int, int], int]:
-    """F2 Khovanov dimensions from the integral free ranks plus the even-order
-    torsion, by the universal coefficient theorem."""
+    """F2 dimensions from integral free ranks and even torsion."""
     f2 = dict(free)
     for (h, q), count in torsion.items():
         f2[(h, q)] = f2.get((h, q), 0) + count
@@ -114,13 +86,11 @@ def _f2_from_integral(free, torsion) -> dict[tuple[int, int], int]:
 
 
 def _mirror(groups) -> dict[tuple[int, int], int]:
-    """Khovanov of the mirror knot: (h, q) -> (-h, -q)."""
     return {(-h, -q): rank for (h, q), rank in groups.items()}
 
 
 def raw_knotjob(knot) -> str:
-    """One ``knotjob -kb0 -s0`` run on the knot's PD; returns the output file's text.
-    Fails loud on a nonzero exit or a missing output file."""
+    """One ``knotjob -kb0 -s0`` run on the knot's PD; returns the output file's text."""
     bracket = _bracket_pd(knot)
     with tempfile.TemporaryDirectory() as work:
         with open(os.path.join(work, "knot.txt"), "w") as handle:
@@ -137,8 +107,6 @@ def raw_knotjob(knot) -> str:
 
 
 class KnotJobValidator:
-    """Read-only cross-check against KnotJob (SPEC 6)."""
-
     name = "knotjob"
     covered_invariants = _COVERED
 
@@ -146,7 +114,6 @@ class KnotJobValidator:
         return shutil.which("knotjob") is not None
 
     def version_info(self) -> dict:
-        """Jar sha256, mirroring the install_oracles.sh / comparison-layer derivation."""
         import hashlib
 
         path = os.path.join(_oracle_home(), _JAR_RELATIVE_PATH)
@@ -158,8 +125,7 @@ class KnotJobValidator:
             return {"knotjob": "absent"}
 
     def known_value(self, knot, invariant: str):
-        """KnotJob's value under the canonical name and convention, or None when
-        KnotJob cannot check this input (uncovered invariant, or a knot with no PD)."""
+        """KnotJob's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
         text = raw_knotjob(knot)

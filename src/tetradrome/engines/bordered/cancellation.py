@@ -1,15 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Cancellation of a type D structure to a smaller homotopy equivalent one.
-
-An arrow x -> y whose coefficient is exactly the idempotent of x is cancelled: x and y are
-removed and every z with an arrow a to y gains a.b (x) w for each term b (x) w of delta^1(x)
-with w neither x nor y. This is the homological perturbation lemma for the retraction that
-contracts x -> y (homotopy y -> x); since the coefficient is the idempotent itself, its
-algebra differential vanishes and the series stops after one step. The result is homotopy
-equivalent to the input as a graded type D structure, so every box tensor product and the
-final homology are unchanged. Cancelling repeats until no such arrow is left.
-"""
+"""Cancellation of a type D structure to a smaller homotopy equivalent one."""
 from __future__ import annotations
 
 from .type_d import TypeD

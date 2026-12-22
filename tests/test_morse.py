@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Morse presentations built from the leveling draw the knot they came from: the PD code read back
-from the pieces has the knot's Jones polynomial, which tells most knots from their mirrors."""
 import ast
 
 from tetradrome.backends import knotinfo_backend as ki
@@ -42,7 +40,6 @@ def test_directions_follow_the_knot_through_every_piece():
             below, above = directions[level], directions[level + 1]
             kind, at = piece[0], piece[1]
             if kind == "min":
-                # One leg of a cup goes down into it and the other comes up out of it.
                 assert above[at] != above[at + 1]
                 assert above[:at] + above[at + 2:] == below
             elif kind == "max":

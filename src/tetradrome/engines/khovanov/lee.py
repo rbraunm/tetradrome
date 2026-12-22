@@ -1,23 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Lee deformation of Khovanov homology over Q.
-
-Lee keeps the cube, its enhanced-state generators, and the cube edge signs, but deforms
-the Frobenius algebra to V = Q[x]/(x^2 - 1):
-
-    m_Lee:  + . + -> + ,  + . - -> - ,  - . + -> - ,  - . - -> +    (x.x = 1, not 0)
-    D_Lee:  + -> +(x)- + -(x)+ ,        - -> -(x)- + +(x)+          (x -> x(x)x + 1(x)1)
-
-With the same signed cube, d_Lee^2 = 0 over Q. The deformation raises the quantum degree
-by 4, so the Lee differential does NOT preserve j: unlike Khovanov it does not split by
-quantum grading. The complex is filtered by q and graded by homological degree i alone,
-so the front end hands the back end a single complex graded by i.
-
-Lee's theorem: the Lee homology of an n-component link is 2^n-dimensional over Q -- for a
-knot, exactly 2. That dimension is the validation here. The quantum filtration on those
-two surviving generators is what pins Rasmussen's s, read off in a later step.
-"""
+"""Lee deformation of Khovanov homology over Q."""
 from __future__ import annotations
 
 from ...algebra import RationalComplex, rational_homology
@@ -38,13 +22,10 @@ def _comultiply_lee(s: int) -> tuple[tuple[int, int], ...]:
 
 
 def _assemble_lee(pd: PDCode):
-    """Build the Lee complex data graded by homological degree i. Returns
-    (dims, maps, qdeg), where qdeg[i][pos] is the quantum degree of the pos-th generator
-    of C^i, in the same basis order as the maps. The q-grading is a filtration (not a
-    grading) of the Lee differential; the s-invariant reads it off this basis."""
-    resolved, gens = _enumerate_generators(pd)   # raises on the empty diagram
+    """Build the Lee complex data graded by homological degree i."""
+    resolved, gens = _enumerate_generators(pd)
     by_i: dict[int, list] = {}
-    index: dict[tuple, tuple[int, int]] = {}      # key -> (i, position)
+    index: dict[tuple, tuple[int, int]] = {}
     labeling_of: dict[tuple, dict] = {}
     qdeg: dict[int, list[int]] = {}
     for i, j, _state, labeling, key in gens:
@@ -75,22 +56,19 @@ def _assemble_lee(pd: PDCode):
 
 
 def lee_complex(pd: PDCode) -> RationalComplex:
-    """The Lee cochain complex over Q: a single complex graded by homological degree i
-    (the deformation breaks the quantum grading, so there is no split by j)."""
+    """The Lee complex over Q, graded by i alone: the deformation breaks the quantum grading."""
     dims, maps, _qdeg = _assemble_lee(pd)
     return RationalComplex(dims, maps)
 
 
 def lee_complex_graded(pd: PDCode) -> tuple[RationalComplex, dict[int, list[int]]]:
-    """The Lee complex together with qdeg[i][pos], the quantum degree of each generator,
-    for reading off the quantum filtration (Rasmussen's s)."""
+    """The Lee complex and qdeg[i][position], each generator's quantum degree."""
     dims, maps, qdeg = _assemble_lee(pd)
     return RationalComplex(dims, maps), qdeg
 
 
 def lee_homology(pd: PDCode) -> dict[int, int]:
-    """Lee homology over Q as {i: dim}. The crossingless unknot is the cube boundary,
-    handled here like the other invariants: 2-dimensional in homological degree 0."""
+    """Lee homology over Q as {i: dim}."""
     if not pd:
         return {0: 2}
-    return rational_homology(lee_complex(pd))   # verifies d^2 = 0 over Q
+    return rational_homology(lee_complex(pd))

@@ -2,27 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Probe which of the benchmark's Sage target rows this Sage can actually compute.
-
-Run this ON CT 250 (the only provisioned host with sage) under the plain venv python:
-
-    git pull ; python tools/ct_exec.py -- "cd /opt/tetradrome/src && \\
-        git fetch --depth 1 origin claude && git reset --hard FETCH_HEAD && \\
-        /opt/tetradrome/venv/bin/python scripts/probe_sage_targets.py"
-
-The target rows (Conway, HOMFLY-PT, Kauffman, Levine-Tristram signature function, Arf,
-algebraic concordance order, braid index) have no native engine, so there is no
-convention to verify against -- this only establishes, per candidate, whether the method
-exists in this Sage, what it returns, and how long it takes, so the comparison layer's
-sageRun can be extended with exactly the ones that work. Nothing is wired from a guess.
-
-It also prints Sage's full public method list for Link and Knot, so a capability under a
-name not guessed below still shows up in the one round trip.
-
-Output is plain text lines meant to be pasted back verbatim. Exit codes compose with
-ct_exec: 0 = sage ran (individual candidates may still have failed -- that is data),
-2 = sage missing or the probe script itself broke.
-"""
+"""Which of the benchmark's SageMath target rows this SageMath can compute."""
 from __future__ import annotations
 
 import os
@@ -38,7 +18,6 @@ from tetradrome import knots  # noqa: E402
 
 SWEEP = ["3_1", "4_1", "5_2", "8_19", "10_124"]
 
-# (label, sage expression over L = Link(pd) and K = Knot(pd)). Each is tried independently.
 CANDIDATES = [
     ("conway_polynomial", "L.conway_polynomial()"),
     ("homfly_polynomial", "L.homfly_polynomial()"),

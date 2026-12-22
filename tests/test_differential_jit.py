@@ -1,17 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Agreement: the numba-JIT differential tier equals the reference differential, exhaustively.
-
-The reference ``differential`` in ``differential.py`` is the canonical definition; this pins
-the jit tier to it bit-for-bit over EVERY generator of each grid (an exhaustive sweep at a size
-is a proof of equivalence at that size). The jit tier reorganizes the F2 fold by unordered row
-pair, so the comparison reconstructs each target permutation from the surviving pairs and checks
-the resulting ``{target: 1}`` map equals the reference's. Default runs cover the staircase grids
-and the n <= 8 KnotInfo roster (real marker layouts); ``--heavy`` adds the larger staircases.
-The Alexander-filtered differential runs the same kernel with the O markers only, pinned the same
-way against ``filtered_differential``.
-"""
 from __future__ import annotations
 
 import math
@@ -31,8 +20,6 @@ pytestmark = pytest.mark.skipif(not HAVE_NUMPY, reason="the jit differential tie
 
 
 def _roster_params():
-    """The n <= 8 roster as params, or one skip param if KnotInfo is unavailable -- resolved at
-    collection so the suite stays importable without the optional backend (like the GPU skips)."""
     try:
         from tetradrome.engines.floer import floer_roster
         from tetradrome.errors import BackendUnavailable
