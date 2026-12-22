@@ -72,14 +72,16 @@ def _apply_event(names: list, event: tuple) -> None:
         names[i], names[i + 1] = names[i + 1], names[i]
 
 
-def k_g_pd(below: list, above: list, low: int, high: int, removed: int, r: int):
-    """The PD code of K_G = psi_G(G) for a special RBG link given by a B-flat strand diagram.
+def surgered_knot_pd(below: list, above: list, low: int, high: int, removed: int, r: int):
+    """The PD code of the knot a special-RBG surgery carries the woven component to.
 
-    The link is R u B u G with B a disk (band) crossing the strands from ``low`` to ``high`` and R
-    the single strand at index ``removed``. ``below`` and ``above`` are the cup/cap/crossing events
-    beneath and above the disk, each ``("cup", at, name)``, ``("cap", at)`` or ``("x", at, sign)``.
-    Surgering R by ``r`` and B by 0 carries G to K_G: R is widened to n = (high - low) parallel
-    copies, the band is cut and regrued across them, and r full twists are run through the copies.
+    The diagram draws one 0-framed component as a flat band (a disk crossing the strands from
+    ``low`` to ``high``) and the other as the events ``below`` and ``above`` it, each
+    ``("cup", at, name)``, ``("cap", at)`` or ``("x", at, sign)``; R is the single strand at index
+    ``removed``. Surgering R by ``r`` and the band by 0 carries the woven component to a knot: R is
+    widened to n = (high - low) parallel copies, the band is cut and regrued across them, and r full
+    twists are run through the copies. A B-flat diagram gives K_G = psi_G(G); the same function on
+    the dual G-flat diagram gives K_B = psi_B(B).
     """
     from ..diagrams.plat import PlatBuilder
 
