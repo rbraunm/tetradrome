@@ -38,11 +38,11 @@ def test_knotjob_matches_native_canonical(name, invariant):
 
 def test_anchor_values_for_chiral_knots():
     validator = KnotJobValidator()
-    assert validator.known_value(knots.from_name("3_1"), "rasmussen_s") == -2
-    assert validator.known_value(knots.from_name("8_19"), "rasmussen_s") == -6
+    assert validator.known_value(knots.from_name("3_1"), "rasmussen_s") == 2
+    assert validator.known_value(knots.from_name("8_19"), "rasmussen_s") == 6
     ranks = validator.known_value(knots.from_name("3_1"), "rational_khovanov_homology")
     assert sum(ranks.values()) == 4
-    assert min(h for h, _ in ranks) == -3
+    assert max(h for h, _ in ranks) == 3
 
 
 def test_uncovered_invariant_and_pdless_knot_return_none():

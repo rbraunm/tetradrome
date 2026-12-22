@@ -22,7 +22,7 @@ class Measurement:
     value: str
     seconds: float | None
     note: str = ""              # e.g. "same pd_to_hfk call", "adapter pending", "absent"
-    agree: str = ""             # pass | mirror | mismatch | oracle | n/a | ""
+    agree: str = ""             # pass | mismatch | oracle | n/a | ""
 
 
 def _best(callable_, reps):
@@ -197,29 +197,14 @@ def _f2FromIntegral(free, torsion):
     return {key: rank for key, rank in f2.items() if rank}
 
 
-def _verdict(oracleValue, nativeValue, mirror):
-    """``pass`` if equal, ``mirror`` if equal after applying ``mirror``, else ``mismatch``."""
-    if oracleValue == nativeValue:
-        return "pass"
-    if mirror(oracleValue) == nativeValue:
-        return "mirror"
-    return "mismatch"
-
-
 def _nativeValue(knot, computeName):
     """The native value as an untimed reference for judging an oracle's output."""
     from tetradrome import invariants
     return invariants.compute(knot, computeName, validate="off").value
 
 
-def _agreeGroups(knot, computeName, oracleGroups):
-    """Verdict for a {(h, q): rank} oracle value against native, up to the Khovanov mirror."""
-    return _verdict(oracleGroups, _nativeValue(knot, computeName), _mirrorKhovanov)
-
-
-def _agreeScalar(knot, computeName, oracleValue, mirror=lambda v: -v):
-    """Verdict for a scalar (e.g."""
-    return _verdict(oracleValue, _nativeValue(knot, computeName), mirror)
+def _agree(knot, computeName, oracleValue):
+    return "pass" if oracleValue == _nativeValue(knot, computeName) else "mismatch"
 
 
 _KNOTJOB_TORSION = re.compile(r"^Torsion of order (\d+)$")
@@ -335,14 +320,14 @@ def knotjobRun(knot, reps):
             "rational_khovanov_homology": Measurement(
                 value=f"total_rank={sum(free.values())}", seconds=seconds,
                 note="knotjob -kb0 -s0",
-                agree=_agreeGroups(knot, "rational_khovanov_homology", free)),
+                agree=_agree(knot, "rational_khovanov_homology", free)),
             "khovanov_homology": Measurement(
                 value=f"total_rank={sum(f2.values())}", seconds=None,
                 note=f"{same}; F2 via UCT from all even-order torsion",
-                agree=_agreeGroups(knot, "khovanov_homology", f2)),
+                agree=_agree(knot, "khovanov_homology", f2)),
             "rasmussen_s": Measurement(
                 value=f"s={s}", seconds=None, note=same,
-                agree=_agreeScalar(knot, "rasmussen_s", s)),
+                agree=_agree(knot, "rasmussen_s", s)),
             "khovanov_integral": Measurement(
                 value=_integralSummary(unreduced), seconds=None, note=same, agree="oracle"),
             "khovanov_reduced": Measurement(
@@ -419,10 +404,10 @@ def javakhRun(knot, reps):
     else:
         rows["rational_khovanov_homology"] = Measurement(
             value=f"total_rank={sum(groups.values())}", seconds=seconds, note="javakh -Q",
-            agree=_agreeGroups(knot, "rational_khovanov_homology", groups))
+            agree=_agree(knot, "rational_khovanov_homology", groups))
     try:
         integral, seconds = _best(lambda: _parseJavakhIntegral(_javakh("-Z", bracket)), reps)
-        f2 = _mirrorKhovanov(_f2FromIntegral(integral["free"], _evenTorsion(integral)))
+        f2 = _f2FromIntegral(integral["free"], _evenTorsion(integral))
         width = _khovanovWidth(integral)
     except Exception as error:
         miss = Measurement(value=f"error: {type(error).__name__}", seconds=None,
@@ -437,8 +422,8 @@ def javakhRun(knot, reps):
                 agree="oracle"),
             "khovanov_homology": Measurement(
                 value=f"total_rank={sum(f2.values())}", seconds=None,
-                note=f"{same}; F2 via UCT on the raw groups, then mirrored",
-                agree=_agreeGroups(knot, "khovanov_homology", f2)),
+                note=f"{same}; F2 via UCT",
+                agree=_agree(knot, "khovanov_homology", f2)),
             "khovanov_width": Measurement(
                 value=f"width={width}", seconds=None,
                 note=f"{same}; diagonals of integral Khovanov, torsion included",
@@ -487,27 +472,26 @@ def khohoRun(knot, reps):
             return subprocess.run(["khoho"], input=program, check=True, capture_output=True,
                                   text=True).stdout
 
-        raw, seconds = _best(lambda: _parseKhohoRows(call()), reps)
-        groups = _mirrorKhovanov(raw)
+        groups, seconds = _best(lambda: _parseKhohoRows(call()), reps)
     except Exception as error:
         return {"rational_khovanov_homology": Measurement(
             value=f"error: {type(error).__name__}", seconds=None, note=str(error)[:80],
             agree="n/a")}
     return {"rational_khovanov_homology": Measurement(
         value=f"total_rank={sum(groups.values())}", seconds=seconds,
-        note="KhoHo KhPol_Q on the PD; mirrored to canonical",
-        agree=_agreeGroups(knot, "rational_khovanov_homology", groups))}
+        note="KhoHo KhPol_Q on the PD",
+        agree=_agree(knot, "rational_khovanov_homology", groups))}
 
 
 def _khocaGroups(pd, ring):
-    """Unreduced homology over a field as {(h, q): dim}, with khoca's q negated."""
+    """Unreduced homology over a field as {(h, q): dim}, with khoca's h negated."""
     import khoca
     out = khoca.InteractiveCalculator(coefficient_ring=ring)(pd)
     groups = {}
     for t, q, torsion, multiplicity in out[1]:
         if torsion != 0:
             raise ValueError(f"field ring produced torsion row {(t, q, torsion, multiplicity)}")
-        key = (t, -q)
+        key = (-t, q)
         groups[key] = groups.get(key, 0) + multiplicity
     groups = {key: rank for key, rank in groups.items() if rank}
     if any(rank < 0 for rank in groups.values()):
@@ -516,11 +500,15 @@ def _khocaGroups(pd, ring):
 
 
 def _khocaIntegralSection(rows):
-    """Half of a ring-0 result as free and torsion groups; its rows may cancel."""
+    """Half of a ring-0 result as free and torsion groups; its rows may cancel.
+
+    Negating h turns homology into cohomology, which moves torsion up one degree.
+    """
     free, torsion = {}, {}
     for t, q, order, multiplicity in rows:
         bucket = free if order == 0 else torsion.setdefault(order, {})
-        bucket[(t, -q)] = bucket.get((t, -q), 0) + multiplicity
+        key = (-t, q) if order == 0 else (1 - t, q)
+        bucket[key] = bucket.get(key, 0) + multiplicity
     free = {key: rank for key, rank in free.items() if rank}
     torsion = {order: {key: count for key, count in groups.items() if count}
                for order, groups in torsion.items()}
@@ -548,11 +536,11 @@ def khocaRun(knot, reps):
             "rational_khovanov_homology": Measurement(
                 value=f"total_rank={sum(rational.values())}", seconds=secondsQ,
                 note="khoca ring Q; q-grading normalized",
-                agree=_agreeGroups(knot, "rational_khovanov_homology", rational)),
+                agree=_agree(knot, "rational_khovanov_homology", rational)),
             "khovanov_homology": Measurement(
                 value=f"total_rank={sum(f2.values())}", seconds=secondsF2,
                 note="khoca ring F2 (native, no UCT); q-grading normalized",
-                agree=_agreeGroups(knot, "khovanov_homology", f2)),
+                agree=_agree(knot, "khovanov_homology", f2)),
         })
     try:
         import khoca
@@ -655,31 +643,28 @@ def knotkitRun(knot, reps):
     """Rasmussen s over Q, and Khovanov over F2 and Q, each a call of its own."""
     try:
         bracket = _bracketPD(knot)
-        rawS, secondsS = _best(lambda: _parseKnotkitS(_knotkit(["s", "-f", "Q", bracket])), reps)
-        rawQ, secondsQ = _best(lambda: _parseKnotkitGrid(_knotkit(["kh", "-f", "Q", bracket])),
-                               reps)
-        rawF2, secondsF2 = _best(lambda: _parseKnotkitGrid(_knotkit(["kh", "-f", "Z2", bracket])),
-                                 reps)
+        s, secondsS = _best(lambda: _parseKnotkitS(_knotkit(["s", "-f", "Q", bracket])), reps)
+        rational, secondsQ = _best(
+            lambda: _parseKnotkitGrid(_knotkit(["kh", "-f", "Q", bracket])), reps)
+        f2, secondsF2 = _best(
+            lambda: _parseKnotkitGrid(_knotkit(["kh", "-f", "Z2", bracket])), reps)
     except Exception as error:
         miss = Measurement(value=f"error: {type(error).__name__}", seconds=None,
                            note=str(error)[:80], agree="n/a")
         return {name: miss for name in
                 ("rasmussen_s", "rational_khovanov_homology", "khovanov_homology")}
-    s = -rawS
-    rational = _mirrorKhovanov(rawQ)
-    f2 = _mirrorKhovanov(rawF2)
     return {
         "rasmussen_s": Measurement(
-            value=f"s={s}", seconds=secondsS, note="kk s -f Q; negated to canonical",
-            agree=_agreeScalar(knot, "rasmussen_s", s)),
+            value=f"s={s}", seconds=secondsS, note="kk s -f Q",
+            agree=_agree(knot, "rasmussen_s", s)),
         "rational_khovanov_homology": Measurement(
             value=f"total_rank={sum(rational.values())}", seconds=secondsQ,
-            note="kk kh -f Q; mirrored to canonical",
-            agree=_agreeGroups(knot, "rational_khovanov_homology", rational)),
+            note="kk kh -f Q",
+            agree=_agree(knot, "rational_khovanov_homology", rational)),
         "khovanov_homology": Measurement(
             value=f"total_rank={sum(f2.values())}", seconds=secondsF2,
-            note="kk kh -f Z2 (native, no UCT); mirrored to canonical",
-            agree=_agreeGroups(knot, "khovanov_homology", f2)),
+            note="kk kh -f Z2 (no UCT)",
+            agree=_agree(knot, "khovanov_homology", f2)),
     }
 
 
@@ -712,7 +697,7 @@ def _khtppMorseWord(word):
     """A braid word closed as a 1-1 tangle, in kht++'s .kht format."""
     strands = max(abs(generator) for generator in word) + 1
     slices = [f"l{k}" for k in range(1, strands)]
-    slices += [("x" if generator > 0 else "y") + str(abs(generator) - 1) for generator in word]
+    slices += [("y" if generator > 0 else "x") + str(abs(generator) - 1) for generator in word]
     slices += [f"u{k}" for k in range(strands - 1, 0, -1)]
     return "% braid closure\n" + ".".join(slices) + "\n,0\n"
 
@@ -786,7 +771,7 @@ def khtppRun(knot, reps):
         "khovanov_homology": Measurement(
             value=f"total_rank={sum(f2.values())}", seconds=None,
             note="same kht++ call; reduced F2 tensored with (q + q^-1) (Shumakovitch)",
-            agree=_agreeGroups(knot, "khovanov_homology", f2)),
+            agree=_agree(knot, "khovanov_homology", f2)),
     }
 
 
@@ -868,7 +853,7 @@ def _parseLaurent(text, var):
 
 
 def _negateExponents(poly):
-    """The t <-> t^-1 Jones convention flip: {e: c} -> {-e: c}."""
+    """The mirror's Jones polynomial."""
     return {-e: c for e, c in poly.items()}
 
 
@@ -879,8 +864,8 @@ def _nativeJonesDict(knot):
 
 
 def _agreeJones(knot, oracleJones):
-    """Verdict for a {t-exponent: coeff} Jones against native, up to the t <-> t^-1 convention."""
-    return _verdict(oracleJones, _nativeJonesDict(knot), _negateExponents)
+    """Verdict for a {t-exponent: coefficient} Jones."""
+    return "pass" if oracleJones == _nativeJonesDict(knot) else "mismatch"
 
 
 def reginaAvailable():
@@ -938,7 +923,7 @@ def reginaRun(knot, reps):
             "determinant": Measurement(
                 value=str(determinant), seconds=None,
                 note="same regina alexander() call; |Alexander(-1)|",
-                agree=_agreeScalar(knot, "determinant", determinant, mirror=lambda v: v)),
+                agree=_agree(knot, "determinant", determinant)),
         })
     return rows
 
@@ -1009,7 +994,7 @@ def _agreeAlexander(knot, oracleAlexander):
 
 
 def _sageNativeRun(knot, reps):
-    """One run for every invariant Tetradrome also computes."""
+    """Every invariant Tetradrome also computes. Sage 9.5 reads a PD clockwise: the mirror."""
     import os
     import subprocess
     import tempfile
@@ -1031,12 +1016,13 @@ def _sageNativeRun(knot, reps):
         missing = [tag for tag in _SAGE_TAGS if tag not in fields]
         if missing:
             raise ValueError("sage output missing %s" % ", ".join(missing))
-        jones = {int(e): int(c) for e, c in fields["JONES"].items()}
+        jones = _negateExponents({int(e): int(c) for e, c in fields["JONES"].items()})
         alexander = {int(e): int(c) for e, c in fields["ALEXANDER"].items()}
-        signature = int(fields["SIGNATURE"])
+        signature = -int(fields["SIGNATURE"])
         determinant = int(fields["DETERMINANT"])
         free, torsion = _sageKhovanov(fields["KHOVANOV"])
-        f2 = _f2FromIntegral(free, torsion)
+        f2 = _mirrorKhovanov(_f2FromIntegral(free, torsion))
+        free = _mirrorKhovanov(free)
     except Exception as error:
         miss = Measurement(value=f"error: {type(error).__name__}", seconds=None,
                            note=str(error)[:80], agree="n/a")
@@ -1050,18 +1036,18 @@ def _sageNativeRun(knot, reps):
             note="sage alexander_polynomial(); same run", agree=_agreeAlexander(knot, alexander)),
         "determinant": Measurement(
             value=str(determinant), seconds=None, note="same run",
-            agree=_agreeScalar(knot, "determinant", determinant, mirror=lambda v: v)),
+            agree=_agree(knot, "determinant", determinant)),
         "signature": Measurement(
             value=str(signature), seconds=None, note="same run",
-            agree=_agreeScalar(knot, "signature", signature)),
+            agree=_agree(knot, "signature", signature)),
         "rational_khovanov_homology": Measurement(
             value=f"total_rank={sum(free.values())}", seconds=None,
             note="sage khovanov_homology(); same run",
-            agree=_agreeGroups(knot, "rational_khovanov_homology", free)),
+            agree=_agree(knot, "rational_khovanov_homology", free)),
         "khovanov_homology": Measurement(
             value=f"total_rank={sum(f2.values())}", seconds=None,
             note="F2 via UCT from invariant factors; same run",
-            agree=_agreeGroups(knot, "khovanov_homology", f2)),
+            agree=_agree(knot, "khovanov_homology", f2)),
     }
 
 

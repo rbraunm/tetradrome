@@ -21,8 +21,8 @@ _VERIFIED_VERDICTS: dict[str, str] = {
     "determinant": "DIRECT",
     "alexander_polynomial": "CANONICAL",
     "jones_polynomial": "NEGATED_EXPONENTS",
-    "rational_khovanov_homology": "DIRECT",
-    "khovanov_homology": "DIRECT",
+    "rational_khovanov_homology": "MIRRORED",
+    "khovanov_homology": "MIRRORED",
 }
 
 

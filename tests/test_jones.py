@@ -9,9 +9,9 @@ from tetradrome.invariants import jones
 
 
 def test_trefoil_bracket():
-    # <3_1> = -A^-5 - A^3 + A^7 under the A-smoothing convention used here.
+    # The right-handed trefoil: -A^5 - A^-3 + A^-7.
     pd = knots.from_name("3_1").pd_code
-    assert jones.kauffman_bracket(pd) == {-5: -1, 3: -1, 7: 1}
+    assert jones.kauffman_bracket(pd) == {5: -1, -3: -1, -7: 1}
 
 
 def test_jones_small_knots():

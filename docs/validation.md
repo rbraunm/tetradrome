@@ -33,7 +33,7 @@ A result with no validation path is a bug.
 |---|---|
 | Determinant, signature, Alexander | the Seifert matrix of a braid word; KnotInfo across the tables, including the knots with trivial Alexander polynomial, and off-table torus knots; Regina, SageMath |
 | Jones | KnotInfo through 11 crossings; Regina, SageMath |
-| Khovanov over F2 | KnotInfo's ranks by universal coefficients, up to the documented mirror, on 8 knots; KnotJob, SageMath, Khoca |
+| Khovanov over F2 | KnotInfo's ranks by universal coefficients on 8 knots; KnotJob, SageMath, Khoca |
 | Khovanov over ℚ | KnotInfo's free ranks; the signed complex reduced mod 2 gives the F2 answer; KnotJob, SageMath, Khoca |
 | Lee homology | dimension 2 for a knot (Lee's theorem), checked on every calculation |
 | Rasmussen *s* | KnotInfo at s = 0, ±2, ±4, ±6; KnotJob, knotkit |
@@ -41,6 +41,7 @@ A result with no validation path is a bug.
 | HFK-hat, three-genus and τ, grid engine | KnotInfo on the 185 roster knots of grid number at most 10; `knot_floer_homology` |
 | The complex over F2[U, V]/(UV), and τ, ν, ε from it | `knot_floer_homology` on all 2,977 knots through 12 crossings; KnotInfo for τ and ε |
 | Grids built from a diagram | HFK-hat and τ equal KnotInfo's; graded Euler characteristic (1 − t)^(n−1) Δ(t) |
+| Chirality | s, τ, signature and Jones from different engines describe the same mirror image (`tests/test_chirality.py`) |
 | d² = 0 | every native complex, at every grading |
 | Exact reductions | the cancelled complex has the raw one's homology, over F2 and ℚ |
 | Reduction tiers, scheduled calculations | equal to the pure-Python reference |

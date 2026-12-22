@@ -49,13 +49,13 @@ def test_unknot_rational_khovanov():
 
 
 def test_trefoil_explicit_rational():
-    # Left trefoil (KnotInfo's 3_1 PD), rational: the four free generators, no torsion.
+    # The right-handed trefoil.
     pd = knots.from_name("3_1").pd_code
     assert khovanov.khovanov_homology_q(pd) == {
-        (0, -1): 1,
-        (0, -3): 1,
-        (-2, -5): 1,
-        (-3, -9): 1,
+        (0, 1): 1,
+        (0, 3): 1,
+        (2, 5): 1,
+        (3, 9): 1,
     }
 
 

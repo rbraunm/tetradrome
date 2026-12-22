@@ -54,14 +54,15 @@ def seifert_structure(pd: PDCode) -> SeifertStructure:
         successor[a] = over_out
         successor[over_in] = c
 
-        # Crossing sign from counterclockwise unit positions a at 0, b at 90, c at 180, d at 270 degrees.
+        # Counterclockwise: a at 0, b at 90, c at 180, d at 270 degrees. Positive when the
+        # overstrand turns counterclockwise onto the understrand.
         position = {a: (1, 0), b: (0, 1), c: (-1, 0), d: (0, -1)}
         ux, uy = position[c][0] - position[a][0], position[c][1] - position[a][1]
         ox, oy = (
             position[over_out][0] - position[over_in][0],
             position[over_out][1] - position[over_in][1],
         )
-        signs.append(1 if ux * oy - uy * ox > 0 else -1)
+        signs.append(1 if ox * uy - oy * ux > 0 else -1)
 
     seen: set[int] = set()
     circles = 0

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""KnotJob as a validator: Khovanov over F2 and Q (mirrored) and Rasmussen s (negated)."""
+"""KnotJob as a validator: Khovanov over F2 and Q, and Rasmussen s."""
 from __future__ import annotations
 
 import os
@@ -85,10 +85,6 @@ def _f2_from_integral(free, torsion) -> dict[tuple[int, int], int]:
     return {key: rank for key, rank in f2.items() if rank}
 
 
-def _mirror(groups) -> dict[tuple[int, int], int]:
-    return {(-h, -q): rank for (h, q), rank in groups.items()}
-
-
 def raw_knotjob(knot) -> str:
     """One ``knotjob -kb0 -s0`` run on the knot's PD; returns the output file's text."""
     bracket = _bracket_pd(knot)
@@ -133,11 +129,11 @@ class KnotJobValidator:
             s_text = _field_after_colon(text, "S-Invariant mod 0")
             if s_text is None:
                 raise ValueError("no s-invariant line in knotjob output")
-            return -int(s_text)
+            return int(s_text)
         free_text = _field_after_colon(text, "Integral unreduced Khovanov Homology")
         if free_text is None:
             raise ValueError("no integral Khovanov line in knotjob output")
         free = _parse_khovanov(free_text)
         if invariant == "rational_khovanov_homology":
-            return _mirror(free)
-        return _mirror(_f2_from_integral(free, _unreduced_even_torsion(text)))
+            return free
+        return _f2_from_integral(free, _unreduced_even_torsion(text))

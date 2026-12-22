@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""Khoca as a validator: Khovanov over F2 and Q. Its quantum grading is negated, not mirrored."""
+"""Khoca as a validator: Khovanov over F2 and Q. Its homological grading is negated."""
 from __future__ import annotations
 
 _COVERED = {"khovanov_homology", "rational_khovanov_homology"}
@@ -21,7 +21,7 @@ def _unreduced_groups(out, ring: int) -> dict[tuple[int, int], int]:
                 f"field coefficient ring {ring} produced a torsion row "
                 f"{(t, q, torsion_order, multiplicity)}"
             )
-        key = (t, -q)
+        key = (-t, q)
         groups[key] = groups.get(key, 0) + multiplicity
     groups = {key: rank for key, rank in groups.items() if rank}
     if any(rank < 0 for rank in groups.values()):

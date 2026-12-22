@@ -12,8 +12,8 @@ State = tuple[int, ...]
 def _smoothing_pairs(crossing: tuple[int, int, int, int], bit: int):
     a, b, c, d = crossing
     if bit == 0:
-        return (b, c), (d, a)  # A-smoothing
-    return (a, b), (c, d)      # B-smoothing
+        return (a, b), (c, d)  # A-smoothing
+    return (b, c), (d, a)      # B-smoothing
 
 
 def resolve(pd: PDCode, state) -> tuple[frozenset[int], ...]:

@@ -65,11 +65,6 @@ def _khovanov_mod2(name: str):
     return out
 
 
-def _mirror_bigraded(table):
-    """KnotInfo tabulates Khovanov and s in the opposite chirality from its own PD."""
-    return {(-i, -j): d for (i, j), d in table.items()}
-
-
 def _load():
     global _TABLE, _BY_NAME
     if _BY_NAME is not None:
@@ -201,19 +196,18 @@ def known_answer(name: str, invariant: str):
 
     if invariant == "khovanov_homology":
         table = _khovanov_mod2(name)
-        return None if table is None else _mirror_bigraded(table)
+        return table
 
     if invariant == "rational_khovanov_homology":
         table = _khovanov_free_ranks(name)
-        return None if table is None else _mirror_bigraded(table)
+        return table
 
     if invariant == "rasmussen_s":
         raw = lookup(name).get("rasmussen_invariant")
         if _blank(raw):
             return None
-        return -int(str(raw).strip())
+        return int(str(raw).strip())
 
-    # Unlike Khovanov and s, these columns share the chirality of KnotInfo's PD: no mirror, no sign.
     if invariant == "knot_floer_homology":
         try:
             return hfk_ranks(name)

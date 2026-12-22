@@ -44,9 +44,9 @@ def test_homological_invariants_validate_against_knotinfo(invariant, name):
 
 
 def test_rasmussen_s_values():
-    # s of KnotInfo's PD (the mirror of its tabulated value): left trefoil -2, T(3,4) -6.
-    assert invariants.compute(knots.from_name("3_1"), "rasmussen_s").value == -2
-    assert invariants.compute(knots.from_name("8_19"), "rasmussen_s").value == -6
+    # A positive knot has s = 2g: the right-handed trefoil, T(3,4).
+    assert invariants.compute(knots.from_name("3_1"), "rasmussen_s").value == 2
+    assert invariants.compute(knots.from_name("8_19"), "rasmussen_s").value == 6
 
 
 def test_offtable_pd_homological_validates_via_computed_oracle():

@@ -23,7 +23,6 @@ DEFAULT_LADDER = ["3_1", "4_1", "5_2", "6_2", "7_4", "8_19"]
 _KNOTINFO = {"yes": "\u2713", "partial": "~", "no": "\u2717"}
 _AGREE = {
     "pass": "\u2713 matches KnotInfo",
-    "mirror": "\u2194 matches (mirror)",
     "mismatch": "\u2717 MISMATCH",
     "oracle": "\U0001F517 oracle ref",
     "no-oracle": "no oracle",
@@ -177,7 +176,7 @@ def _oracleCellFor(perKnot, invName, ladder):
     if all(a == "n/a" for a in agrees) and not any(s is not None for s in seconds):
         return {"na": True}
     verdict = "n/a"
-    for level in ("mismatch", "mirror", "pass", "oracle"):
+    for level in ("mismatch", "pass", "oracle"):
         if level in agrees:
             verdict = level
             break
@@ -186,7 +185,6 @@ def _oracleCellFor(perKnot, invName, ladder):
 
 _VERDICT_SYM = {
     "pass": "\u2713",
-    "mirror": "\u2194",
     "mismatch": "\u2717 MISMATCH",
     "oracle": "",
     "n/a": "",
@@ -330,8 +328,9 @@ def emit(tetraCells, oracleResults, oracleLive, facts, ladder, reps):
         "dominated by it. A native-vs-subprocess gap therefore partly measures process launch, "
         "not math; the in-process oracles are the fair head-to-head, where Regina is ahead of "
         "native on Jones and Alexander.")
-    add("- **Chirality.** Tetradrome follows KnotInfo's mirror convention; `knot_floer_homology` "
-        "may report the mirror, so tau / s agreement is judged up to sign.")
+    add("- **Chirality.** Every value is for the diagram as given, its PD read counterclockwise. "
+        "Each oracle's own convention is undone before comparing (`docs/conventions.md`), so a "
+        "mirrored answer counts as a mismatch.")
     add("- **Host matters.** These are this host's numbers. The grid Floer engine's multi-core "
         "scaling shows only on a many-core box (CT 250); a comprehensive run regenerates this "
         "file there with every oracle installed.")

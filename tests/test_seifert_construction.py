@@ -29,8 +29,7 @@ def test_seifert_genus_matches_known(name, genus):
 def test_trefoil_structure():
     s = seifert_structure(knots.from_name("3_1").pd_code)
     assert s.seifert_circles == 2
-    assert abs(s.writhe) == 3
-    assert len(s.crossing_signs) == 3
+    assert s.crossing_signs == (1, 1, 1)
 
 
 def test_malformed_pd_raises():

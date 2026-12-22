@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Randy Braunm
 
-"""knotkit as a validator: Rasmussen s over Q, negated."""
+"""knotkit as a validator: Rasmussen s over Q."""
 from __future__ import annotations
 
 import os
@@ -32,7 +32,7 @@ def raw_knotkit_s(knot) -> str:
 
 
 def parse_s(text: str) -> int:
-    """s from ``kk s`` output, in knotkit's sign."""
+    """s from ``kk s`` output."""
     matches = (_S_LINE.match(line.strip()) for line in text.splitlines())
     values = [int(match.group(1)) for match in matches if match]
     if len(values) != 1:
@@ -60,4 +60,4 @@ class KnotkitValidator:
         """knotkit's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
-        return -parse_s(raw_knotkit_s(knot))
+        return parse_s(raw_knotkit_s(knot))

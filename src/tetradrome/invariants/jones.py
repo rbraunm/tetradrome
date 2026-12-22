@@ -90,14 +90,14 @@ def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
         e = a_exp - 3 * w
         f[e] = f.get(e, 0) + sign * coeff
 
-    # A = t^(1/4). For a knot every exponent is a multiple of 4.
+    # A = t^(-1/4). For a knot every exponent is a multiple of 4.
     by_t: dict[int, int] = {}
     for a_exp, coeff in f.items():
         if a_exp % 4 != 0:
             raise ArithmeticError(
                 f"Jones exponent {a_exp} is not a multiple of 4 (input is not a knot?)."
             )
-        t_exp = a_exp // 4
+        t_exp = -a_exp // 4
         by_t[t_exp] = by_t.get(t_exp, 0) + coeff
 
     by_t = {e: c for e, c in by_t.items() if c}

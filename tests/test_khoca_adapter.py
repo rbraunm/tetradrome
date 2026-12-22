@@ -40,16 +40,16 @@ def test_anchor_values_for_a_chiral_knot():
     validator = KhocaValidator()
     rational = validator.known_value(knot, "rational_khovanov_homology")
     f2 = validator.known_value(knot, "khovanov_homology")
-    assert rational == {(0, -1): 1, (0, -3): 1, (-2, -5): 1, (-3, -9): 1}
+    assert rational == {(0, 1): 1, (0, 3): 1, (2, 5): 1, (3, 9): 1}
     assert f2 == {
-        (0, -1): 1, (0, -3): 1,
-        (-2, -5): 1, (-2, -7): 1,
-        (-3, -7): 1, (-3, -9): 1,
+        (0, 1): 1, (0, 3): 1,
+        (2, 5): 1, (2, 7): 1,
+        (3, 7): 1, (3, 9): 1,
     }
     assert sum(f2.values()) == sum(rational.values()) + 2
 
 
-def test_q_negation_is_the_only_transform_that_lands():
+def test_neither_the_raw_output_nor_its_mirror_is_native():
     knot = knots.from_name("3_1")
     native = invariants.compute(knot, "rational_khovanov_homology", validate="off").value
     rows = raw_khoca(knot, 1)[1]

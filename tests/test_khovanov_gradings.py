@@ -21,13 +21,13 @@ def _euler_characteristic(pd) -> dict[int, int]:
 
 
 def _unnormalized_jones(pd) -> dict[int, int]:
-    """(q + q^-1) V(q^-2) as {q_exponent: coefficient}, from the validated Jones poly."""
+    """(q + q^-1) V(q^2) as {q_exponent: coefficient}, from the validated Jones poly."""
     low, coeffs = jones.jones_polynomial(pd)
     out: dict[int, int] = {}
     for k, c in enumerate(coeffs):
         if not c:
             continue
-        base = -2 * (low + k)           # V(q^-2): t^m -> q^(-2m)
+        base = 2 * (low + k)            # V(q^2): t^m -> q^(2m)
         for shift in (+1, -1):          # times (q + q^-1)
             out[base + shift] = out.get(base + shift, 0) + c
     return {e: v for e, v in out.items() if v}

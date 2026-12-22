@@ -22,13 +22,13 @@ def test_unknot_khovanov():
 
 
 def test_trefoil_explicit():
-    # KnotInfo's 3_1 PD is the left-handed trefoil; its F2 Khovanov (Knot Atlas).
+    # The right-handed trefoil.
     pd = knots.from_name("3_1").pd_code
     assert khovanov.khovanov_homology(pd) == {
-        (0, -1): 1,
-        (0, -3): 1,
-        (-2, -5): 1,
-        (-2, -7): 1,
-        (-3, -7): 1,
-        (-3, -9): 1,
+        (0, 1): 1,
+        (0, 3): 1,
+        (2, 5): 1,
+        (2, 7): 1,
+        (3, 7): 1,
+        (3, 9): 1,
     }

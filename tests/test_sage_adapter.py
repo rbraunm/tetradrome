@@ -22,8 +22,8 @@ def test_verdicts_are_transcribed_and_resolve_to_transforms():
     assert verdicts["jones_polynomial"] == "NEGATED_EXPONENTS"
     assert verdicts["determinant"] == "DIRECT"
     assert verdicts["alexander_polynomial"] == "CANONICAL"
-    assert verdicts["rational_khovanov_homology"] == "DIRECT"
-    assert verdicts["khovanov_homology"] == "DIRECT"
+    assert verdicts["rational_khovanov_homology"] == "MIRRORED"
+    assert verdicts["khovanov_homology"] == "MIRRORED"
 
 
 def test_sage_is_wired_and_classical_unwired_entries_are_gone():

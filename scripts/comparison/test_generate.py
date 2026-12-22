@@ -15,28 +15,28 @@ LADDER_NONTORUS = [("4_1", None)]
 
 ORACLE_RESULTS = {
     "knotjob": {
-        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.30, agree="mirror"),
-                "khovanov_homology": M("total_rank=6", None, agree="mirror"),
-                "rasmussen_s": M("2", None, agree="mirror")},
+        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.30, agree="pass"),
+                "khovanov_homology": M("total_rank=6", None, agree="pass"),
+                "rasmussen_s": M("2", None, agree="pass")},
         "4_1": {"rational_khovanov_homology": M("total_rank=6", 0.40, agree="pass"),
                 "khovanov_homology": M("total_rank=10", None, agree="pass"),
                 "rasmussen_s": M("0", None, agree="pass")},
     },
     "javakh": {
-        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.10, agree="mirror")},
+        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.10, agree="pass")},
         "4_1": {"rational_khovanov_homology": M("total_rank=6", 0.12, agree="pass")},
     },
     "khoho": {
-        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.50, agree="mirror")},
+        "3_1": {"rational_khovanov_homology": M("total_rank=4", 0.50, agree="pass")},
         "4_1": {"rational_khovanov_homology": M("n/a", None, note="non-torus", agree="n/a")},
     },
     "sage": {
         "3_1": {"rational_khovanov_homology": M("total_rank=4", None, agree="pass"),
                 "khovanov_homology": M("total_rank=6", None, agree="pass"),
-                "jones_polynomial": M("{...}", 3.0, agree="mirror")},
+                "jones_polynomial": M("{...}", 3.0, agree="pass")},
         "4_1": {"rational_khovanov_homology": M("total_rank=6", None, agree="pass"),
                 "khovanov_homology": M("total_rank=10", None, agree="pass"),
-                "jones_polynomial": M("{...}", 3.1, agree="mirror")},
+                "jones_polynomial": M("{...}", 3.1, agree="pass")},
     },
 }
 
@@ -50,9 +50,9 @@ def test_computes_detects_capability_from_returned_keys():
 
 def test_oracle_cell_verdict_mismatch_dominates_and_median_time():
     cell = generate._oracleCellFor(ORACLE_RESULTS["knotjob"], "rational_khovanov_homology", LADDER)
-    assert cell["verdict"] == "mirror"
+    assert cell["verdict"] == "pass"
     assert cell["ms"] == 350.0
-    assert generate._oracleCellText(cell) == "350.00 ms \u2194"
+    assert generate._oracleCellText(cell) == "350.00 ms \u2713"
 
 
 def test_oracle_cell_all_pass_and_derived_no_time():
@@ -73,7 +73,7 @@ def test_oracle_cell_na_when_applies_but_not_to_these_knots():
     assert cell == {"na": True}
     assert generate._oracleCellText(cell) == "n/a"
     mixed = generate._oracleCellFor(ORACLE_RESULTS["khoho"], "rational_khovanov_homology", LADDER)
-    assert mixed.get("verdict") == "mirror" and mixed["ms"] == 500.0
+    assert mixed.get("verdict") == "pass" and mixed["ms"] == 500.0
 
 
 def test_oracle_cell_mismatch_is_loud():

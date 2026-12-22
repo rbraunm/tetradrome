@@ -10,20 +10,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adapters  # noqa: E402
 
 
-# Left-handed, as KnotInfo draws them.
 NATIVE_RATIONAL = {
-    "3_1": {(-3, -9): 1, (-2, -5): 1, (0, -3): 1, (0, -1): 1},
+    "3_1": {(0, 1): 1, (0, 3): 1, (2, 5): 1, (3, 9): 1},
     "4_1": {(-2, -5): 1, (-1, -1): 1, (0, -1): 1, (0, 1): 1, (1, 1): 1, (2, 5): 1},
-    "5_1": {(-5, -15): 1, (-4, -11): 1, (-3, -11): 1, (-2, -7): 1, (0, -5): 1, (0, -3): 1},
+    "5_1": {(0, 3): 1, (0, 5): 1, (2, 7): 1, (3, 11): 1, (4, 11): 1, (5, 15): 1},
 }
 NATIVE_F2 = {
-    "3_1": {(-3, -9): 1, (-3, -7): 1, (-2, -7): 1, (-2, -5): 1, (0, -3): 1, (0, -1): 1},
+    "3_1": {(0, 1): 1, (0, 3): 1, (2, 5): 1, (2, 7): 1, (3, 7): 1, (3, 9): 1},
     "4_1": {(-2, -5): 1, (-2, -3): 1, (-1, -3): 1, (-1, -1): 1, (0, -1): 1,
             (0, 1): 1, (1, 1): 1, (1, 3): 1, (2, 3): 1, (2, 5): 1},
-    "5_1": {(-5, -15): 1, (-5, -13): 1, (-4, -13): 1, (-4, -11): 1, (-3, -11): 1,
-            (-3, -9): 1, (-2, -9): 1, (-2, -7): 1, (0, -5): 1, (0, -3): 1},
+    "5_1": {(0, 3): 1, (0, 5): 1, (2, 7): 1, (2, 9): 1, (3, 9): 1,
+            (3, 11): 1, (4, 11): 1, (4, 13): 1, (5, 13): 1, (5, 15): 1},
 }
-NATIVE_S = {"3_1": -2, "4_1": 0, "5_1": -4}
+NATIVE_S = {"3_1": 2, "4_1": 0, "5_1": 4}
 
 KNOTJOB = {
     "3_1": {"free": "q + q^3 + t^2 q^5 + t^3 q^9", "torsion": "t^3 q^7", "s": 2},
@@ -33,8 +32,6 @@ KNOTJOB = {
             "torsion": "t^3 q^9 + t^5 q^13", "s": 4},
 }
 
-CHIRAL = ("3_1", "5_1")
-AMPHICHIRAL = "4_1"
 
 
 def test_monomial_parses_coefficient_and_signed_exponents():
@@ -59,38 +56,18 @@ def test_parse_khovanov_poly_rejects_parenthesized_groups():
         adapters._parseKhovanovPoly("q^10*t^4 + (q^6 + q^4)*t^2 + 1")
 
 
-def test_rational_khovanov_matches_native_up_to_mirror():
+def test_rational_khovanov_matches_native():
     for name, native in NATIVE_RATIONAL.items():
         free = adapters._parseKhovanovPoly(KNOTJOB[name]["free"])
-        assert adapters._mirrorKhovanov(free) == native, name
+        assert free == native, name
 
 
-def test_chiral_knots_need_the_mirror_amphichiral_does_not():
-    for name in CHIRAL:
-        free = adapters._parseKhovanovPoly(KNOTJOB[name]["free"])
-        assert free != NATIVE_RATIONAL[name], name
-    free = adapters._parseKhovanovPoly(KNOTJOB[AMPHICHIRAL]["free"])
-    assert free == NATIVE_RATIONAL[AMPHICHIRAL]
-
-
-def test_f2_via_uct_matches_native_up_to_mirror():
+def test_f2_via_uct_matches_native():
     for name, native in NATIVE_F2.items():
         free = adapters._parseKhovanovPoly(KNOTJOB[name]["free"])
         torsion = adapters._parseKhovanovPoly(KNOTJOB[name]["torsion"])
         f2 = adapters._f2FromIntegral(free, torsion)
-        assert adapters._mirrorKhovanov(f2) == native, name
-
-
-def test_verdict_pass_mirror_mismatch():
-    native = NATIVE_RATIONAL["3_1"]
-    free = adapters._parseKhovanovPoly(KNOTJOB["3_1"]["free"])
-    assert adapters._verdict(free, native, adapters._mirrorKhovanov) == "mirror"
-    assert adapters._verdict(native, native, adapters._mirrorKhovanov) == "pass"
-    assert adapters._verdict({(9, 9): 1}, native, adapters._mirrorKhovanov) == "mismatch"
-    negate = lambda v: -v
-    assert adapters._verdict(2, -2, negate) == "mirror"
-    assert adapters._verdict(0, 0, negate) == "pass"
-    assert adapters._verdict(3, -2, negate) == "mismatch"
+        assert f2 == native, name
 
 
 JAVAKH = {
@@ -100,20 +77,20 @@ JAVAKH = {
 }
 
 
-def test_javakh_rational_khovanov_matches_native_up_to_mirror():
+def test_javakh_rational_khovanov_matches_native():
     for name, native in NATIVE_RATIONAL.items():
         groups = adapters._parseKhovanovPoly(JAVAKH[name].replace('"', ""))
-        assert adapters._mirrorKhovanov(groups) == native, name
+        assert groups == native, name
 
 
 KHOHO_ROWS_5_2 = 'KHOHO_ROWS [[0, 1, 1], [0, 3, 1], [1, 3, 1], [2, 5, 1], [2, 7, 1], [3, 9, 1], [4, 9, 1], [5, 13, 1]]'
-NATIVE_RATIONAL_5_2 = {(-5, -13): 1, (-4, -9): 1, (-3, -9): 1, (-2, -7): 1, (-2, -5): 1, (-1, -3): 1, (0, -3): 1, (0, -1): 1}
+NATIVE_RATIONAL_5_2 = {(0, 1): 1, (0, 3): 1, (1, 3): 1, (2, 5): 1, (2, 7): 1, (3, 9): 1,
+    (4, 9): 1, (5, 13): 1}
 
 
-def test_khoho_rows_mirror_to_native():
+def test_khoho_rows_match_native():
     groups = adapters._parseKhohoRows("Computing Betti numbers ...\n" + KHOHO_ROWS_5_2 + "\n")
-    assert adapters._mirrorKhovanov(groups) == NATIVE_RATIONAL_5_2
-    assert groups != NATIVE_RATIONAL_5_2
+    assert groups == NATIVE_RATIONAL_5_2
 
 
 def test_khoho_rows_reject_missing_duplicate_or_nonpositive():
@@ -183,11 +160,12 @@ def test_sage_khovanov_invariant_factors_free_rank_and_even_torsion():
     assert torsion == {(1, 2): 1}
 
 
-def test_sage_rational_and_f2_khovanov_match_native_directly():
+def test_sage_rational_and_f2_khovanov_are_the_mirror():
     fields = adapters._parseSageFields(SAGE_3_1_OUTPUT)
     free, torsion = adapters._sageKhovanov(fields["KHOVANOV"])
-    assert free == NATIVE_RATIONAL["3_1"]
-    assert adapters._f2FromIntegral(free, torsion) == NATIVE_F2["3_1"]
+    assert adapters._mirrorKhovanov(free) == NATIVE_RATIONAL["3_1"]
+    f2 = adapters._f2FromIntegral(free, torsion)
+    assert adapters._mirrorKhovanov(f2) == NATIVE_F2["3_1"]
 
 
 def test_sage_jones_matches_native_after_negation():
@@ -307,21 +285,19 @@ $\rank Kh = 30$\\
 \end{document}
 """
 
-NATIVE_F2_7_4 = {
-    (-7, -17): 1, (-7, -15): 1, (-6, -15): 1, (-6, -13): 1, (-5, -13): 2, (-5, -11): 2,
-    (-4, -11): 3, (-4, -9): 3, (-3, -9): 2, (-3, -7): 2, (-2, -7): 3, (-2, -5): 3,
-    (-1, -5): 2, (-1, -3): 2, (0, -3): 1, (0, -1): 1,
-}
+NATIVE_F2_7_4 = {(0, 1): 1, (0, 3): 1, (1, 3): 2, (1, 5): 2, (2, 5): 3, (2, 7): 3, (3, 7): 2,
+    (3, 9): 2, (4, 9): 3, (4, 11): 3, (5, 11): 2, (5, 13): 2, (6, 13): 1, (6, 15): 1,
+    (7, 15): 1, (7, 17): 1}
 
 
-def test_knotkit_grid_decodes_filled_circles_to_the_mirror_of_native():
-    assert adapters._mirrorKhovanov(adapters._parseKnotkitGrid(KK_KH_3_1_Q)) == NATIVE_RATIONAL["3_1"]
+def test_knotkit_grid_decodes_filled_circles():
+    assert adapters._parseKnotkitGrid(KK_KH_3_1_Q) == NATIVE_RATIONAL["3_1"]
 
 
-def test_knotkit_grid_decodes_rank_nodes_to_the_mirror_of_native():
+def test_knotkit_grid_decodes_rank_nodes():
     groups = adapters._parseKnotkitGrid(KK_KH_7_4_Z2)
     assert max(groups.values()) == 3
-    assert adapters._mirrorKhovanov(groups) == NATIVE_F2_7_4
+    assert groups == NATIVE_F2_7_4
 
 
 def test_knotkit_grid_rejects_an_unrecognised_element():
@@ -450,8 +426,7 @@ def test_khoca_integral_section_cancels_multiplicities_per_key():
     assert section["torsion"] == {2: {(-1, -3): 1, (2, 3): 1}}
 
 
-def test_khoca_integral_torsion_gives_native_f2_without_a_degree_shift():
-    """The torsion placement claim: UCT on khoca's q-negated groups, unshifted, is native F2."""
+def test_khoca_integral_torsion_gives_native_f2():
     section = adapters._khocaIntegralSection(KHOCA_Z_4_1_UNREDUCED)
     torsion = adapters._evenTorsion(section)
     assert adapters._f2FromIntegral(section["free"], torsion) == NATIVE_F2["4_1"]
@@ -486,15 +461,10 @@ def test_javakh_integral_counts_repeated_entries_and_coefficients():
     assert integral["torsion"] == {2: {(2, 5): 2}}
 
 
-def test_javakh_f2_is_uct_on_raw_groups_then_mirror():
-    """The ordering claim: UCT first, then mirror, is native F2."""
+def test_javakh_f2_by_universal_coefficients():
     integral = adapters._parseJavakhIntegral(JAVAKH_Z_3_1)
-    torsion = adapters._evenTorsion(integral)
-    uct_then_mirror = adapters._mirrorKhovanov(adapters._f2FromIntegral(integral["free"], torsion))
-    mirror_then_uct = adapters._f2FromIntegral(adapters._mirrorKhovanov(integral["free"]),
-                                               adapters._mirrorKhovanov(torsion))
-    assert uct_then_mirror == NATIVE_F2["3_1"]
-    assert mirror_then_uct != NATIVE_F2["3_1"]
+    f2 = adapters._f2FromIntegral(integral["free"], adapters._evenTorsion(integral))
+    assert f2 == NATIVE_F2["3_1"]
 
 
 def test_javakh_integral_rejects_unparseable_or_empty_output():
@@ -540,14 +510,15 @@ def test_sage_target_script_compiles_as_python():
     compile(script, "targets.sage", "exec")
 
 
-KHTPP_3_1 = '1) h^ 0 q^-2 δ^-1 ⬮\n2) h^-3 q^-8 δ^-1 ⬮——H—>⬮\n'
-KHTPP_8_19 = '1) h^ 0 q^ -6 δ^-3 ⬮\n2) h^-3 q^-12 δ^-3 ⬮——H—>⬮\n3) h^-5 q^-16 δ^-3 ⬮——H^2—>⬮\n'
-NATIVE_F2_8_19 = {(-5, -17): 1, (-5, -15): 1, (-4, -13): 1, (-4, -11): 1, (-3, -13): 1, (-3, -11): 1, (-2, -11): 1, (-2, -9): 1, (0, -7): 1, (0, -5): 1}
+KHTPP_3_1 = '1) h^0 q^2 δ^1 ⬮\n2) h^2 q^6 δ^1 ⬮——H—>⬮\n'
+KHTPP_8_19 = '1) h^0 q^ 6 δ^3 ⬮\n2) h^2 q^10 δ^3 ⬮——H—>⬮\n3) h^4 q^12 δ^2 ⬮——H^2—>⬮\n'
+NATIVE_F2_8_19 = {(0, 5): 1, (0, 7): 1, (2, 9): 1, (2, 11): 1, (3, 11): 1, (3, 13): 1,
+                  (4, 11): 1, (4, 13): 1, (5, 15): 1, (5, 17): 1}
 
 
 def test_khtpp_morse_word_closes_a_braid_as_a_one_one_tangle():
-    assert adapters._khtppMorseWord([1, -2, 1, -2]) == "% braid closure\nl1.l2.x0.y1.x0.y1.u2.u1\n,0\n"
-    assert adapters._khtppMorseWord([1, 1, 1]) == "% braid closure\nl1.x0.x0.x0.u1\n,0\n"
+    assert adapters._khtppMorseWord([1, -2, 1, -2]) == "% braid closure\nl1.l2.y0.x1.y0.x1.u2.u1\n,0\n"
+    assert adapters._khtppMorseWord([1, 1, 1]) == "% braid closure\nl1.y0.y0.y0.u1\n,0\n"
 
 
 def test_khtpp_reduced_f2_tensored_is_native_f2_for_a_chiral_knot():

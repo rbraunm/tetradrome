@@ -9,7 +9,7 @@ if shutil.which("kk") is None:
     pytest.skip("kk (knotkit) binary not on PATH", allow_module_level=True)
 
 from tetradrome import invariants, knots
-from tetradrome.backends.knotkit_adapter import KnotkitValidator, parse_s, raw_knotkit_s
+from tetradrome.backends.knotkit_adapter import KnotkitValidator, parse_s
 
 SWEEP = ["3_1", "4_1", "5_2", "8_19", "10_124"]
 
@@ -31,20 +31,11 @@ def test_knotkit_s_matches_native(name):
     assert KnotkitValidator().known_value(knot, "rasmussen_s") == native
 
 
-@pytest.mark.parametrize("name", ["3_1", "5_2", "8_19", "10_124"])
-def test_raw_value_is_the_negation_on_chiral_knots(name):
-    knot = knots.from_name(name)
-    native = invariants.compute(knot, "rasmussen_s", validate="off").value
-    raw = parse_s(raw_knotkit_s(knot))
-    assert native != 0
-    assert raw == -native
-
-
 def test_anchor_values():
     validator = KnotkitValidator()
-    assert validator.known_value(knots.from_name("3_1"), "rasmussen_s") == -2
+    assert validator.known_value(knots.from_name("3_1"), "rasmussen_s") == 2
     assert validator.known_value(knots.from_name("4_1"), "rasmussen_s") == 0
-    assert validator.known_value(knots.from_name("10_124"), "rasmussen_s") == -8
+    assert validator.known_value(knots.from_name("10_124"), "rasmussen_s") == 8
 
 
 def test_uncovered_invariant_returns_none():
