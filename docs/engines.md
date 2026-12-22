@@ -118,6 +118,7 @@ src/tetradrome/
                           and signed Q), homology, lee.py, rasmussen.py (the cube); odd.py (the
                           odd theory, over the cube)
     floer/                grid.py, gradings.py, differential.py, generation.py, homology.py
+                          tmodified.py (the t-modified grid complex and Upsilon)
                           (HFK-hat, genus), tau.py, scheduling.py (job graphs), roster.py,
                           the compiled block kernels (*_jit.py) and prewarm.py;
                           grid_construction.py, grid_moves.py, grid_store.py

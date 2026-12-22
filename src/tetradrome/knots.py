@@ -23,7 +23,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "positivity", "turaev_genus_bound", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "positivity", "turaev_genus_bound", "upsilon", "whitehead_double",
 ]
 
 
@@ -67,6 +67,19 @@ def nakanishi_lower_bound(knot: NormalizedDiagram) -> int:
     from .invariants import seifert
 
     return seifert.nakanishi_lower_bound(seifert.seifert_matrix_from_pd(reduced(knot.pd_code)))
+
+
+def upsilon(knot: NormalizedDiagram, t) -> "Fraction":
+    """The Ozsvath-Stipsicz-Szabo Upsilon invariant at ``t`` in [0, 2], by grid homology.
+
+    Feasible for small grids only; raises for a grid too large.
+    """
+    from fractions import Fraction
+
+    from .engines.floer.grid_store import knot_grid
+    from .engines.floer.tmodified import upsilon_at
+
+    return upsilon_at(knot_grid(knot.pd_code).grid, Fraction(t))
 
 
 def lee_homology(knot: NormalizedDiagram) -> dict:

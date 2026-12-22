@@ -162,6 +162,7 @@ class InvariantResult:
 | `signature_function` | tuple of `SignatureBreak`: every root e^(iθ) of the Alexander polynomial with 0 < θ < π, θ/π to ten places, the value before, at and after it, the form's nullity there, and the root exactly (a factor in 2 cos θ and an isolating interval) |
 | `torsion_numbers` | `{sheets: orders}` for the cyclic branched covers of 2 to 9 sheets: the orders of H₁'s summands, each dividing the next, 0 for an infinite one |
 | `jones_polynomial` | `(low_exponent, coefficients)` in *t*, ascending |
+| `upsilon` | `Upsilon(t)` as a `Fraction`, for t in [0,2] (grid homology, small grids) |
 | `homfly_polynomial` | `{(v exponent, z exponent): coefficient}` |
 | `kauffman_polynomial` | `{(a exponent, z exponent): coefficient}` |
 | `q_polynomial` | `(low_exponent, coefficients)` in *x*, ascending |
