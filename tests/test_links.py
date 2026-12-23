@@ -155,3 +155,28 @@ def test_a_knot_only_invariant_refuses_a_link():
     for invariant in ("rasmussen_s", "ozsvath_szabo_tau"):
         with pytest.raises(TetradromeError):
             compute(hopf, invariant, validate="off")
+
+
+@pytest.mark.parametrize("name", ["khoca", "javakh", "khoho"])
+def test_convention_mismatched_oracles_decline_link_khovanov(name):
+    # these oracles orient a link's Khovanov homology unlike the native convention, so they return
+    # None for a link rather than a shifted value that would raise a false strict-mode disagreement
+    from tetradrome.backends import registry
+    validator = registry.validator_named(name)
+    if not validator.is_available():
+        pytest.skip(f"{name} is not installed on this host")
+    hopf = knots.link_from_braid([1, 1])
+    assert validator.known_value(hopf, "khovanov_homology") is None
+
+
+@pytest.mark.parametrize("name", ["ykh", "knotjob", "sage"])
+def test_matching_oracles_validate_link_khovanov(name):
+    # these agree with the native link Khovanov convention, so they validate a link
+    from tetradrome.backends import registry
+    from tetradrome.invariants import compute
+    validator = registry.validator_named(name)
+    if not validator.is_available():
+        pytest.skip(f"{name} is not installed on this host")
+    hopf = knots.link_from_braid([1, 1])
+    native = compute(hopf, "khovanov_homology", validate="off").value
+    assert validator.known_value(hopf, "khovanov_homology") == native
