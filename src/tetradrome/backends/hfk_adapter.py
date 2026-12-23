@@ -41,6 +41,9 @@ class HFKValidator:
         """kfh's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
+        from ..diagrams.links import component_count
+        if component_count(knot.pd_code) > 1:
+            return None   # knot_floer_homology computes only knot projections, not links
         out = raw_hfk(knot)
         if invariant == "knot_floer_homology":
             # kfh keys ranks (Alexander, Maslov).

@@ -311,6 +311,9 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if (engine == "auto" and chosen == "scan" and invariant in _LINK_CAPABLE_CUBE
             and component_count(knot.pd_code) > 1):
         chosen = "cube"   # the scan engine orients one component; a link goes through the cube
+    if (engine == "auto" and invariant == "knot_floer_homology"
+            and component_count(knot.pd_code) > 1):
+        chosen = "grid"   # the bordered engine is knot-only; a link's HFK-hat comes from the grid
     diagram_input = "braid_word" if knot.source_notation == "braid_word" else "pd_code"
 
     calculation, method, read = _ENGINES[invariant][chosen]
