@@ -123,3 +123,25 @@ def test_the_seifert_surface_of_a_link_has_nonnegative_genus(row):
     doubled = len(diagram) - oriented.seifert_circles + links.component_count(diagram)
     assert doubled >= 0 and doubled % 2 == 0
     assert len(oriented.faces) == len(diagram) + 2
+
+
+def test_khovanov_homology_of_the_hopf_link_is_computed_through_the_cube():
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    khovanov = compute(hopf, "khovanov_homology", validate="off")
+    # the positive Hopf link's unreduced Khovanov homology: four generators, one per bidegree
+    assert khovanov.value == {(0, 0): 1, (0, 2): 1, (2, 4): 1, (2, 6): 1}
+    assert khovanov.provenance.engine_choice == "automatic"   # auto routed the link to the cube
+    rational = compute(hopf, "rational_khovanov_homology", validate="off")
+    assert sum(rational.value.values()) == 4
+
+
+def test_a_knot_only_invariant_refuses_a_link():
+    from tetradrome.errors import TetradromeError
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    # the Rasmussen s and tau are knot invariants; the Jones representation here is integer-power
+    # (knots only). Each refuses a link rather than return a meaningless value.
+    for invariant in ("rasmussen_s", "ozsvath_szabo_tau", "jones_polynomial"):
+        with pytest.raises(TetradromeError):
+            compute(hopf, invariant, validate="off")
