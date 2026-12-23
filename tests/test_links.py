@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
 import re
 
 import pytest
@@ -222,6 +223,104 @@ def test_reduced_khovanov_of_a_link_computes_through_the_cube():
         assert result.provenance.engine_choice == "automatic"
     integral = compute(hopf, "reduced_integral_khovanov_homology", validate="off")
     assert integral.value == {(0, 1): (1, ()), (2, 5): (1, ())}
+
+
+def _parse_multivariable(text: str, components: int) -> dict:
+    """LinkInfo's multivariable Alexander string (variables t1..tn) as {exponent-tuple: coeff}."""
+    text = text.replace(" ", "")
+    out: dict = {}
+    for term in re.split(r"(?<!\^)(?=[+-])", text):
+        if not term:
+            continue
+        head = re.match(r"[+-]?\d*", term)
+        coefficient = 1 if head.group(0) in ("", "+") else (
+            -1 if head.group(0) == "-" else int(head.group(0)))
+        exponents = [0] * components
+        for variable, power in re.findall(r"t(\d+)(?:\^(-?\d+))?", term[head.end():].lstrip("*")):
+            exponents[int(variable) - 1] += int(power) if power else 1
+        out[tuple(exponents)] = out.get(tuple(exponents), 0) + coefficient
+    return {e: c for e, c in out.items() if c}
+
+
+def _canonical_up_to_a_unit(poly: dict) -> frozenset:
+    """A representative modulo multiplication by a unit +-t1^a1...tn^an: shifted to start at 0 in
+    each variable, with a positive leading coefficient."""
+    if not poly:
+        return frozenset()
+    variables = len(next(iter(poly)))
+    low = tuple(min(m[i] for m in poly) for i in range(variables))
+    shifted = {tuple(e - l for e, l in zip(m, low)): c for m, c in poly.items()}
+    if shifted[max(shifted)] < 0:
+        shifted = {m: -c for m, c in shifted.items()}
+    return frozenset(shifted.items())
+
+
+def _alexander_forms(poly: dict) -> set:
+    """Every canonical form of the multivariable Alexander polynomial under the conventions that
+    leave the link's type unchanged: the variables may be permuted (LinkInfo numbers the components
+    its own way) and each may be inverted (a component's orientation is a choice, which sends its
+    variable to its inverse up to a unit)."""
+    if not poly:
+        return {frozenset()}
+    variables = len(next(iter(poly)))
+    forms = set()
+    for permutation in itertools.permutations(range(variables)):
+        for signs in itertools.product((1, -1), repeat=variables):
+            forms.add(_canonical_up_to_a_unit(
+                {tuple(signs[i] * m[permutation[i]] for i in range(variables)): c
+                 for m, c in poly.items()}))
+    return forms
+
+
+def _multivariable_agrees(diagram, linkinfo_text: str) -> bool:
+    components = links.component_count(diagram)
+    ours = _canonical_up_to_a_unit(knots.multivariable_alexander(knots.from_pd(diagram)))
+    return ours in _alexander_forms(_parse_multivariable(linkinfo_text, components))
+
+
+MULTIVARIABLE_SAMPLE = [r for r in SAMPLE if r.get("multivariable_alexander")]
+
+
+@pytest.mark.parametrize("row", MULTIVARIABLE_SAMPLE, ids=[r["name"] for r in MULTIVARIABLE_SAMPLE])
+def test_the_multivariable_alexander_polynomial_matches_linkinfo(row):
+    assert _multivariable_agrees(_pd(row["pd_notation_vector"]), row["multivariable_alexander"])
+
+
+def test_the_whole_table_agrees_on_the_multivariable_alexander_polynomial():
+    """Every proper link LinkInfo tabulates: our Fox-calculus multivariable Alexander polynomial
+    equals the tabulated one, up to the unit, component numbering and per-component orientation that
+    the polynomial is only defined against."""
+    checked = 0
+    for row in ROWS:
+        if not row.get("multivariable_alexander"):
+            continue
+        try:
+            diagram = _pd(row["pd_notation_vector"])
+        except ValueError:
+            continue
+        checked += 1
+        assert _multivariable_agrees(diagram, row["multivariable_alexander"]), row["name"]
+    assert checked > 4000
+
+
+def test_a_two_variable_alexander_polynomial_of_a_small_link_is_the_tabulated_one():
+    # L5a1{0}'s polynomial (the Whitehead link) is 1 - t1 - t2 + t1*t2, and our orientation and
+    # component numbering already agree with LinkInfo's, so it matches with no transform.
+    l5a1 = _pd(next(r for r in ROWS if r["name"] == "L5a1{0}")["pd_notation_vector"])
+    assert _canonical_up_to_a_unit(knots.multivariable_alexander(knots.from_pd(l5a1))) == \
+        _canonical_up_to_a_unit(_parse_multivariable("1-t1-t2 +t1*t2", 2))
+
+
+def test_the_orientation_convention_genuinely_moves_the_two_variable_polynomial():
+    # L4a1{0} (the (2,4) torus link) is -t1 - t2 in LinkInfo, but the orientation our diagram gives
+    # its second component is the opposite one, which inverts that variable: our t1 + t1*t2 equals
+    # the tabulated -t1 - t2 only after sending t2 to 1/t2. So the orientation group is needed, not
+    # decoration -- the direct comparison fails and the group comparison passes.
+    l4a1 = _pd(next(r for r in ROWS if r["name"] == "L4a1{0}")["pd_notation_vector"])
+    ours = _canonical_up_to_a_unit(knots.multivariable_alexander(knots.from_pd(l4a1)))
+    tabulated = _parse_multivariable("-t1-t2", 2)
+    assert ours != _canonical_up_to_a_unit(tabulated)
+    assert ours in _alexander_forms(tabulated)
 
 
 def _laurent_mul(a, b):
