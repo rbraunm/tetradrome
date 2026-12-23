@@ -178,7 +178,7 @@ ENGINES = ("auto", *dict.fromkeys(engine for engines in _ENGINES.values() for en
 # Invariants whose cube engine computes the genuine link invariant, so a link routes to it when
 # auto would otherwise pick the knot-only scan engine. Knot-only invariants (rasmussen_s and the
 # Floer family) are absent: on a link they refuse rather than return a meaningless value.
-_LINK_CAPABLE_CUBE = {"khovanov_homology", "rational_khovanov_homology"}
+_LINK_CAPABLE_CUBE = {"khovanov_homology", "rational_khovanov_homology", "jones_polynomial"}
 
 # What a pre-warmed worker holds before the calculation, as measured.
 _WORKER_BASE_BYTES = 26 * 2**20

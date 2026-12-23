@@ -4,6 +4,8 @@
 """The Jones polynomial, from the Kauffman bracket."""
 from __future__ import annotations
 
+from fractions import Fraction
+
 from ..diagrams import OrientedDiagram
 from ..diagrams.model import PDCode
 from ..engines import cube, skein
@@ -83,25 +85,30 @@ def _from_bracket(bracket: _ALaurent, w: int) -> tuple[int, tuple[int, ...]]:
         e = a_exp - 3 * w
         f[e] = f.get(e, 0) + sign * coeff
 
-    # A = t^(-1/4). For a knot every exponent is a multiple of 4.
-    by_t: dict[int, int] = {}
+    # A = t^(-1/4). A knot's exponents are multiples of 4 (integer powers of t); an even-component
+    # link's are even but not all multiples of 4 (half-integer powers). An odd one is neither.
+    by_t: dict[Fraction, int] = {}
     for a_exp, coeff in f.items():
-        if a_exp % 4 != 0:
+        if a_exp % 2 != 0:
             raise ArithmeticError(
-                f"Jones exponent {a_exp} is not a multiple of 4 (input is not a knot?)."
+                f"Jones exponent {a_exp} is odd; the input is neither a knot nor a link."
             )
-        t_exp = -a_exp // 4
+        t_exp = Fraction(-a_exp, 4)
         by_t[t_exp] = by_t.get(t_exp, 0) + coeff
 
     by_t = {e: c for e, c in by_t.items() if c}
     if not by_t:
         raise RuntimeError(
             "Jones polynomial came out identically zero, which is impossible for a "
-            "knot -- this indicates a bug in the Kauffman bracket or the substitution."
+            "knot or link -- this indicates a bug in the Kauffman bracket or the substitution."
         )
-    low = min(by_t)
-    high = max(by_t)
-    return canonical_laurent(low, [by_t.get(e, 0) for e in range(low, high + 1)])
+    low, high = min(by_t), max(by_t)
+    span = high - low   # the powers of t step by one, so this is a nonnegative integer
+    if span.denominator != 1:
+        raise RuntimeError(f"Jones terms are not spaced by whole powers of t (span {span}).")
+    coeffs = [by_t.get(low + i, 0) for i in range(int(span) + 1)]
+    # Integer powers (a knot) report an int exponent; half-integer powers (a link) a Fraction.
+    return canonical_laurent(int(low) if low.denominator == 1 else low, coeffs)
 
 
 def jones_by_scan(morse) -> tuple[int, tuple[int, ...]]:
@@ -112,13 +119,18 @@ def jones_by_scan(morse) -> tuple[int, tuple[int, ...]]:
 
 
 def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
-    """Jones polynomial of the knot given by `pd`, over the resolution cube.
+    """Jones polynomial of the knot or link given by `pd`, over the resolution cube.
 
-    A multi-component link's Jones polynomial has half-integer powers of t, which this integer-power
-    representation does not carry; _from_bracket raises for one.
+    An even-component link's Jones polynomial has half-integer powers of t, reported with a
+    ``Fraction`` lowest exponent; a knot's and an odd-component link's stay integer powers.
     """
     # The unknot's PD is empty, which the cube cannot express.
     if not pd:
         return (0, (1,))
 
-    return _from_bracket(kauffman_bracket(pd), OrientedDiagram.from_pd(pd).writhe)
+    # A link's PD does not meet the knot labelling convention, so it is oriented by its components.
+    try:
+        writhe = OrientedDiagram.from_pd(pd).writhe
+    except ValueError:
+        writhe = OrientedDiagram.from_link(pd).writhe
+    return _from_bracket(kauffman_bracket(pd), writhe)
