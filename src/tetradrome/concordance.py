@@ -242,3 +242,77 @@ def _algebraic_order(shown, signature, signature_breaks, alexander, determinant)
     raise TetradromeError(
         f"{shown}: the algebraic concordance order is 2 or 4; telling them apart needs a p-adic "
         f"Witt computation at {sorted(order_four_primes)}, which is not implemented.")
+
+
+@dataclass(frozen=True)
+class ConcordanceOrder:
+    """A lower bound on a knot's order in the concordance group, from its algebraic order.
+
+    Both the smooth and the topological concordance groups map onto Levine's algebraic concordance
+    group, so the order of a knot is a multiple of its algebraic concordance order and infinite
+    whenever that is. ``at_least`` is that lower bound (an int, or ``math.inf``); ``infinite`` marks
+    the order settled as infinite. A finite algebraic order never pins the concordance order down --
+    a knot with finite algebraic order can still have infinite concordance order.
+    """
+
+    knot: str
+    category: str  # "smooth" | "topological"
+    at_least: Any  # an int, or math.inf
+    infinite: bool
+    source: str
+    tabulated: Any  # KnotInfo's value: an int, math.inf, (lo, hi), or None -- shown, never a value
+
+
+def _tabulated_order(knot: NormalizedDiagram, column: str):
+    if knot.identity is None:
+        return None
+    raw = str(knotinfo_backend.lookup(knot.identity).get(column) or "").strip()
+    if not raw:
+        return None
+    if raw == "infty":
+        return math.inf
+    if raw.startswith("["):
+        low, high = (part.strip() for part in raw.strip("[]").split(","))
+        point = lambda text: math.inf if text == "infty" else int(text)
+        return (point(low), point(high))
+    return int(raw)
+
+
+def _check_order(shown: str, category: str, at_least, infinite: bool, tabulated) -> None:
+    """Fail loud when the algebraic lower bound contradicts KnotInfo's concordance order."""
+    if tabulated is None:
+        return
+    upper = tabulated[1] if isinstance(tabulated, tuple) else tabulated
+    if infinite:
+        if upper != math.inf:
+            raise TetradromeError(f"{shown}: the {category} concordance order is infinite by the "
+                                  f"algebraic order but {tabulated} in KnotInfo.")
+        return
+    if at_least > upper:
+        raise TetradromeError(f"{shown}: the {category} concordance order is at least {at_least} by "
+                              f"the algebraic order but at most {upper} in KnotInfo.")
+    if not isinstance(tabulated, tuple) and upper != math.inf and upper % at_least != 0:
+        raise TetradromeError(f"{shown}: the {category} concordance order is a multiple of "
+                              f"{at_least} by the algebraic order but KnotInfo lists {upper}.")
+
+
+def concordance_order(knot: NormalizedDiagram, category: str = "smooth",
+                      validate: str = "strict") -> ConcordanceOrder:
+    """A lower bound on the knot's order in the smooth or topological concordance group.
+
+    From the algebraic concordance order (Levine): the concordance order is a multiple of it, hence
+    at least it, and infinite whenever it is. Reports the bound, its source, and KnotInfo's
+    tabulated order side by side; never returns a bound as the order.
+    """
+    if category not in ("smooth", "topological"):
+        raise ValueError(f"category must be 'smooth' or 'topological', not {category!r}")
+    try:
+        algebraic = algebraic_concordance_order(knot, validate)
+    except TetradromeError:
+        algebraic = 2  # the one unsettled case is algebraic order 2 or 4, so the order is >= 2
+    infinite = algebraic == math.inf
+    tabulated = _tabulated_order(knot, f"{category}_concordance_order")
+    _check_order(knot.shown_as, category, algebraic, infinite, tabulated)
+    source = ("the concordance order is a multiple of the algebraic concordance order (Levine), "
+              "hence at least it and infinite whenever it is")
+    return ConcordanceOrder(knot.shown_as, category, algebraic, infinite, source, tabulated)

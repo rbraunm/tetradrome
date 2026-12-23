@@ -212,3 +212,48 @@ def test_algebraic_order_logic_by_branch():
     assert _algebraic_order("x", 0, [], [2, -5, 2], 9) == 1           # no symmetric odd factor
     assert _algebraic_order("x", 0, [], [1, -3, 1], 5) == 2           # symmetric odd, det 5
     assert _algebraic_order("x", 0, [], [1, -1, 1], 3) == 4           # symmetric odd, det 3 (3 mod 4)
+
+
+from tetradrome.concordance import ConcordanceOrder, concordance_order
+
+_CONCORDANCE_ORDER_NAMES = [n for n in (row["name"] for row in ki.rows()[1:2977:150])
+                            if _knotinfo_order(n) is not None]
+
+
+def test_concordance_order_is_the_algebraic_order_as_a_lower_bound():
+    smooth = lambda name: concordance_order(knots.from_name(name), "smooth", validate="off")
+    assert smooth("3_1").infinite and smooth("3_1").at_least == math.inf
+    assert smooth("4_1").at_least == 2 and not smooth("4_1").infinite
+    assert smooth("6_1").at_least == 1 and not smooth("6_1").infinite
+    assert smooth("7_7").at_least == 4 and not smooth("7_7").infinite
+
+
+def test_concordance_order_falls_back_to_two_for_the_unsettled_algebraic_case():
+    order = concordance_order(knots.from_name("10_10"), validate="off")
+    assert order.at_least == 2 and not order.infinite
+
+
+def test_concordance_order_covers_both_categories():
+    for category in ("smooth", "topological"):
+        order = concordance_order(knots.from_name("4_1"), category, validate="off")
+        assert isinstance(order, ConcordanceOrder)
+        assert order.category == category and order.at_least == 2
+
+
+def test_concordance_order_rejects_an_unknown_category():
+    with pytest.raises(ValueError):
+        concordance_order(knots.from_name("3_1"), "exotic", validate="off")
+
+
+@pytest.mark.parametrize("name", _CONCORDANCE_ORDER_NAMES)
+def test_concordance_order_never_exceeds_knotinfos_order(name):
+    """The algebraic lower bound must not contradict KnotInfo's tabulated concordance order."""
+    order = concordance_order(knots.from_name(name), "smooth", validate="off")
+    tabulated = order.tabulated
+    if tabulated is None:
+        return
+    upper = tabulated[1] if isinstance(tabulated, tuple) else tabulated
+    if order.infinite:
+        assert upper == math.inf
+    else:
+        assert order.at_least <= upper
