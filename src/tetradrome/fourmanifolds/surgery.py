@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""d-invariants of surgeries on a knot (Ozsvath-Szabo; Ni-Wu for all positive surgeries).
+"""d-invariants of surgeries on a knot (Ozsvath-Szabo; Ni-Wu for all nonzero integer surgeries).
 
 The correction terms of positive integer N-surgery are
 ``d(S^3_N(K), i) = d(L(N, 1), i) - 2 V_{min(|i|, N - |i|)}`` where the V_i are the knot's local
@@ -91,16 +91,24 @@ def nu_plus(v: list) -> int:
 
 
 def surgery_d_invariants(knot, n: int) -> dict:
-    """``{i: d(S^3_n(K), i)}`` for every positive integer surgery ``n`` (Ni-Wu).
+    """``{i: d(S^3_n(K), i)}`` for every nonzero integer surgery ``n``.
 
-    ``d(S^3_n(K), i) = d(L(n, 1), i) - 2 max(V_i, V_{n-i})``; the V_i are non-increasing, so this is
-    ``lens_space_d(n, i) - 2 V_{min(i, n-i)}`` -- the expression the Ozsvath-Szabo large-surgery
-    theorem gives for ``n >= 2g - 1``, which Ni-Wu extends to all positive integer surgeries. The
-    V_i are certified from the bordered knot Floer complex; it raises for a knot whose V_i the UV=0
-    complex cannot determine.
+    For ``n > 0``: Ni-Wu's ``d(S^3_n(K), i) = d(L(n, 1), i) - 2 max(V_i, V_{n-i})``; the V_i are
+    non-increasing, so this is ``lens_space_d(n, i) - 2 V_{min(i, n-i)}`` -- the expression the
+    Ozsvath-Szabo large-surgery theorem gives for ``n >= 2g - 1``, extended by Ni-Wu to all positive
+    surgeries. For ``n < 0``: ``S^3_n(K) = -S^3_{-n}(mirror K)`` and d-invariants negate under
+    orientation reversal, so ``d(S^3_n(K), i) = -d(S^3_{-n}(mirror K), i)``. 0-surgery is not a
+    rational homology sphere and is refused. The V_i are certified from the bordered knot Floer
+    complex; it raises for a knot whose V_i the UV=0 complex cannot determine.
     """
-    if n <= 0:
-        raise TetradromeError(f"n = {n} is not a positive integer surgery.")
+    if n == 0:
+        raise TetradromeError("0-surgery is not a rational homology sphere; its correction terms "
+                              "are not defined. Give a nonzero integer surgery.")
+    if n < 0:
+        from ..diagrams import constructions, from_pd
+
+        mirror = from_pd(constructions.mirror(knot.pd_code))
+        return {i: -value for i, value in surgery_d_invariants(mirror, -n).items()}
     v = local_h_invariants(knot)
 
     def value_at(i: int) -> int:

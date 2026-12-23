@@ -134,6 +134,15 @@ def test_surgery_d_invariants_agree_with_large_surgery_in_range():
         trefoil, 7, validate="off")
 
 
-def test_surgery_d_invariants_refuse_a_nonpositive_surgery():
-    with pytest.raises(TetradromeError, match="positive integer surgery"):
+def test_surgery_d_invariants_refuse_zero_surgery():
+    with pytest.raises(TetradromeError, match="0-surgery is not a rational homology sphere"):
         surgery.surgery_d_invariants(knots.from_name("3_1"), 0)
+
+
+def test_negative_surgery_negates_the_mirror_s_positive_surgery():
+    # S^3_{-n}(K) = -S^3_n(mirror K), and d negates under orientation reversal (checked vs yui-hfk)
+    trefoil = knots.from_name("3_1")
+    negative = surgery.surgery_d_invariants(trefoil, -7)
+    mirror_positive = surgery.surgery_d_invariants(knots.mirror(trefoil), 7)
+    assert negative == {i: -value for i, value in mirror_positive.items()}
+    assert set(negative) == set(range(7))

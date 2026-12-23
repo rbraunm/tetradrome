@@ -63,3 +63,13 @@ def test_small_surgery_d_invariants_match_yui_hfk(name, slope):
     grid = knot_grid(knot.pd_code).grid
     oracle = yui_hfk_adapter.d_invariants(grid, slope)
     assert {i: Fraction(v) for i, v in native.items()} == oracle
+
+
+@pytest.mark.parametrize("name,slope", [("3_1", -7), ("5_1", -9), ("8_19", -5)])
+def test_negative_surgery_d_invariants_match_yui_hfk(name, slope):
+    from tetradrome.fourmanifolds.surgery import surgery_d_invariants
+    knot = knots.from_name(name)
+    native = surgery_d_invariants(knot, slope)
+    grid = knot_grid(knot.pd_code).grid
+    oracle = yui_hfk_adapter.d_invariants(grid, slope)
+    assert {i: Fraction(v) for i, v in native.items()} == oracle
