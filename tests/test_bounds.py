@@ -203,3 +203,17 @@ def test_the_nakanishi_index_bounds_the_unknotting_number_of_a_zero_signature_kn
     assert found.least >= 2
     assert any("Nakanishi" in bound.theorem for bound in found.below)
     assert found.least <= found.tabulated
+
+
+@pytest.mark.parametrize("name,crossing_found", [
+    ("3_1", True), ("4_1", True), ("6_1", True), ("7_2", True),   # unknotting number one
+    ("5_1", False), ("7_1", False), ("8_19", False)])             # unknotting number two or more
+def test_unknotting_one_certificate_is_sound_and_one_sided(name, crossing_found):
+    certificate = bounds.unknotting_one_certificate(knots.from_name(name), validate="off")
+    assert certificate.certified == crossing_found
+    if crossing_found:
+        # a crossing of the reduced diagram was found whose change is the unknot
+        assert certificate.crossing is not None
+    else:
+        # no false certification: a knot of unknotting number >= 1 has no unknotting crossing here
+        assert certificate.crossing is None
