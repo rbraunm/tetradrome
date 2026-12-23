@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from .hfk_adapter import HFKValidator
 from .javakh_adapter import JavaKhValidator
 from .khoca_adapter import KhocaValidator
+from .khoho_adapter import KhoHoValidator
 from .knotjob_adapter import KnotJobValidator
 from .knotkit_adapter import KnotkitValidator
 from .regina_adapter import ReginaValidator
@@ -79,14 +80,14 @@ def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any
 
 _WIRED: tuple[Validator, ...] = (
     HFKValidator(), ReginaValidator(), KnotJobValidator(), SageValidator(), KhocaValidator(),
-    KnotkitValidator(), JavaKhValidator(), YuiHfkValidator(),
+    KnotkitValidator(), JavaKhValidator(), YuiHfkValidator(), KhoHoValidator(),
 )
 
 # Oracles known to compute an invariant and left out of strict, which runs every wired one. Delete an
 # entry when its oracle is wired.
 _UNWIRED: dict[str, tuple[str, ...]] = {
     "khovanov_homology": ("knotkit", "khtpp"),
-    "rational_khovanov_homology": ("khoho", "knotkit"),
+    "rational_khovanov_homology": ("knotkit",),
     "khovanov_width": ("khoca",),
     "reduced_khovanov_homology": ("knotkit", "khtpp"),
     "reduced_rational_khovanov_homology": ("knotkit",),

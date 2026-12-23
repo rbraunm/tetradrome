@@ -183,7 +183,7 @@ def test_unwired_map_is_exactly_the_known_remaining_oracles():
     """Exact pin on the unwired map."""
     assert registry._UNWIRED == {
         "khovanov_homology": ("knotkit", "khtpp"),
-        "rational_khovanov_homology": ("khoho", "knotkit"),
+        "rational_khovanov_homology": ("knotkit",),
         "khovanov_width": ("khoca",),
         "reduced_khovanov_homology": ("knotkit", "khtpp"),
         "reduced_rational_khovanov_homology": ("knotkit",),
