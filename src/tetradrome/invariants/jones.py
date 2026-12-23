@@ -112,9 +112,14 @@ def jones_by_scan(morse) -> tuple[int, tuple[int, ...]]:
 
 
 def jones_polynomial(pd: PDCode) -> tuple[int, tuple[int, ...]]:
-    """Jones polynomial of the knot given by `pd`, over the resolution cube."""
+    """Jones polynomial of the knot or link given by `pd`, over the resolution cube."""
     # The unknot's PD is empty, which the cube cannot express.
     if not pd:
         return (0, (1,))
 
-    return _from_bracket(kauffman_bracket(pd), OrientedDiagram.from_pd(pd).writhe)
+    # A link's PD does not meet the knot labelling convention, so it is oriented by its components.
+    try:
+        writhe = OrientedDiagram.from_pd(pd).writhe
+    except ValueError:
+        writhe = OrientedDiagram.from_link(pd).writhe
+    return _from_bracket(kauffman_bracket(pd), writhe)
