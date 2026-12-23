@@ -200,3 +200,25 @@ def test_integral_khovanov_cube_agrees_with_the_scan_engine_on_knots(name):
     scan = compute(knot, "integral_khovanov_homology", validate="off", engine="scan").value
     cube = compute(knot, "integral_khovanov_homology", validate="off", engine="cube").value
     assert scan == cube
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "8_19", "6_2"])
+@pytest.mark.parametrize("family", ["reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+                                    "reduced_integral_khovanov_homology"])
+def test_reduced_khovanov_cube_agrees_with_the_scan_engine_on_knots(name, family):
+    from tetradrome.invariants import compute
+    knot = knots.from_name(name)
+    scan = compute(knot, family, validate="off", engine="scan").value
+    cube = compute(knot, family, validate="off", engine="cube").value
+    assert scan == cube
+
+
+def test_reduced_khovanov_of_a_link_computes_through_the_cube():
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    for family in ("reduced_khovanov_homology", "reduced_rational_khovanov_homology"):
+        result = compute(hopf, family, validate="off")
+        assert result.value == {(0, 1): 1, (2, 5): 1}   # matches ykh's reduced Khovanov of the Hopf link
+        assert result.provenance.engine_choice == "automatic"
+    integral = compute(hopf, "reduced_integral_khovanov_homology", validate="off")
+    assert integral.value == {(0, 1): (1, ()), (2, 5): (1, ())}
