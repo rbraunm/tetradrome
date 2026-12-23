@@ -15,6 +15,7 @@ from .diagrams import NormalizedDiagram
 from .diagrams.braiding import braid_from_pd
 from .diagrams.oriented import OrientedDiagram
 from .diagrams.reduction import reduced
+from .engines.cube import resolve
 from .errors import TetradromeError
 
 
@@ -93,3 +94,32 @@ def quasipositive(knot: NormalizedDiagram) -> Certificate:
         "a strongly quasipositive knot is quasipositive" if certified
         else "not certified strongly quasipositive, so not certified quasipositive here",
         "quasipositive")
+
+
+def _has_a_state_loop(diagram, bit: int) -> bool:
+    """Whether a crossing joins a state circle to itself in the all-``bit`` Kauffman smoothing."""
+    where = {arc: index
+             for index, circle in enumerate(resolve(diagram, (bit,) * len(diagram)))
+             for arc in circle}
+    # A-smoothing joins arcs 0-1 and 2-3, so a crossing loops when arcs 0 and 2 share a circle;
+    # B-smoothing joins 1-2 and 3-0, so when arcs 1 and 3 share one.
+    first, second = (0, 2) if bit == 0 else (1, 3)
+    return any(where[crossing[first]] == where[crossing[second]] for crossing in diagram)
+
+
+def adequate(knot: NormalizedDiagram) -> Certificate:
+    """Whether this diagram is adequate (A- and B-adequate), which certifies an adequate knot.
+
+    A diagram is adequate when no crossing joins a state circle to itself in either the all-A or the
+    all-B smoothing; an adequate diagram is one a knot is adequate by.
+    """
+    diagram = reduced(knot.pd_code)
+    certified = (bool(diagram) and not _has_a_state_loop(diagram, 0)
+                 and not _has_a_state_loop(diagram, 1))
+    return _certificate(
+        knot, "adequate", certified,
+        "no crossing joins a state circle to itself in the all-A or all-B smoothing of this diagram"
+        if certified
+        else "a crossing joins a state circle to itself in this diagram, so it is not certified "
+             "adequate",
+        "adequate")

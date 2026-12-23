@@ -13,9 +13,18 @@ def test_a_positivity_certificate_never_contradicts_knotinfo(name):
     """Certifying a property KnotInfo denies raises; this sweep asserts it never does."""
     knot = knots.from_name(name)
     for certificate in (predicates.positive(knot), predicates.positive_braid(knot),
-                        predicates.strongly_quasipositive(knot), predicates.quasipositive(knot)):
+                        predicates.strongly_quasipositive(knot), predicates.quasipositive(knot),
+                        predicates.adequate(knot)):
         if certificate.certified:
             assert certificate.tabulated is True
+
+
+def test_adequate_certifies_alternating_knots_and_not_a_torus_knot():
+    for name in ("3_1", "4_1", "6_1", "7_4"):
+        certificate = predicates.adequate(knots.from_name(name))
+        assert certificate.certified and certificate.tabulated is True
+    torus = predicates.adequate(knots.from_name("8_19"))
+    assert not torus.certified and torus.tabulated is False
 
 
 def test_positivity_implies_strong_quasipositivity_and_quasipositivity():
