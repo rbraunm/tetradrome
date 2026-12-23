@@ -35,6 +35,7 @@ KHTPP_REPO="https://github.com/cbz20/khtpp.git"
 KHOHO_REPO="https://github.com/AShumakovitch/KhoHo.git"
 KNOTKIT_REPO="https://github.com/cseed/knotkit.git"
 YUIHFK_REPO="https://github.com/taketo1024/yui-hfk.git"
+YUI_REPO="https://github.com/taketo1024/yui.git"
 
 # Right-handed trefoil.
 TREFOIL_PD='PD[X[1,4,2,5],X[3,6,4,1],X[5,2,6,3]]'
@@ -54,9 +55,10 @@ STATUS_KHTPP="not attempted";   VERSION_KHTPP="-"
 STATUS_KNOTKIT="not attempted"; VERSION_KNOTKIT="-"
 STATUS_KHOHO="not attempted";   VERSION_KHOHO="-"
 STATUS_YUIHFK="not attempted";  VERSION_YUIHFK="-"
+STATUS_YKH="not attempted";     VERSION_YKH="-"
 STATUS_SAGE="not attempted";    VERSION_SAGE="-"
 
-ACT_PIP=0; ACT_KNOTJOB=0; ACT_JAVAKH=0; ACT_KHTPP=0; ACT_KNOTKIT=0; ACT_KHOHO=0; ACT_YUIHFK=0
+ACT_PIP=0; ACT_KNOTJOB=0; ACT_JAVAKH=0; ACT_KHTPP=0; ACT_KNOTKIT=0; ACT_KHOHO=0; ACT_YUIHFK=0; ACT_YKH=0
 ACTED=0                    # any oracle installed/built/updated this run (drives the closing verdict)
 
 log() { printf '\n== %s\n' "$*"; }
@@ -619,6 +621,47 @@ smoke_yuihfk() {
   STATUS_YUIHFK="built + smoke PASS"
 }
 
+install_ykh() {
+  log "ykh (yui: Khovanov homology over Q and F2, reduced and unreduced)"
+  local dir="${ORACLE_HOME}/yui"
+  ${SUDO} mkdir -p "${ORACLE_HOME}"
+  clone_or_pull "${YUI_REPO}" "${dir}"             # sets SRC_CHANGED
+  if [ "${SRC_CHANGED}" = "0" ] && [ "${RUST_CHANGED}" = "0" ]      && [ -x "${dir}/target/release/ykh" ] && [ -x "${BIN_DIR}/ykh" ]; then
+    STATUS_YKH="up to date"
+    info "up to date; skipping build"
+  else
+    quiet_build "ykh build"       '( cd "${dir}" && ${SUDO} env RUSTUP_HOME="${RUSTUP_HOME}" CARGO_HOME="${CARGO_HOME}" "${CARGO}" build --release -p ykh )'
+    [ -x "${dir}/target/release/ykh" ] || die "ykh build produced no ykh binary."
+    ${SUDO} tee "${BIN_DIR}/ykh" >/dev/null <<EOF
+#!/usr/bin/env bash
+exec "${dir}/target/release/ykh" "\$@"
+EOF
+    ${SUDO} chmod +x "${BIN_DIR}/ykh"
+    command -v ykh >/dev/null || die "ykh wrapper not on PATH (${BIN_DIR})."
+    STATUS_YKH="built/updated"; ACT_YKH=1; ACTED=1
+    info "wrapper at ${BIN_DIR}/ykh"
+  fi
+  VERSION_YKH="git:$(git_version "${dir}") rustc:${RUSTC_VERSION}"
+}
+
+smoke_ykh() {
+  log "ykh smoke (trefoil rational Khovanov from its PD)"
+  local out count
+  # Right-handed trefoil PD; its rational Khovanov homology has four generators.
+  if ! out="$(timeout 120 ykh kh -t Q '[[1,4,2,5],[3,6,4,1],[5,2,6,3]]' 2>&1)"; then
+    printf '%s
+' "${out}" >&2; die "ykh smoke: invocation failed."
+  fi
+  count="$(printf '%s' "${out}" | grep -o 'Q' | wc -l | tr -d ' ')"
+  if [ "${count}" = "4" ]; then
+    info "rational Khovanov of the trefoil has 4 generators (PASS)"
+  else
+    printf '%s
+' "${out}" >&2; die "ykh smoke FAILED: trefoil Q-Khovanov rank ${count}, not 4."
+  fi
+  STATUS_YKH="built + smoke PASS"
+}
+
 check_sage() {
   if [ "${INSTALL_SAGE}" = "1" ]; then
     log "SageMath smoke"
@@ -730,6 +773,7 @@ main() {
   install_khoho
   install_rust            # rustup toolchain for the cargo oracles (sets RUST_CHANGED)
   install_yuihfk          # rebuilds on an upstream or toolchain change, or a missing binary
+  install_ykh             # yui Khovanov CLI; same toolchain, built from the yui workspace
 
   want_smoke "${ACT_PIP}"     && smoke_pip_oracles || info "pip oracles unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_KNOTJOB}" && smoke_knotjob     || info "knotjob unchanged; smoke skipped (VERIFY=1 to force)"
@@ -738,6 +782,7 @@ main() {
   want_smoke "${ACT_KNOTKIT}" && smoke_knotkit     || info "knotkit unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_KHOHO}"   && smoke_khoho       || info "khoho unchanged; smoke skipped (VERIFY=1 to force)"
   want_smoke "${ACT_YUIHFK}"  && smoke_yuihfk      || info "yui-hfk unchanged; smoke skipped (VERIFY=1 to force)"
+  want_smoke "${ACT_YKH}"     && smoke_ykh         || info "ykh unchanged; smoke skipped (VERIFY=1 to force)"
   check_sage
   summary
   verdict
