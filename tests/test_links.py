@@ -264,3 +264,40 @@ def test_link_grid_euler_characteristic_matches_the_multivariable_alexander(brai
     expected = _laurent_mul(expected, specialized)
     left, right = _laurent_shift_to_zero(chi), _laurent_shift_to_zero(expected)
     assert left == right or left == {e: -c for e, c in right.items()}
+
+
+def test_link_knot_floer_homology_is_marked_externally_unchecked():
+    # No program computes a link's knot Floer homology, so it is returned (even under strict) with a
+    # plain mark that no external oracle checked it -- it rests on the grid's native V-factor check.
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    result = compute(hopf, "knot_floer_homology", validate="strict")
+    assert result.value == {(-2, -2): 1, (-1, -1): 2, (0, 0): 1}
+    assert not result.validation.is_validated
+    assert any(v.oracle == "(no external oracle)" for v in result.validation.validators)
+
+
+@pytest.mark.parametrize("braid", [[1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [1, 1, 2, 2]])
+def test_alternating_link_knot_floer_is_thin_and_matches_the_alexander(braid):
+    # Ozsvath-Szabo: a non-split alternating link has thin knot Floer homology, determined by the
+    # Alexander polynomial. Each braid here closes to an alternating link.
+    from fractions import Fraction
+    from tetradrome.invariants import compute
+    link = knots.link_from_braid(braid)
+    components = knots.components(link)
+    hfk = compute(link, "knot_floer_homology", validate="off").value
+    diagonals = {Fraction(a) - maslov for (maslov, a), rank in hfk.items() if rank}
+    assert len(diagonals) == 1               # thin: one delta = Alexander - Maslov diagonal
+    ranks: dict = {}
+    for (_maslov, a), rank in hfk.items():
+        ranks[Fraction(a)] = ranks.get(Fraction(a), 0) + rank
+    chi = {0: 1}
+    for _ in range(components):
+        chi = _laurent_mul(chi, {1: 1, -1: -1})   # (t^(1/2) - t^(-1/2))
+    specialized: dict = {}
+    for exponents, coefficient in knots.multivariable_alexander(link).items():
+        key = 2 * sum(exponents)
+        specialized[key] = specialized.get(key, 0) + coefficient
+    chi = _laurent_mul(chi, specialized)
+    abs_alexander = {Fraction(e, 2): abs(c) for e, c in chi.items() if c}
+    assert _laurent_shift_to_zero(ranks) == _laurent_shift_to_zero(abs_alexander)
