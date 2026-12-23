@@ -14,6 +14,7 @@ from typing import Any
 from ..backends import knotinfo_backend
 from ..diagrams import NormalizedDiagram, build
 from ..diagrams.braiding import braid_from_pd
+from ..diagrams.links import component_count
 from ..diagrams.morse import MorseSource, morse_diagram
 from ..diagrams.reduction import reduced
 from ..engines import bordered, floer, khovanov
@@ -174,6 +175,11 @@ _ENGINES = {
 }
 ENGINES = ("auto", *dict.fromkeys(engine for engines in _ENGINES.values() for engine in engines))
 
+# Invariants whose cube engine computes the genuine link invariant, so a link routes to it when
+# auto would otherwise pick the knot-only scan engine. Knot-only invariants (rasmussen_s and the
+# Floer family) are absent: on a link they refuse rather than return a meaningless value.
+_LINK_CAPABLE_CUBE = {"khovanov_homology", "rational_khovanov_homology", "jones_polynomial"}
+
 # What a pre-warmed worker holds before the calculation, as measured.
 _WORKER_BASE_BYTES = 26 * 2**20
 _SEIFERT_ENTRY_BYTES = 256
@@ -292,10 +298,9 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if invariant not in supported():
         raise ValueError(f"compute does not support {invariant!r}; supported: {supported()}")
     chosen = _engine_for(invariant, engine)
-    if engine == "auto" and chosen == "scan" and "cube" in _ENGINES[invariant]:
-        from ..diagrams.links import component_count
-        if component_count(knot.pd_code) > 1:
-            chosen = "cube"   # the scan engine orients one component; a link goes through the cube
+    if (engine == "auto" and chosen == "scan" and invariant in _LINK_CAPABLE_CUBE
+            and component_count(knot.pd_code) > 1):
+        chosen = "cube"   # the scan engine orients one component; a link goes through the cube
     diagram_input = "braid_word" if knot.source_notation == "braid_word" else "pd_code"
 
     calculation, method, read = _ENGINES[invariant][chosen]
