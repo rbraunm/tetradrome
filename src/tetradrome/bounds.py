@@ -438,3 +438,21 @@ def topological_4d_crosscap_number(knot: NormalizedDiagram, validate: str = "str
     knot is not slice, at most the 3-dimensional crosscap number. The correction-term bound is
     smooth, so it is not used here."""
     return _four_d_crosscap(knot, "topological", "topological_4d_crosscap_number", validate)
+
+
+def double_slice_genus(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The smooth double-slice genus, at least twice the smooth 4-genus.
+
+    A knot's cross-section of an unknotted genus-g surface in the 4-sphere splits that surface into
+    two pieces, one in each 4-ball, each bounding the knot, so their genera sum to the double-slice
+    genus and each is at least the 4-genus: g_ds >= 2 g_4. The 4-genus obstructions (signature, the
+    Levine-Tristram signatures, Fox-Milnor, Arf, Rasmussen s, tau) thus bound it below, doubled.
+    """
+    from .concordance import obstruction_profile
+
+    profile = obstruction_profile(knot, validate)
+    below = [Bound(2 * o.four_genus_at_least,
+                   "the double-slice genus is at least twice the 4-genus; " + o.theorem, o.results)
+             for o in profile.obstructions if o.four_genus_at_least > 0]
+    return _bounded(knot, "double-slice genus", below, [],
+                    _integer(_column(knot, "double_slice_genus")))

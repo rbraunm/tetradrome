@@ -276,3 +276,23 @@ def test_the_4d_crosscap_bounds_never_cross_knotinfo(name):
                 assert found.least <= found.tabulated
             if found.greatest is not None:
                 assert found.greatest >= found.tabulated
+
+
+@pytest.mark.parametrize("name,least", [
+    ("3_1", 2), ("4_1", 2), ("5_1", 4), ("8_19", 6), ("10_124", 8)])
+def test_double_slice_genus_is_at_least_twice_the_four_genus(name, least):
+    # g_ds >= 2 g_4; for these torus/twist knots the 4-genus is sharp so this is twice it.
+    found = bounds.double_slice_genus(knots.from_name(name), validate="off")
+    assert found.least == least
+    if found.tabulated is not None:
+        assert found.least <= found.tabulated
+
+
+_DOUBLE_SLICE_NAMES = [row["name"] for row in ki.rows()[1:1500:130]]
+
+
+@pytest.mark.parametrize("name", _DOUBLE_SLICE_NAMES)
+def test_double_slice_lower_bound_never_exceeds_knotinfo(name):
+    found = bounds.double_slice_genus(knots.from_name(name), validate="off")
+    if found.tabulated is not None and found.least is not None:
+        assert found.least <= found.tabulated
