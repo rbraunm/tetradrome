@@ -98,6 +98,11 @@ def wired_names() -> tuple[str, ...]:
     return tuple(v.name for v in _WIRED)
 
 
+def wired() -> tuple[Validator, ...]:
+    """Every wired validator, in registry order."""
+    return _WIRED
+
+
 def wired_validators(invariant: str) -> tuple[Validator, ...]:
     """The wired validators whose ``covered_invariants`` include ``invariant``."""
     return tuple(v for v in _WIRED if invariant in v.covered_invariants)

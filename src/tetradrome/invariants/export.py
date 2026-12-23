@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import platform
 from dataclasses import dataclass
@@ -80,11 +81,22 @@ def result_to_json(result: InvariantResult, *, indent: int | None = 2) -> str:
 
 @dataclass(frozen=True)
 class RosterExport:
-    """Every chosen invariant of every chosen knot, each as a ``result_to_dict`` record."""
+    """Every chosen invariant of every chosen knot, each as a ``result_to_dict`` record.
+
+    ``content_hash`` is a SHA-256 over the roster's content (its mode, invariants and records,
+    not the host it ran on), so a saved roster is verified on load.
+    """
 
     validate: str
     invariants: tuple[str, ...]
     knots: tuple  # each a {"name": str, "invariants": {name: result_to_dict record}}
+    content_hash: str
+
+
+def _content_hash(validate: str, invariants, knots) -> str:
+    payload = json.dumps({"validate": validate, "invariants": list(invariants),
+                          "knots": list(knots)}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def build(names=None, invariants=None, validate: str = "strict") -> RosterExport:
@@ -101,17 +113,33 @@ def build(names=None, invariants=None, validate: str = "strict") -> RosterExport
         rows.append({"name": name,
                      "invariants": {invariant: result_to_dict(results[invariant])
                                     for invariant in chosen}})
-    return RosterExport(validate, chosen, tuple(rows))
+    return RosterExport(validate, chosen, tuple(rows), _content_hash(validate, chosen, rows))
 
 
 def save(roster: RosterExport, path) -> None:
-    """Write the roster to ``path`` as JSON."""
+    """Write the roster to ``path`` as JSON, carrying its content hash."""
     document = {
         "validate": roster.validate,
         "environment": {"python": platform.python_version()},
         "invariants": list(roster.invariants),
         "knots": list(roster.knots),
+        "content_hash": roster.content_hash,
     }
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(document, handle, indent=2)
         handle.write("\n")
+
+
+def load(path) -> RosterExport:
+    """Read a roster from ``path``, raising when its stored content hash does not match the content."""
+    with open(path, encoding="utf-8") as handle:
+        document = json.load(handle)
+    validate = document["validate"]
+    invariants = tuple(document["invariants"])
+    knots = tuple(document["knots"])
+    recomputed = _content_hash(validate, invariants, knots)
+    stored = document.get("content_hash")
+    if stored != recomputed:
+        raise ValueError(
+            f"roster content hash mismatch: file says {stored!r}, content hashes to {recomputed!r}")
+    return RosterExport(validate, invariants, knots, stored)
