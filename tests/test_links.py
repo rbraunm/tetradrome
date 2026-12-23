@@ -492,7 +492,8 @@ def test_link_knot_floer_homology_is_marked_externally_unchecked():
     from tetradrome.invariants import compute
     hopf = knots.link_from_braid([1, 1])
     result = compute(hopf, "knot_floer_homology", validate="strict")
-    assert result.value == {(-2, -2): 1, (-1, -1): 2, (0, 0): 1}
+    # Symmetric under (Maslov, A) -> (Maslov - 2A, -A), as a link's HFK-hat must be.
+    assert result.value == {(0, 1): 1, (-1, 0): 2, (-2, -1): 1}
     assert not result.validation.is_validated
     assert any(v.oracle == "(no external oracle)" for v in result.validation.validators)
 

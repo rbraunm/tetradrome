@@ -17,7 +17,7 @@ from .differential_jit import (
     target_ranks_block,
     unrank_block,
 )
-from .gradings import alexander, maslov
+from .gradings import alexander, maslov, real_alexander
 from .gradings_jit import maslov_alexander_block
 from .grid import GridDiagram
 
@@ -94,10 +94,11 @@ def _generate_slice(args):
         empty = np.empty(0, dtype=np.int64)
         return _GenerationSlice(start, empty, empty, np.empty((0, 0), dtype=np.int64), empty)
     states = unrank_block(start, stop, grid.n)
-    maslov_values, alexander_values = maslov_alexander_block(states, grid.O, grid.X)
+    # The grading array is twice the Alexander grading; _slice_run groups against 2 * grading.
+    maslov_values, twice_alexander = maslov_alexander_block(states, grid.O, grid.X)
     out_pairs, out_counts = differential_block(states, grid.O, grid.X)
     target_ranks = target_ranks_block(states, out_pairs, out_counts)
-    return _GenerationSlice(start, maslov_values, alexander_values, target_ranks, out_counts)
+    return _GenerationSlice(start, maslov_values, twice_alexander, target_ranks, out_counts)
 
 
 def _tau_slice(args):
@@ -112,7 +113,10 @@ def _tau_slice(args):
 
     grid = GridDiagram(o_markers, x_markers)
     states = unrank_block(start, stop, grid.n)
-    maslov_values, alexander_values = maslov_alexander_block(states, grid.O, grid.X)
+    maslov_values, twice_alexander = maslov_alexander_block(states, grid.O, grid.X)
+    # tau is the Alexander level that carries the surviving class, so levels are the real grading;
+    # tau applies to knots only, whose grading is integral, so halving the doubled value is exact.
+    alexander_values = twice_alexander // 2
     ranks = np.arange(start, stop, dtype=np.int64)
 
     def columns(degree):
@@ -155,11 +159,11 @@ def _histogram_slice(args):
         return {}
     grid = GridDiagram(o_markers, x_markers)
     states = unrank_block(start, stop, grid.n)
-    maslov_values, alexander_values = maslov_alexander_block(states, grid.O, grid.X)
+    maslov_values, twice_alexander = maslov_alexander_block(states, grid.O, grid.X)
     gradings, counts = np.unique(
-        np.stack((alexander_values, -maslov_values), axis=1), axis=0, return_counts=True)
-    return {(int(a_grading), int(degree)): int(count)
-            for (a_grading, degree), count in zip(gradings, counts)}
+        np.stack((twice_alexander, -maslov_values), axis=1), axis=0, return_counts=True)
+    return {(real_alexander(int(twice)), int(degree)): int(count)
+            for (twice, degree), count in zip(gradings, counts)}
 
 
 def grading_histogram_reference(grid) -> dict:

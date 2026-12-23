@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import itertools
+from collections import defaultdict
 from fractions import Fraction
 
 import pytest
@@ -14,6 +15,8 @@ from tetradrome.engines.floer.gradings import (
     alexander_multi,
     maslov,
 )
+from tetradrome.engines.floer.homology import hfk_hat
+from tetradrome.engines.floer.multigraded import multigraded_hfk
 
 
 def _grid(braid):
@@ -80,4 +83,34 @@ def test_the_multigraded_euler_characteristic_is_the_multivariable_alexander(bra
         expected = _laurent_mul(expected, dict([unit(1, 1), unit(-1, -1)]))
         for _ in range(counts[i] - 1):
             expected = _laurent_mul(expected, dict([unit(0, 1), unit(-2, -1)]))
+    assert _canonical(euler) in _orientation_forms(expected)
+
+
+@pytest.mark.parametrize("braid", [[1, 1], [1, 1, 1, 1], [1, 1, 2, 2], [1, 1, 1, 1, 1, 1]])
+def test_multigraded_hfk_collapses_to_the_collapsed_hfk(braid):
+    grid = _grid(braid)
+    collapsed = defaultdict(int)
+    for key, rank in multigraded_hfk(grid).items():
+        collapsed[(key[0], sum(key[1:]))] += rank
+    assert {k: v for k, v in collapsed.items() if v} == hfk_hat(grid)
+
+
+@pytest.mark.parametrize("braid", [[1, 1], [1, 1, 1, 1], [1, 1, 2, 2], [1, 1, 1, 1, 1, 1]])
+def test_multigraded_hfk_euler_characteristic_is_the_multivariable_alexander(braid):
+    # With the junk divided, the link HFK-hat Euler characteristic is the multivariable Alexander
+    # polynomial times one (t_i^1/2 - t_i^-1/2) per component, up to the orientation each convention
+    # chooses.
+    link = knots.link_from_braid(braid)
+    grid = _grid(braid)
+    components = len(next(iter(multigraded_hfk(grid)))) - 1
+    euler = defaultdict(int)
+    for key, rank in multigraded_hfk(grid).items():
+        a = tuple(int(2 * x) for x in key[1:])
+        euler[a] += (-rank if key[0] % 2 else rank)
+    euler = {k: v for k, v in euler.items() if v}
+    expected = {tuple(2 * e for e in exps): c
+                for exps, c in knots.multivariable_alexander(link).items()}
+    for i in range(components):
+        unit = lambda e, c: (tuple(e if j == i else 0 for j in range(components)), c)
+        expected = _laurent_mul(expected, dict([unit(1, 1), unit(-1, -1)]))
     assert _canonical(euler) in _orientation_forms(expected)

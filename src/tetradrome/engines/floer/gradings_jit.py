@@ -15,8 +15,12 @@ np = None
 _kernel = None
 
 
-def _gradings_block_impl(states, o_col, x_col, n):
-    """``(maslov, alexander)`` per state; markers are given as 2 * column + 1."""
+def _gradings_block_impl(states, o_col, x_col, n, components):
+    """``(maslov, twice-alexander)`` per state; markers are given as 2 * column + 1.
+
+    The second array is twice the Alexander grading, kept doubled so an even-component link's
+    half-integer grading stays an exact integer; the Python callers halve it to the real value.
+    """
     # The same for every state.
     sw_oo = 0
     sw_xx = 0
@@ -31,7 +35,7 @@ def _gradings_block_impl(states, o_col, x_col, n):
 
     count = states.shape[0]
     maslov = np.empty(count, dtype=np.int64)
-    alexander = np.empty(count, dtype=np.int64)
+    twice_alexander = np.empty(count, dtype=np.int64)
     for s in range(count):
         sw_gg = 0
         sw_go = 0
@@ -60,8 +64,8 @@ def _gradings_block_impl(states, o_col, x_col, n):
         m_o = sw_gg - sw_go - sw_og + sw_oo + 1
         m_x = sw_gg - sw_gx - sw_xg + sw_xx + 1
         maslov[s] = m_o
-        alexander[s] = (m_o - m_x - (n - 1)) // 2
-    return maslov, alexander
+        twice_alexander[s] = m_o - m_x - (n - components)
+    return maslov, twice_alexander
 
 
 def _get_kernel():
@@ -76,8 +80,25 @@ def _get_kernel():
     return _kernel
 
 
+def _component_count(o_markers, x_markers, n) -> int:
+    """Link components the markers draw: loops traced from each O to its X and up to the next O."""
+    row_of_o = {int(o_markers[r]): r for r in range(n)}
+    seen: set = set()
+    loops = 0
+    for start in range(n):
+        if start in seen:
+            continue
+        loops += 1
+        r = start
+        while r not in seen:
+            seen.add(r)
+            r = row_of_o[int(x_markers[r])]
+    return loops
+
+
 def maslov_alexander_block(states, o_markers, x_markers):
-    """``(maslov, alexander)`` arrays for a block of states."""
+    """``(maslov, twice-alexander)`` arrays for a block of states; the second is doubled so an
+    even-component link's half-integer grading stays an exact integer."""
     global np
     if np is None:
         if not HAVE_NUMPY:
@@ -94,4 +115,5 @@ def maslov_alexander_block(states, o_markers, x_markers):
     for i in range(n):
         o_col[i] = 2 * int(o_markers[i]) + 1
         x_col[i] = 2 * int(x_markers[i]) + 1
-    return _get_kernel()(states_arr, o_col, x_col, n)
+    components = _component_count(o_markers, x_markers, n)
+    return _get_kernel()(states_arr, o_col, x_col, n, components)

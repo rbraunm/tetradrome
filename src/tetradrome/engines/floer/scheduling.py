@@ -148,7 +148,8 @@ def _slice_run(inputs, deps):
     valid = np.arange(generated.targetRanks.shape[1]) < generated.counts[:, None]
     parts = {}
     for alexander in gradings:
-        members = generated.alexander == alexander
+        # generated.alexander is twice the grading; 2 * alexander is its integer match, half or not.
+        members = generated.alexander == int(2 * alexander)
         parts[alexander] = (ranks[members], generated.maslov[members], generated.counts[members],
                             generated.targetRanks[members][valid[members]])
     return parts

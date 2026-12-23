@@ -29,13 +29,21 @@ def maslov(grid, sigma) -> int:
     return _maslov_rel(gen, o)
 
 
+def real_alexander(twice: int):
+    """The Alexander grading from twice its value: an integer, or a half-integer as a ``Fraction``.
+
+    It is an integer for a knot and an odd-component link, a half-integer for an even-component
+    link, so the compiled gradings carry the doubled value and halve it here.
+    """
+    return twice // 2 if twice % 2 == 0 else Fraction(twice, 2)
+
+
 def alexander(grid, sigma):
     gen = [(i, sigma[i]) for i in range(grid.n)]
     o, x = _marker_points(grid)
-    # The collapsed Alexander grading normalizes by n - l (n - 1 for a knot). It is an integer for a
-    # knot and an odd-component link, a half-integer for an even-component link.
+    # The collapsed Alexander grading normalizes by n - l (n - 1 for a knot).
     twice = _maslov_rel(gen, o) - _maslov_rel(gen, x) - (grid.n - grid.components)
-    return twice // 2 if twice % 2 == 0 else Fraction(twice, 2)
+    return real_alexander(twice)
 
 
 def _row_components(grid) -> tuple[dict, int]:
