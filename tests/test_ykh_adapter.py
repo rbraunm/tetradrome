@@ -15,7 +15,7 @@ def test_ykh_covers_the_field_khovanov_families():
     assert _ykh.covered_invariants == set(_FAMILIES)
 
 
-@pytest.mark.parametrize("name", ["3_1", "4_1", "5_1"])
+@pytest.mark.parametrize("name", ["3_1", "4_1", "5_1", "7_4", "6_2", "8_19"])  # thick ones have rank >= 2
 @pytest.mark.parametrize("invariant", _FAMILIES)
 def test_ykh_agrees_with_the_native_khovanov(name, invariant):
     if not _ykh.is_available():

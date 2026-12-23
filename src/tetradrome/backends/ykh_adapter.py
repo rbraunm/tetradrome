@@ -3,10 +3,12 @@
 
 """ykh (Taketo Sano's yui, MIT) as a Khovanov homology oracle.
 
-``ykh kh -t <ring> [-r] <pd>`` prints the Khovanov homology as a table of groups, quantum degree j
-down the rows and homological degree i across the columns; over a field each entry is a rank. Its
-gradings match this project's directly, verified on 3_1, 4_1 and 5_1 (unreduced and reduced, over Q
-and F2). The link is given as its PD code, so no KnotInfo data download is needed.
+``ykh kh -t <ring> [-r] -f tex <pd>`` prints the Khovanov homology as a LaTeX table of groups,
+quantum degree j down the rows and homological degree i across the columns; over a field each entry
+is a rank (its superscript). The LaTeX form is read rather than the unicode one, whose rank
+superscript and field-name subscript are easy to confuse. The gradings match this project's
+directly, verified on knots and links (3_1, 4_1, 5_1, 7_4, 6_2, the Hopf link). The link is given as
+its PD code, so no KnotInfo data download is needed.
 """
 from __future__ import annotations
 
@@ -35,26 +37,38 @@ def _pd_argument(pd_code) -> str:
 
 
 def _cell_rank(cell: str) -> int:
-    """The rank a table cell carries over a field: ``.`` is zero, ``Q``/``F2`` one, ``Q^k`` k."""
-    if cell == ".":
+    """The rank a LaTeX table cell carries over a field: ``.`` is zero, ``\\mathbb{Q}`` one, and a
+    ``^{k}`` superscript gives k. The field name's own subscript (``\\mathbb{F}_2``) is not a rank."""
+    cell = cell.strip().strip("$").strip()
+    if cell in (".", ""):
         return 0
-    return int(cell.split("^")[1]) if "^" in cell else 1
+    return int(cell.split("^{")[1].rstrip("}")) if "^{" in cell else 1
 
 
 def _parse_table(text: str) -> dict:
-    """``{(i, j): rank}`` from ykh's table over a field; zero cells are dropped."""
+    """``{(i, j): rank}`` from ykh's LaTeX table over a field; zero cells are dropped.
+
+    Each body row is ``$j$ & $cell_0$ & ... \\\\``; the header row carries ``\\backslash`` and the
+    homological degrees. The LaTeX form is parsed rather than the unicode one so a rank superscript
+    is never confused with a field-name subscript.
+    """
     groups = {}
     columns = None
     for line in text.splitlines():
-        tokens = line.split()
-        if not tokens:
+        if "&" not in line:
             continue
+        fields = line.strip().rstrip("\\").strip().split("&")
+        head = fields[0].strip().strip("$").strip()
+        cells = fields[1:]
         if columns is None:
-            if tokens[0].startswith("j"):   # the "j\i <i0> <i1> ..." header row
-                columns = [int(token) for token in tokens[1:]]
+            if "backslash" in head:   # the "j \backslash i" header
+                columns = [int(cell.strip().strip("$")) for cell in cells]
             continue
-        row = int(tokens[0])
-        for column, cell in zip(columns, tokens[1:]):
+        try:
+            row = int(head)
+        except ValueError:
+            continue
+        for column, cell in zip(columns, cells):
             rank = _cell_rank(cell)
             if rank:
                 groups[(column, row)] = rank
@@ -62,7 +76,7 @@ def _parse_table(text: str) -> dict:
 
 
 def _run(knot, invariant: str) -> dict:
-    command = [_ykh(), "kh", "-t", _RING[invariant]]
+    command = [_ykh(), "kh", "-t", _RING[invariant], "-f", "tex"]
     if invariant in _REDUCED:
         command.append("-r")
     command.append(_pd_argument(knot.pd_code))
