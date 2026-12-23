@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""d-invariants of surgeries on a knot (Ozsvath-Szabo; Ni-Wu for all nonzero integer surgeries).
+"""d-invariants of surgeries on a knot (Ozsvath-Szabo; Ni-Wu for all nonzero rational surgeries).
 
 The correction terms of positive integer N-surgery are
 ``d(S^3_N(K), i) = d(L(N, 1), i) - 2 V_{min(|i|, N - |i|)}`` where the V_i are the knot's local
@@ -44,6 +44,19 @@ def lens_space_d(n: int, i: int) -> Fraction:
     if not 0 <= i < n:
         raise TetradromeError(f"the spin-c label {i} is out of range for L({n}, 1).")
     return Fraction((2 * i - n) ** 2, 4 * n) - Fraction(1, 4)
+
+
+def lens_space_d_general(p: int, q: int, i: int) -> Fraction:
+    """``d(L(p, q), i)`` by the Ozsvath-Szabo recursion, L(p, q) being p/q-surgery on the unknot.
+
+    ``d(L(p, q), i) = -1/4 + (2i + 1 - p - q)^2 / (4 p q) - d(L(q, p mod q), i mod q)``, with
+    ``d(L(1, 0), 0) = 0``; L(p, q) depends on q only modulo p. For q = 1 this is ``lens_space_d``.
+    """
+    q %= p
+    if p == 1:
+        return Fraction(0)
+    return (-Fraction(1, 4) + Fraction((2 * i + 1 - p - q) ** 2, 4 * p * q)
+            - lens_space_d_general(q, p % q, i % q))
 
 
 def l_space_v_invariants(alexander) -> list:
@@ -90,31 +103,35 @@ def nu_plus(v: list) -> int:
     return 0 if v == [0] else len(v)
 
 
-def surgery_d_invariants(knot, n: int) -> dict:
-    """``{i: d(S^3_n(K), i)}`` for every nonzero integer surgery ``n``.
+def surgery_d_invariants(knot, slope) -> dict:
+    """``{i: d(S^3_{p/q}(K), i)}`` for every nonzero rational surgery slope ``p/q`` (Ni-Wu).
 
-    For ``n > 0``: Ni-Wu's ``d(S^3_n(K), i) = d(L(n, 1), i) - 2 max(V_i, V_{n-i})``; the V_i are
-    non-increasing, so this is ``lens_space_d(n, i) - 2 V_{min(i, n-i)}`` -- the expression the
-    Ozsvath-Szabo large-surgery theorem gives for ``n >= 2g - 1``, extended by Ni-Wu to all positive
-    surgeries. For ``n < 0``: ``S^3_n(K) = -S^3_{-n}(mirror K)`` and d-invariants negate under
-    orientation reversal, so ``d(S^3_n(K), i) = -d(S^3_{-n}(mirror K), i)``. 0-surgery is not a
-    rational homology sphere and is refused. The V_i are certified from the bordered knot Floer
-    complex; it raises for a knot whose V_i the UV=0 complex cannot determine.
+    For ``p/q > 0`` and ``0 <= i <= p - 1``:
+    ``d(S^3_{p/q}(K), i) = d(L(p, q), i) - 2 max(V_{floor(i/q)}, V_{floor((p+q-1-i)/q)})``; the V_i
+    are non-increasing, so the max is V at the smaller index. For ``q = 1`` this is the integer
+    formula ``lens_space_d(p, i) - 2 V_{min(i, p-i)}`` (Ozsvath-Szabo large surgery, extended by
+    Ni-Wu to all positive surgeries). For ``p/q < 0``: ``S^3_{p/q}(K) = -S^3_{-p/q}(mirror K)`` and
+    d-invariants negate under orientation reversal. 0-surgery is not a rational homology sphere and
+    is refused. The V_i are certified from the bordered knot Floer complex; it raises for a knot
+    whose V_i the UV=0 complex cannot determine.
     """
-    if n == 0:
+    slope = Fraction(slope)
+    p, q = slope.numerator, slope.denominator
+    if p == 0:
         raise TetradromeError("0-surgery is not a rational homology sphere; its correction terms "
-                              "are not defined. Give a nonzero integer surgery.")
-    if n < 0:
+                              "are not defined. Give a nonzero surgery slope.")
+    if p < 0:
         from ..diagrams import constructions, from_pd
 
         mirror = from_pd(constructions.mirror(knot.pd_code))
-        return {i: -value for i, value in surgery_d_invariants(mirror, -n).items()}
+        return {i: -value for i, value in surgery_d_invariants(mirror, Fraction(-p, q)).items()}
     v = local_h_invariants(knot)
 
-    def value_at(i: int) -> int:
-        return v[i] if i < len(v) else 0
+    def value_at(k: int) -> int:
+        return v[k] if k < len(v) else 0
 
-    return {i: lens_space_d(n, i) - 2 * value_at(min(i, n - i)) for i in range(n)}
+    return {i: lens_space_d_general(p, q, i) - 2 * value_at(min(i // q, (p + q - 1 - i) // q))
+            for i in range(p)}
 
 
 def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
