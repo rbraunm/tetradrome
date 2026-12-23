@@ -5,7 +5,7 @@ import pytest
 from tetradrome.diagrams.build import from_name
 from tetradrome.engines.floer.differential import differential
 from tetradrome.engines.floer.grid_construction import grid_from_pd
-from tetradrome.engines.floer.minus import MinusComplex
+from tetradrome.engines.floer.minus import MinusComplex, MultiVariableMinus
 
 
 def _grid(name):
@@ -26,6 +26,17 @@ def test_the_minus_complex_at_u_zero_is_the_fully_blocked_differential(name):
     blocked = complex_.blocked_differential()
     for state in complex_.states:
         assert blocked[state] == set(differential(grid, state))
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "5_1", "5_2"])
+def test_the_multivariable_minus_differential_squares_to_zero(name):
+    assert MultiVariableMinus(_grid(name)).d_squared_is_zero()
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "5_2"])
+def test_collapsing_the_variables_recovers_the_single_variable_minus_complex(name):
+    grid = _grid(name)
+    assert MultiVariableMinus(grid).collapsed() == MinusComplex(grid).differential
 
 
 @pytest.mark.parametrize("name", ["3_1", "4_1", "5_2"])
