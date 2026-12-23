@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from ...diagrams.leveling import sweep
 from ...diagrams.model import PDCode
 from ...diagrams.reduction import reduced
-from ...errors import TetradromeError
 from .grid import GridDiagram
 
 
@@ -88,14 +87,16 @@ def _grid(rows: list) -> GridDiagram:
         for column in pair:
             rows_of_column.setdefault(column, []).append(row)
     o_markers, x_markers = [None] * size, [None] * size
-    row, entered = 0, rows[0][0]
-    while o_markers[row] is None:
-        left = rows[row][1] if rows[row][0] == entered else rows[row][0]
-        o_markers[row], x_markers[row] = entered, left
-        a, b = rows_of_column[left]
-        row, entered = (b if a == row else a), left
-    if None in o_markers:
-        raise TetradromeError("the grid's markers form more than one closed curve.")
+    # Trace each closed curve; a knot is one, a link several. Start each component at an unfilled row.
+    for start in range(size):
+        if o_markers[start] is not None:
+            continue
+        row, entered = start, rows[start][0]
+        while o_markers[row] is None:
+            left = rows[row][1] if rows[row][0] == entered else rows[row][0]
+            o_markers[row], x_markers[row] = entered, left
+            a, b = rows_of_column[left]
+            row, entered = (b if a == row else a), left
     return GridDiagram(o_markers, x_markers)
 
 
