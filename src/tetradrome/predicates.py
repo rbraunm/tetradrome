@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram
 from .diagrams.braiding import braid_from_pd
+from .diagrams.codes import gauss_code
 from .diagrams.oriented import OrientedDiagram
 from .diagrams.reduction import reduced
 from .engines.cube import resolve
@@ -135,3 +136,33 @@ def quasi_alternating(knot: NormalizedDiagram) -> Certificate:
         "this diagram is alternating, and an alternating link is quasi-alternating" if certified
         else "this diagram is not alternating, so it does not certify quasi-alternating",
         "quasi_alternating")
+
+
+def _alternates(code: tuple[int, ...]) -> bool:
+    """Whether a Gauss code's over/under signs alternate cyclically -- an alternating diagram."""
+    return bool(code) and all((code[i] > 0) != (code[(i + 1) % len(code)] > 0)
+                              for i in range(len(code)))
+
+
+def _one_switch_from_alternating(code: tuple[int, ...]) -> bool:
+    """Whether switching a single crossing (flipping both its Gauss entries) gives an alternating code."""
+    return any(_alternates(tuple(-entry if abs(entry) == name else entry for entry in code))
+               for name in {abs(entry) for entry in code})
+
+
+def almost_alternating(knot: NormalizedDiagram) -> Certificate:
+    """Whether this diagram is almost alternating (one crossing switch from alternating, not itself).
+
+    Such a diagram witnesses an almost-alternating knot. The witness is usually not a minimal
+    diagram, so the reduced diagram here rarely certifies -- it is one of the properties a single
+    diagram seldom decides.
+    """
+    diagram = reduced(knot.pd_code)
+    code = gauss_code(diagram)[0] if diagram else ()
+    certified = bool(code) and not _alternates(code) and _one_switch_from_alternating(code)
+    return _certificate(
+        knot, "almost alternating", certified,
+        "this diagram is one crossing switch from alternating and not alternating" if certified
+        else "this diagram is alternating or more than one switch from alternating, so it does not "
+             "certify almost-alternating",
+        "almost_alternating")

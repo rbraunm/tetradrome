@@ -4,6 +4,7 @@ import pytest
 
 from tetradrome import knots, predicates
 from tetradrome.backends import knotinfo_backend as ki
+from tetradrome.predicates import _alternates, _one_switch_from_alternating
 
 NAMES = [row["name"] for row in ki.rows()[1:2977:60]]
 
@@ -14,9 +15,26 @@ def test_a_positivity_certificate_never_contradicts_knotinfo(name):
     knot = knots.from_name(name)
     for certificate in (predicates.positive(knot), predicates.positive_braid(knot),
                         predicates.strongly_quasipositive(knot), predicates.quasipositive(knot),
-                        predicates.adequate(knot), predicates.quasi_alternating(knot)):
+                        predicates.adequate(knot), predicates.quasi_alternating(knot),
+                        predicates.almost_alternating(knot)):
         if certificate.certified:
             assert certificate.tabulated is True
+
+
+def test_almost_alternating_recognises_one_switch_from_alternating():
+    """The trefoil's Gauss code alternates; a code one crossing off it is almost-alternating."""
+    alternating = (1, -2, 3, -1, 2, -3)
+    assert _alternates(alternating)
+    # Switching any single crossing of an alternating code breaks alternation and does not restore it.
+    assert not _one_switch_from_alternating(alternating)
+    one_off = (-1, -2, 3, 1, 2, -3)  # the same code with crossing 1 switched
+    assert not _alternates(one_off)
+    assert _one_switch_from_alternating(one_off)
+
+
+def test_an_alternating_knot_is_not_almost_alternating():
+    certificate = predicates.almost_alternating(knots.from_name("6_2"))
+    assert not certificate.certified and certificate.tabulated is False
 
 
 def test_quasi_alternating_is_certified_for_an_alternating_knot():
