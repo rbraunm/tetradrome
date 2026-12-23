@@ -180,3 +180,23 @@ def test_matching_oracles_validate_link_khovanov(name):
     hopf = knots.link_from_braid([1, 1])
     native = compute(hopf, "khovanov_homology", validate="off").value
     assert validator.known_value(hopf, "khovanov_homology") == native
+
+
+def test_integral_khovanov_of_a_link_computes_through_the_cube():
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    result = compute(hopf, "integral_khovanov_homology", validate="off")
+    # free rank one in each of the Hopf link's four Khovanov bidegrees, no torsion
+    assert result.value == {(0, 0): (1, ()), (0, 2): (1, ()), (2, 4): (1, ()), (2, 6): (1, ())}
+    assert result.provenance.engine_choice == "automatic"   # auto routed the link to the cube
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "8_19", "6_2"])
+def test_integral_khovanov_cube_agrees_with_the_scan_engine_on_knots(name):
+    # the cube is an acceleration tier of the scan engine; it must reproduce it exactly, torsion and
+    # all (8_19 and 6_2 carry 2-torsion)
+    from tetradrome.invariants import compute
+    knot = knots.from_name(name)
+    scan = compute(knot, "integral_khovanov_homology", validate="off", engine="scan").value
+    cube = compute(knot, "integral_khovanov_homology", validate="off", engine="cube").value
+    assert scan == cube
