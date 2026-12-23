@@ -136,12 +136,22 @@ def test_khovanov_homology_of_the_hopf_link_is_computed_through_the_cube():
     assert sum(rational.value.values()) == 4
 
 
+def test_the_jones_polynomial_of_the_hopf_link_has_half_integer_powers():
+    from fractions import Fraction
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    jones = compute(hopf, "jones_polynomial", validate="off")
+    # the positive Hopf link: V = -t^(1/2) - t^(5/2), lowest power a half-integer
+    assert jones.value == (Fraction(1, 2), (-1, 0, -1))
+    assert jones.provenance.engine_choice == "automatic"   # auto routed the link to the cube
+
+
 def test_a_knot_only_invariant_refuses_a_link():
     from tetradrome.errors import TetradromeError
     from tetradrome.invariants import compute
     hopf = knots.link_from_braid([1, 1])
-    # the Rasmussen s and tau are knot invariants; the Jones representation here is integer-power
-    # (knots only). Each refuses a link rather than return a meaningless value.
-    for invariant in ("rasmussen_s", "ozsvath_szabo_tau", "jones_polynomial"):
+    # the Rasmussen s and tau are knot invariants; each refuses a link rather than return a
+    # meaningless value.
+    for invariant in ("rasmussen_s", "ozsvath_szabo_tau"):
         with pytest.raises(TetradromeError):
             compute(hopf, invariant, validate="off")
