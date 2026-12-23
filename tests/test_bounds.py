@@ -166,3 +166,30 @@ def test_two_bridge_torus_detection():
     assert _is_two_bridge_torus([1, -1, 1, -1, 1])    # 5_1 = T(2,5)
     assert not _is_two_bridge_torus([1, -3, 1])       # 4_1
     assert not _is_two_bridge_torus([2, -5, 2])       # 6_1
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "5_1", "5_2", "6_1", "7_4", "8_15"])
+def test_crossing_number_of_an_alternating_knot_is_settled_by_the_jones_span(name):
+    found = bounds.crossing_number(knots.from_name(name), validate="off")
+    assert found.settled                       # alternating: the Jones span meets the diagram count
+    assert found.least == found.tabulated       # and equals the tabulated crossing number
+    assert found.least == int(name.split("_")[0])
+
+
+@pytest.mark.parametrize("name", ["8_19", "8_20", "9_42", "10_124"])
+def test_crossing_number_brackets_a_non_alternating_knot(name):
+    found = bounds.crossing_number(knots.from_name(name), validate="off")
+    assert found.tabulated == int(name.split("_")[0])
+    assert found.least <= found.tabulated <= found.greatest   # the Jones span never overshoots
+    assert found.greatest == found.tabulated                  # the minimal diagram realizes it
+
+
+_CROSSING_NAMES = [row["name"] for row in ki.rows()[1:2000:90]]
+
+
+@pytest.mark.parametrize("name", _CROSSING_NAMES)
+def test_the_jones_span_never_exceeds_the_crossing_number(name):
+    found = bounds.crossing_number(knots.from_name(name), validate="off")
+    if found.tabulated is not None:
+        assert found.least <= found.tabulated
+        assert found.greatest >= found.tabulated

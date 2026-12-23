@@ -141,6 +141,24 @@ def _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated, alt
     return _bounded(knot, "crosscap number", below, above, tabulated)
 
 
+def crossing_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The minimal crossing number, between the Jones span below and a diagram's crossings above.
+
+    Kauffman, Murasugi and Thistlethwaite: the span of the Jones polynomial is at most the crossing
+    number, with equality for an alternating knot -- so a reduced alternating diagram is minimal and
+    the two bounds meet. Any diagram's crossing count is an upper bound.
+    """
+    diagram = reduced(knot.pd_code)
+    jones = invariants.compute(knot, "jones_polynomial", validate=validate)
+    _, coefficients = jones.value
+    span = len(coefficients) - 1
+    below = [Bound(span, "the span of the Jones polynomial is at most the crossing number, with "
+                   "equality for an alternating knot (Kauffman-Murasugi-Thistlethwaite)", (jones,))]
+    above = [Bound(len(diagram),
+                   "a diagram's crossing count is an upper bound on the crossing number")]
+    return _bounded(knot, "crossing number", below, above, _integer(_column(knot, "crossing_number")))
+
+
 def crosscap_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
     """The crosscap number (non-orientable genus), held between the bounds a diagram and the Jones
     polynomial give.
