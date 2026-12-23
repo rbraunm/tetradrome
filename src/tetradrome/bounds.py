@@ -374,3 +374,67 @@ def unknotting_one_certificate(knot: NormalizedDiagram,
                 "(Kronheimer-Mrowka)")
     return UnknottingOneCertificate(knot.shown_as, None, False,
                                     "no crossing of this diagram is an unknotting crossing")
+
+
+def _phi(v_invariants) -> int:
+    """min over m >= 0 of ``m + 2 V_m``, with ``V_m = 0`` beyond the list (Golla-Marengon's phi)."""
+    return min(m + 2 * (v_invariants[m] if m < len(v_invariants) else 0)
+               for m in range(len(v_invariants) + 1))
+
+
+def _golla_marengon_bound(knot: NormalizedDiagram, signature: int, validate: str):
+    """The Golla-Marengon lower bound on the non-orientable 4-genus, or None if the V_i are not
+    determined.
+
+    gamma_4(K) >= sigma(K)/2 - min_m (m + 2 V_m(mirror K)) (arXiv:1607.08117), strengthening
+    Batson. gamma_4 is mirror-invariant, so the bound is taken over the knot and its mirror and the
+    larger kept. The signature is even for a knot, so sigma/2 is an integer.
+    """
+    from .diagrams import constructions
+    from .fourmanifolds import surgery
+
+    mirror = from_pd(constructions.mirror(knot.pd_code))
+    try:
+        v_knot = surgery.local_h_invariants(knot)
+        v_mirror = surgery.local_h_invariants(mirror)
+    except TetradromeError:
+        return None
+    return max(signature // 2 - _phi(v_mirror), (-signature) // 2 - _phi(v_knot))
+
+
+def _four_d_crosscap(knot: NormalizedDiagram, category: str, column: str, validate: str) -> Bounded:
+    from .concordance import obstruction_profile
+
+    profile = obstruction_profile(knot, validate)
+    obstructions = ([o for o in profile.obstructions if o.category == "topological"]
+                    if category == "topological" else profile.obstructions)
+    below = []
+    if any(o.obstructs for o in obstructions):
+        below.append(Bound(1, "a non-slice knot bounds no disk, so its non-orientable 4-genus is "
+                              "at least one"))
+    if category == "smooth":
+        signature = invariants.compute(knot, "signature", validate=validate)
+        bound = _golla_marengon_bound(knot, signature.value, validate)
+        if bound is not None and bound > 0:
+            below.append(Bound(int(bound),
+                               "the non-orientable 4-genus is at least sigma/2 - min_m (m + 2 V_m) "
+                               "over the knot and its mirror (Golla-Marengon, strengthening "
+                               "Batson)", (signature,)))
+    crosscap = crosscap_number(knot, validate)
+    above = ([Bound(crosscap.greatest, "the non-orientable 4-genus is at most the 3-dimensional "
+                    "crosscap number")] if crosscap.greatest is not None else [])
+    return _bounded(knot, f"{category} 4d crosscap number", below, above,
+                    _integer(_column(knot, column)))
+
+
+def smooth_4d_crosscap_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The smooth non-orientable 4-genus, bounded below by non-sliceness and the Golla-Marengon
+    correction-term bound, above by the 3-dimensional crosscap number."""
+    return _four_d_crosscap(knot, "smooth", "smooth_4d_crosscap_number", validate)
+
+
+def topological_4d_crosscap_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The topological non-orientable 4-genus: at least one when a topological obstruction shows the
+    knot is not slice, at most the 3-dimensional crosscap number. The correction-term bound is
+    smooth, so it is not used here."""
+    return _four_d_crosscap(knot, "topological", "topological_4d_crosscap_number", validate)
