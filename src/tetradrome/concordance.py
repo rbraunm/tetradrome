@@ -7,6 +7,7 @@ A nonzero obstruction shows that a knot is not slice. That every one vanishes sh
 from __future__ import annotations
 
 import ast
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -178,3 +179,66 @@ def slice_status(knot: NormalizedDiagram, validate: str = "strict") -> Sliceness
         topologically_slice=False if topological else None,
         smoothly_slice=False if fired else None,
         obstructed_by=tuple(o.name for o in fired))
+
+
+def _is_symmetric(factor: list[int]) -> bool:
+    """Whether an irreducible Alexander factor is symmetric, i.e. g(t) = +- t^deg g(1/t)."""
+    return factor == factor[::-1] or factor == [-c for c in factor[::-1]]
+
+
+def _at_minus_one(factor: list[int]) -> int:
+    return sum(c * (-1) ** i for i, c in enumerate(factor))
+
+
+def _prime_exponents(number: int) -> dict[int, int]:
+    """The prime factorization of ``|number|`` as ``{prime: exponent}``."""
+    number, exponents, divisor = abs(number), {}, 2
+    while divisor * divisor <= number:
+        while number % divisor == 0:
+            exponents[divisor] = exponents.get(divisor, 0) + 1
+            number //= divisor
+        divisor += 1
+    if number > 1:
+        exponents[number] = exponents.get(number, 0) + 1
+    return exponents
+
+
+def algebraic_concordance_order(knot: NormalizedDiagram, validate: str = "strict"):
+    """The order of the knot's class in Levine's algebraic concordance group: 1, 2, 4, or infinity.
+
+    Livingston's algorithm (arXiv:0806.3068) from the Seifert form: infinite order is seen by a
+    nonzero Levine-Tristram signature; a finite class has order 1 unless the Alexander polynomial has
+    a symmetric irreducible factor of odd exponent, in which case it is 2 or 4; it is 4 when a prime
+    p = 3 (mod 4) divides the determinant to an odd power, and 2 when no such prime divides g(-1) for
+    any odd-exponent symmetric factor g. The one case this does not settle -- an odd-exponent
+    symmetric factor with p = 3 (mod 4) dividing g(-1), but no such prime to an odd power in the
+    determinant -- is genuinely 2-or-4 and needs a p-adic Witt computation; that case raises rather
+    than guess. Returns ``math.inf`` for infinite order and an ``int`` otherwise.
+    """
+    results = invariants.compute_all(
+        knot, ["signature", "signature_function", "alexander_polynomial", "determinant"], validate)
+    return _algebraic_order(
+        knot.shown_as, results["signature"].value, results["signature_function"].value,
+        results["alexander_polynomial"].value, results["determinant"].value)
+
+
+def _algebraic_order(shown, signature, signature_breaks, alexander, determinant):
+    """The algebraic concordance order from the computed invariants; raises on the 2-or-4 case."""
+    # Infinite order is seen by a nonzero Tristram-Levine signature on an arc between roots; the
+    # value exactly at a root (point.at) is of the degenerate form there and is not that signature.
+    if signature != 0 or any(point.before or point.after for point in signature_breaks):
+        return math.inf
+    symmetric_odd = [factor for factor, exponent in factored(list(alexander))
+                     if exponent % 2 == 1 and _is_symmetric(factor)]
+    if not symmetric_odd:
+        return 1
+    determinant_primes = _prime_exponents(determinant)
+    if any(prime % 4 == 3 and exponent % 2 == 1 for prime, exponent in determinant_primes.items()):
+        return 4
+    order_four_primes = {prime for factor in symmetric_odd
+                         for prime in _prime_exponents(_at_minus_one(factor)) if prime % 4 == 3}
+    if not order_four_primes:
+        return 2
+    raise TetradromeError(
+        f"{shown}: the algebraic concordance order is 2 or 4; telling them apart needs a p-adic "
+        f"Witt computation at {sorted(order_four_primes)}, which is not implemented.")

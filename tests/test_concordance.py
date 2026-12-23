@@ -154,3 +154,61 @@ def test_slice_status_is_undetermined_for_a_slice_knot():
     verdict = slice_status(knots.from_name("6_1"), validate="off")
     assert verdict.topologically_slice is None and verdict.smoothly_slice is None
     assert verdict.obstructed_by == ()
+
+
+import math
+from types import SimpleNamespace
+
+from tetradrome.concordance import _algebraic_order, algebraic_concordance_order
+from tetradrome.invariants.signature_function import signature_function
+
+_ORDER_NAMES = [row["name"] for row in ki.rows()[1:2977:20]]
+
+
+def _knotinfo_order(name):
+    value = str(ki.lookup(knots.from_name(name).identity).get("algebraic_concordance_order")).strip()
+    return math.inf if value in ("infty", "infinity") else (int(value) if value in ("1", "2", "4")
+                                                             else None)
+
+
+@pytest.mark.parametrize("name", [n for n in _ORDER_NAMES if _knotinfo_order(n) is not None])
+def test_algebraic_concordance_order_matches_knotinfo(name):
+    """A broad sweep, computed directly (no scheduler) from the Seifert form for speed."""
+    expected = _knotinfo_order(name)
+    v = nonsingular(seifert_matrix_from_pd(reduced(knots.from_name(name).pd_code)))
+    from tetradrome.invariants import seifert
+    try:
+        got = _algebraic_order(name, seifert.signature(v), signature_function(v),
+                               alexander_polynomial(v), seifert.determinant(v))
+    except TetradromeError:
+        assert expected in (2, 4)   # the genuine 2-or-4 case the p-adic step would settle
+    else:
+        assert got == expected
+
+
+def test_algebraic_concordance_order_values():
+    order = lambda name: algebraic_concordance_order(knots.from_name(name), validate="off")
+    assert order("3_1") == math.inf     # nonzero signature
+    assert order("4_1") == 2            # symmetric odd factor, no p = 3 mod 4 in the determinant
+    assert order("6_1") == 1            # reciprocal-pair factors, no symmetric odd factor
+    assert order("7_7") == 4            # p = 3 mod 4 to an odd power in the determinant
+
+
+def test_the_two_or_four_case_refuses_rather_than_guess():
+    with pytest.raises(TetradromeError, match="2 or 4"):
+        algebraic_concordance_order(knots.from_name("10_10"), validate="off")
+
+
+def test_a_signature_only_at_a_root_is_not_infinite_order():
+    """The degenerate value at a root (point.at) is not a concordance signature; only arcs count."""
+    at_a_root = [SimpleNamespace(before=0, at=4, after=0)]
+    assert _algebraic_order("x", 0, at_a_root, [2, -5, 2], 9) == 1          # 6_1-shaped
+    on_an_arc = [SimpleNamespace(before=0, at=0, after=2)]
+    assert _algebraic_order("x", 0, on_an_arc, [2, -5, 2], 9) == math.inf   # a real arc signature
+
+
+def test_algebraic_order_logic_by_branch():
+    assert _algebraic_order("x", -2, [], [1, -1, 1], 3) == math.inf   # nonzero ordinary signature
+    assert _algebraic_order("x", 0, [], [2, -5, 2], 9) == 1           # no symmetric odd factor
+    assert _algebraic_order("x", 0, [], [1, -3, 1], 5) == 2           # symmetric odd, det 5
+    assert _algebraic_order("x", 0, [], [1, -1, 1], 3) == 4           # symmetric odd, det 3 (3 mod 4)
