@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..engines.cube import circle_count
+from .braiding import braid_from_pd
+from .codes import gauss_code
 from .model import PDCode
 from .oriented import OrientedDiagram
 
@@ -75,3 +77,68 @@ def positivity(pd: PDCode) -> Witness:
               "every crossing is negative (the mirror image is positive)." if negative else
               f"{signs.count(1)} of {len(signs)} crossings are positive.")
     return Witness(positive, False, detail)
+
+
+def positive_braid(pd: PDCode) -> Witness:
+    """A diagram's braid word is positive when every generator is, which certifies a positive-braid knot."""
+    if not pd:
+        return Witness(True, True, "the unknot closes the empty positive braid.")
+    word = braid_from_pd(pd)
+    holds = bool(word) and all(generator > 0 for generator in word)
+    return Witness(holds, False, "a braid word for this diagram is positive." if holds
+                   else "the braid word for this diagram has a negative generator.")
+
+
+def strongly_quasipositive(pd: PDCode) -> Witness:
+    """A positive diagram or braid witnesses strong quasipositivity (positive links are, Rudolph)."""
+    if not pd:
+        return Witness(True, True, "the unknot is strongly quasipositive.")
+    holds = positivity(pd).holds or positive_braid(pd).holds
+    return Witness(holds, False,
+                   "a positive diagram or braid witnesses it (positive links are strongly "
+                   "quasipositive, Rudolph)." if holds
+                   else "no positive diagram or braid witnesses this knot.")
+
+
+def quasipositive(pd: PDCode) -> Witness:
+    """A strongly quasipositive knot is quasipositive."""
+    if not pd:
+        return Witness(True, True, "the unknot is quasipositive.")
+    holds = strongly_quasipositive(pd).holds
+    return Witness(holds, False, "strongly quasipositive, hence quasipositive." if holds
+                   else "no strong-quasipositivity witness, so quasipositivity stays open.")
+
+
+def _alternates(code: tuple[int, ...]) -> bool:
+    """Whether a Gauss code's over/under signs alternate cyclically -- an alternating diagram."""
+    return bool(code) and all((code[i] > 0) != (code[(i + 1) % len(code)] > 0)
+                              for i in range(len(code)))
+
+
+def _one_switch_from_alternating(code: tuple[int, ...]) -> bool:
+    """Whether flipping one crossing's two Gauss entries gives an alternating code."""
+    return any(_alternates(tuple(-entry if abs(entry) == name else entry for entry in code))
+               for name in {abs(entry) for entry in code})
+
+
+def quasi_alternating(pd: PDCode) -> Witness:
+    """An alternating diagram certifies a quasi-alternating knot."""
+    if not pd:
+        return Witness(True, True, "the unknot is quasi-alternating.")
+    holds = _alternates(gauss_code(pd)[0])
+    return Witness(holds, False,
+                   "this diagram is alternating (alternating links are quasi-alternating)." if holds
+                   else "this diagram is not alternating.")
+
+
+def almost_alternating(pd: PDCode) -> Witness:
+    """One crossing switch from alternating, but not alternating, witnesses an almost-alternating knot.
+
+    The witness is usually not a minimal diagram, so a reduced diagram seldom has it -- one of the
+    properties a single diagram rarely decides.
+    """
+    code = gauss_code(pd)[0] if pd else ()
+    holds = bool(code) and not _alternates(code) and _one_switch_from_alternating(code)
+    return Witness(holds, False,
+                   "this diagram is one crossing switch from alternating and not alternating." if holds
+                   else "this diagram is alternating or more than one switch from it.")

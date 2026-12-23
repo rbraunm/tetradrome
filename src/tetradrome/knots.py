@@ -18,12 +18,17 @@ from .diagrams.codes import gauss_code as _gauss_code
 from .diagrams import links as _links
 from .diagrams.predicates import Witness
 from .diagrams.predicates import adequacy as _adequacy
+from .diagrams.predicates import almost_alternating as _almost_alternating
+from .diagrams.predicates import positive_braid as _positive_braid
 from .diagrams.predicates import positivity as _positivity
+from .diagrams.predicates import quasi_alternating as _quasi_alternating
+from .diagrams.predicates import quasipositive as _quasipositive
+from .diagrams.predicates import strongly_quasipositive as _strongly_quasipositive
 from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "phi", "positivity", "turaev_genus_bound", "upsilon", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "almost_alternating", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "phi", "positive_braid", "positivity", "quasi_alternating", "quasipositive", "strongly_quasipositive", "turaev_genus_bound", "upsilon", "whitehead_double",
 ]
 
 
@@ -116,6 +121,31 @@ def positivity(knot: NormalizedDiagram) -> Witness:
 def turaev_genus_bound(knot: NormalizedDiagram) -> int:
     """An upper bound on the knot's Turaev genus, from its reduced diagram."""
     return _turaev_genus_bound(_diagram(knot))
+
+
+def positive_braid(knot: NormalizedDiagram) -> Witness:
+    """Whether a braid word for the reduced diagram is positive, certifying a positive-braid knot."""
+    return _positive_braid(_diagram(knot))
+
+
+def strongly_quasipositive(knot: NormalizedDiagram) -> Witness:
+    """Whether the reduced diagram witnesses strong quasipositivity (a positive diagram or braid)."""
+    return _strongly_quasipositive(_diagram(knot))
+
+
+def quasipositive(knot: NormalizedDiagram) -> Witness:
+    """Whether the reduced diagram witnesses quasipositivity (via strong quasipositivity)."""
+    return _quasipositive(_diagram(knot))
+
+
+def quasi_alternating(knot: NormalizedDiagram) -> Witness:
+    """Whether the reduced diagram is alternating, which certifies a quasi-alternating knot."""
+    return _quasi_alternating(_diagram(knot))
+
+
+def almost_alternating(knot: NormalizedDiagram) -> Witness:
+    """Whether the reduced diagram is one crossing switch from alternating (not itself alternating)."""
+    return _almost_alternating(_diagram(knot))
 
 
 def gauss_code(knot: NormalizedDiagram) -> tuple[tuple[int, ...], dict]:
