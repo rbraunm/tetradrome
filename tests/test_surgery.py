@@ -146,3 +146,16 @@ def test_negative_surgery_negates_the_mirror_s_positive_surgery():
     mirror_positive = surgery.surgery_d_invariants(knots.mirror(trefoil), 7)
     assert negative == {i: -value for i, value in mirror_positive.items()}
     assert set(negative) == set(range(7))
+
+
+def test_lens_space_d_general_reduces_to_the_n_1_case():
+    for n in (2, 5, 7, 9):
+        for i in range(n):
+            assert surgery.lens_space_d_general(n, 1, i) == surgery.lens_space_d(n, i)
+
+
+def test_rational_surgery_d_invariants_of_the_trefoil():
+    # 5/2-surgery on the right-handed trefoil, checked against yui-hfk
+    d = surgery.surgery_d_invariants(knots.from_name("3_1"), Fraction(5, 2))
+    assert d == {0: Fraction(-8, 5), 1: Fraction(-8, 5), 2: Fraction(-2, 5),
+                 3: Fraction(0), 4: Fraction(-2, 5)}
