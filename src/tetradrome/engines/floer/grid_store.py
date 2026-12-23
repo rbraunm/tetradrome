@@ -12,6 +12,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ...diagrams.links import component_count
 from ...diagrams.model import PDCode
 from ...diagrams.reduction import reduced, relabellings
 from ...scheduler.calibration_store import store_directory
@@ -75,7 +76,9 @@ def _alternating(diagram: PDCode) -> bool:
 
 
 def smallest_grid(diagram: PDCode) -> GridDiagram:
-    if not diagram or _alternating(diagram):
+    # The relabelling search that shrinks a non-alternating grid is knot-only, so a link (and an
+    # alternating knot, whose own diagram is already minimal) builds its grid directly.
+    if not diagram or component_count(diagram) > 1 or _alternating(diagram):
         return built(diagram)
     best = None
     for code in relabellings(diagram):
