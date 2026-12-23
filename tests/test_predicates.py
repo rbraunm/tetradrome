@@ -12,9 +12,20 @@ NAMES = [row["name"] for row in ki.rows()[1:2977:60]]
 def test_a_positivity_certificate_never_contradicts_knotinfo(name):
     """Certifying a property KnotInfo denies raises; this sweep asserts it never does."""
     knot = knots.from_name(name)
-    for certificate in (predicates.positive(knot), predicates.positive_braid(knot)):
+    for certificate in (predicates.positive(knot), predicates.positive_braid(knot),
+                        predicates.strongly_quasipositive(knot), predicates.quasipositive(knot)):
         if certificate.certified:
             assert certificate.tabulated is True
+
+
+def test_positivity_implies_strong_quasipositivity_and_quasipositivity():
+    """5_2 is positive but not a positive braid, yet still certified strongly quasipositive."""
+    knot = knots.from_name("5_2")
+    assert predicates.strongly_quasipositive(knot).certified
+    assert predicates.quasipositive(knot).certified
+    figure_eight = knots.from_name("4_1")
+    assert not predicates.strongly_quasipositive(figure_eight).certified
+    assert not predicates.quasipositive(figure_eight).certified
 
 
 def test_positive_and_positive_braid_on_a_torus_knot():

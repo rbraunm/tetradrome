@@ -72,3 +72,24 @@ def positive_braid(knot: NormalizedDiagram) -> Certificate:
         "a braid word read from this diagram is positive" if certified
         else "the braid word read from this diagram has a negative generator",
         "positive_braid")
+
+
+def strongly_quasipositive(knot: NormalizedDiagram) -> Certificate:
+    """Certified when the knot is positive: positive links are strongly quasipositive (Rudolph)."""
+    certified = positive(knot).certified or positive_braid(knot).certified
+    return _certificate(
+        knot, "strongly quasipositive", certified,
+        "a positive diagram or braid certifies positivity, and positive links are strongly "
+        "quasipositive (Rudolph)" if certified
+        else "no positive diagram or braid witnesses this knot, so it is not certified here",
+        "strongly_quasipositive")
+
+
+def quasipositive(knot: NormalizedDiagram) -> Certificate:
+    """Certified when the knot is strongly quasipositive, which is a special case of quasipositive."""
+    certified = strongly_quasipositive(knot).certified
+    return _certificate(
+        knot, "quasipositive", certified,
+        "a strongly quasipositive knot is quasipositive" if certified
+        else "not certified strongly quasipositive, so not certified quasipositive here",
+        "quasipositive")
