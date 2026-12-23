@@ -205,12 +205,17 @@ def _known_value_run(inputs, deps):
 
 
 def _known_value_job(name: str, knot, invariant: str) -> Job:
-    """An oracle's answer computed beside the calculation, before the native value is known."""
+    """An oracle's answer computed beside the calculation, before the native value is known.
+
+    It runs inline, in the scheduler's own process, so it overlaps the native calculation in its
+    worker and still sees the wired validators as configured here -- a worker reimports the registry
+    and would miss any wired at runtime. Its work is an external process or released-GIL C either
+    way, so a worker of its own would buy nothing.
+    """
     return Job(
         key=("known", name), run=_known_value_run, inputs=(name, knot, invariant),
         kind=f"oracle.{name}", cost=1.0,
-        paths=(ComputePath(Placement.CPU_UNPINNED, cores=1, ram_bytes=_ORACLE_RAM_BYTES),
-               ComputePath(Placement.INLINE, cores=1, ram_bytes=_ORACLE_RAM_BYTES)),
+        paths=(ComputePath(Placement.INLINE, cores=1, ram_bytes=_ORACLE_RAM_BYTES),),
     )
 
 
