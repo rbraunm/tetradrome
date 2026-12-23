@@ -170,6 +170,32 @@ def test_convention_mismatched_oracles_decline_link_khovanov(name):
     assert validator.known_value(hopf, "khovanov_homology") is None
 
 
+@pytest.mark.parametrize("invariant", ["jones_polynomial", "homfly_polynomial", "determinant"])
+def test_regina_declines_a_link_for_its_knot_only_invariants(invariant):
+    # Regina orients a link's components its own way, so its Jones and HOMFLY of a link differ from
+    # the native ones by the power of t that orientation fixes (coefficients agree, degrees do not),
+    # and it computes the Alexander polynomial -- the determinant's source -- only for one component.
+    # It declines a link rather than raise a false disagreement (or crash on the precondition).
+    from tetradrome.backends import registry
+    validator = registry.validator_named("regina")
+    if not validator.is_available():
+        pytest.skip("regina is not installed on this host")
+    hopf = knots.link_from_braid([1, 1])
+    assert validator.known_value(hopf, invariant) is None
+
+
+def test_regina_still_validates_a_knot_jones_polynomial():
+    # The link decline must not touch the knot path: Regina agrees with the native trefoil Jones.
+    from tetradrome.backends import registry
+    from tetradrome.invariants import compute
+    validator = registry.validator_named("regina")
+    if not validator.is_available():
+        pytest.skip("regina is not installed on this host")
+    trefoil = knots.from_name("3_1")
+    assert validator.known_value(trefoil, "jones_polynomial") == compute(
+        trefoil, "jones_polynomial", validate="off").value
+
+
 @pytest.mark.parametrize("name", ["ykh", "knotjob", "sage"])
 def test_matching_oracles_validate_link_khovanov(name):
     # these agree with the native link Khovanov convention, so they validate a link

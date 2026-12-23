@@ -96,6 +96,15 @@ class ReginaValidator:
         """Regina's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
+        from ..diagrams.links import component_count
+
+        if component_count(knot.pd_code) > 1:
+            # Regina is a knot-only validator here. It orients a link's components by its own
+            # convention, so its Jones and HOMFLY polynomials of a link differ from the native ones
+            # by the power of t that orientation fixes (the coefficients agree; the degrees do not),
+            # and it computes the Alexander polynomial only for a one-component link at all. Rather
+            # than raise a false disagreement, it declines every link.
+            return None
         import regina
 
         link = regina.Link.fromPD([list(crossing) for crossing in knot.pd_code])
