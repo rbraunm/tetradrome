@@ -222,3 +222,45 @@ def test_reduced_khovanov_of_a_link_computes_through_the_cube():
         assert result.provenance.engine_choice == "automatic"
     integral = compute(hopf, "reduced_integral_khovanov_homology", validate="off")
     assert integral.value == {(0, 1): (1, ()), (2, 5): (1, ())}
+
+
+def _laurent_mul(a, b):
+    result: dict = {}
+    for e1, c1 in a.items():
+        for e2, c2 in b.items():
+            result[e1 + e2] = result.get(e1 + e2, 0) + c1 * c2
+    return {e: c for e, c in result.items() if c}
+
+
+def _laurent_shift_to_zero(poly):
+    poly = {e: c for e, c in poly.items() if c}
+    low = min(poly)
+    return {e - low: c for e, c in poly.items()}
+
+
+@pytest.mark.parametrize("braid,components", [
+    ([1, 1], 2), ([1, 1, 2, 2], 3), ([1, 1, 1, 1], 2), ([1, 1, 1, 1, 1, 1], 2)])
+def test_link_grid_euler_characteristic_matches_the_multivariable_alexander(braid, components):
+    # The collapsed (n - l) Alexander grading is validated by the grid's graded Euler characteristic
+    # reproducing +-(1 - t^-1)^(n-l) (t^(1/2) - t^(-1/2))^l Delta_multi(t, ..., t). Exponents are
+    # doubled so half-integers stay integral.
+    from fractions import Fraction
+    from tetradrome.diagrams.reduction import reduced
+    from tetradrome.engines.floer import alexander_euler_characteristic
+    from tetradrome.engines.floer.grid_construction import built
+    link = knots.link_from_braid(braid)
+    grid = built(reduced(link.pd_code))
+    assert grid.components == components
+    chi = {int(2 * Fraction(a)): c for a, c in alexander_euler_characteristic(grid).items()}
+    specialized: dict = {}
+    for exponents, coefficient in knots.multivariable_alexander(link).items():
+        key = 2 * sum(exponents)
+        specialized[key] = specialized.get(key, 0) + coefficient
+    expected = {0: 1}
+    for _ in range(grid.n - components):
+        expected = _laurent_mul(expected, {0: 1, -2: -1})          # (1 - t^-1)
+    for _ in range(components):
+        expected = _laurent_mul(expected, {1: 1, -1: -1})          # (t^(1/2) - t^(-1/2))
+    expected = _laurent_mul(expected, specialized)
+    left, right = _laurent_shift_to_zero(chi), _laurent_shift_to_zero(expected)
+    assert left == right or left == {e: -c for e, c in right.items()}
