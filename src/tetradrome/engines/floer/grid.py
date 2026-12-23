@@ -45,19 +45,20 @@ class GridDiagram:
             a, b = groups[key]
             return b if a == i else a
 
-        color = {0: 0}
-        cur, use_row = 0, True
-        while True:
-            nxt = (partner(by_row, cur, pts[cur][0]) if use_row
-                   else partner(by_col, cur, pts[cur][1]))
-            if nxt in color:
-                break
-            color[nxt] = 1 - color[cur]
-            cur, use_row = nxt, not use_row
-        if len(color) != 2 * n:
-            raise TetradromeError(
-                "markers do not form a single knot cycle (a link, or bad alternation)."
-            )
+        # Two-colour the markers O/X around each cycle; a knot is one cycle, a link several.
+        color: dict[int, int] = {}
+        for start in range(2 * n):
+            if start in color:
+                continue
+            color[start] = 0
+            cur, use_row = start, True
+            while True:
+                nxt = (partner(by_row, cur, pts[cur][0]) if use_row
+                       else partner(by_col, cur, pts[cur][1]))
+                if nxt in color:
+                    break
+                color[nxt] = 1 - color[cur]
+                cur, use_row = nxt, not use_row
         o = [0] * n
         x = [0] * n
         for i, (r, c) in enumerate(pts):
@@ -82,6 +83,25 @@ class GridDiagram:
     def o_cells(self) -> frozenset:
         """The n cells holding an O marker, as (row, column) pairs."""
         return frozenset((r, self.O[r]) for r in range(self.n))
+
+    @cached_property
+    def components(self) -> int:
+        """How many link components the grid draws (1 for a knot).
+
+        Follow each row from its O to its X, then up its X column to that column's O, and count the
+        closed loops this traces."""
+        row_of_o = {self.O[r]: r for r in range(self.n)}
+        seen: set[int] = set()
+        loops = 0
+        for start in range(self.n):
+            if start in seen:
+                continue
+            loops += 1
+            r = start
+            while r not in seen:
+                seen.add(r)
+                r = row_of_o[self.X[r]]
+        return loops
 
     def generators(self):
         """Permutations sigma, each with a point at (row i, column sigma[i])."""
