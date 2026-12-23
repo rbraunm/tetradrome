@@ -292,6 +292,10 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if invariant not in supported():
         raise ValueError(f"compute does not support {invariant!r}; supported: {supported()}")
     chosen = _engine_for(invariant, engine)
+    if engine == "auto" and chosen == "scan" and "cube" in _ENGINES[invariant]:
+        from ..diagrams.links import component_count
+        if component_count(knot.pd_code) > 1:
+            chosen = "cube"   # the scan engine orients one component; a link goes through the cube
     diagram_input = "braid_word" if knot.source_notation == "braid_word" else "pd_code"
 
     calculation, method, read = _ENGINES[invariant][chosen]
