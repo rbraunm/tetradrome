@@ -11,7 +11,7 @@ from math import ceil
 
 from . import invariants
 from .backends import knotinfo_backend
-from .diagrams import NormalizedDiagram, OrientedDiagram
+from .diagrams import NormalizedDiagram, OrientedDiagram, from_pd
 from .diagrams.reduction import reduced
 from .errors import TetradromeError
 from .fourmanifolds.branched_double_covers import is_alternating
@@ -296,3 +296,53 @@ def topological_concordance_genus(knot: NormalizedDiagram, validate: str = "stri
     genus."""
     return _genus_below_obstructions(knot, "topological", "topological concordance genus",
                                      "topological_concordance_genus", validate)
+
+
+@dataclass(frozen=True)
+class UnknottingOneCertificate:
+    """Whether a crossing of the knot's diagram, when changed, is the unknot (so the knot has
+    unknotting number one). Sound and one-sided: a crossing certifies u = 1; none found is
+    inconclusive, since an unknotting crossing may live only in another diagram."""
+
+    knot: str
+    crossing: int | None   # the index in the reduced diagram whose change is the unknot, or None
+    certified: bool        # True when this diagram certifies u = 1
+    witness: str
+
+
+def _change_crossing(diagram, index: int):
+    """The diagram with crossing ``index`` changed (over and under swapped), by the mirror's own
+    sign-dependent rotation applied to that one crossing."""
+    signs = OrientedDiagram.from_pd(diagram).signs
+    crossings = list(diagram)
+    crossing = crossings[index]
+    crossings[index] = (crossing[3:] + crossing[:3] if signs[index] > 0
+                        else crossing[1:] + crossing[:1])
+    return tuple(crossings)
+
+
+def unknotting_one_certificate(knot: NormalizedDiagram,
+                               validate: str = "strict") -> UnknottingOneCertificate:
+    """Search the knot's diagram for a crossing whose change gives the unknot, certifying u = 1.
+
+    The Kronheimer-Mrowka theorem makes this sound: the reduced Khovanov homology of a knot has
+    rank one over Q if and only if the knot is the unknot. So a crossing change whose result either
+    reduces to no crossings or has reduced rational Khovanov homology of rank one is an unknotting
+    crossing, and the knot's unknotting number is one. Finding none is inconclusive -- an unknotting
+    crossing can live only in a diagram other than this one -- never a proof that u > 1.
+    """
+    diagram = reduced(knot.pd_code)
+    for index in range(len(diagram)):
+        changed = reduced(_change_crossing(diagram, index))
+        if not changed:
+            return UnknottingOneCertificate(knot.shown_as, index, True,
+                                            "the crossing change reduces to the unknot")
+        reduced_khovanov = invariants.compute(from_pd(changed),
+                                              "reduced_rational_khovanov_homology", validate=validate)
+        if sum(reduced_khovanov.value.values()) == 1:
+            return UnknottingOneCertificate(
+                knot.shown_as, index, True,
+                "the crossing change has reduced Khovanov homology of rank one, so it is the unknot "
+                "(Kronheimer-Mrowka)")
+    return UnknottingOneCertificate(knot.shown_as, None, False,
+                                    "no crossing of this diagram is an unknotting crossing")
