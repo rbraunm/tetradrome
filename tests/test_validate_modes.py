@@ -159,12 +159,16 @@ def test_not_run_verdict_is_recorded_for_an_oracle_that_cannot_check(monkeypatch
 
 
 def test_registry_reports_kfh_wired_for_the_floer_invariants():
-    for invariant in ("knot_floer_homology", "ozsvath_szabo_tau", "three_genus", "fibered", "nu",
-                      "epsilon", "l_space_knot"):
-        wired = registry.wired_validators(invariant)
-        assert [v.name for v in wired] == ["knot_floer_homology"]
+    floer = ("knot_floer_homology", "ozsvath_szabo_tau", "three_genus", "fibered", "nu",
+             "epsilon", "l_space_knot")
+    for invariant in floer:
+        assert "knot_floer_homology" in [v.name for v in registry.wired_validators(invariant)]
         assert registry.unwired_oracles(invariant) == ()
         assert registry.computed_oracle_exists(invariant)
+    # yui-hfk rides along only as a second validator for tau, nowhere else.
+    assert "yui_hfk" in [v.name for v in registry.wired_validators("ozsvath_szabo_tau")]
+    for invariant in (name for name in floer if name != "ozsvath_szabo_tau"):
+        assert "yui_hfk" not in [v.name for v in registry.wired_validators(invariant)]
 
 
 def test_registry_reports_regina_wired_for_the_classical_three():
