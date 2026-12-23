@@ -217,3 +217,24 @@ def test_unknotting_one_certificate_is_sound_and_one_sided(name, crossing_found)
     else:
         # no false certification: a knot of unknotting number >= 1 has no unknotting crossing here
         assert certificate.crossing is None
+
+
+@pytest.mark.parametrize("name,least", [
+    ("3_1", 1), ("5_1", 2), ("7_1", 3), ("4_1", 1), ("8_18", 2)])
+def test_algebraic_unknotting_number_lower_bound(name, least):
+    # u_a >= ceil(|sigma|/2), refined by the Nakanishi index (which gives 8_18 its bound of 2
+    # where the signature is zero); all <= KnotInfo's algebraic unknotting number.
+    found = bounds.algebraic_unknotting_number(knots.from_name(name), validate="off")
+    assert found.least == least
+    if found.tabulated is not None:
+        assert found.least <= found.tabulated
+
+
+_ALGEBRAIC_UNKNOTTING_NAMES = [row["name"] for row in ki.rows()[1:1400:60]]
+
+
+@pytest.mark.parametrize("name", _ALGEBRAIC_UNKNOTTING_NAMES)
+def test_the_algebraic_unknotting_bound_never_exceeds_knotinfo(name):
+    found = bounds.algebraic_unknotting_number(knots.from_name(name), validate="off")
+    if found.tabulated is not None:
+        assert found.least <= found.tabulated

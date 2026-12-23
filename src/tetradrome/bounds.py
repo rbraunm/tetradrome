@@ -69,7 +69,12 @@ def _column(knot: NormalizedDiagram, name: str) -> str | None:
 
 
 def _integer(raw: str | None) -> int | None:
-    value = None if raw is None else ast.literal_eval(raw)
+    if raw is None:
+        return None
+    try:
+        value = ast.literal_eval(raw)
+    except (ValueError, SyntaxError):
+        return None   # a tabulation that is not a plain literal (e.g. "1 or 2"): no cross-check
     return value if isinstance(value, int) else None
 
 
@@ -206,6 +211,29 @@ def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Boun
                            "is at most the unknotting number; bounded below here over Q[t, 1/t]"))
     return _bounded(knot, "unknotting number", below, [],
                     _integer(_column(knot, "unknotting_number")))
+
+
+def algebraic_unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """Lower bounds on the algebraic unknotting number from the signature and the Nakanishi index.
+
+    The algebraic unknotting number u_a is at most the unknotting number, and an algebraic
+    unknotting operation moves the signature by at most two and adds at most one Alexander-module
+    generator, so u_a >= ceil(|sigma| / 2) and u_a >= the Nakanishi index. The Montesinos
+    obstruction is geometric -- it bounds u, not u_a -- so it is not used here.
+    """
+    signature = invariants.compute(knot, "signature", validate=validate)
+    below = [Bound((abs(signature.value) + 1) // 2,
+                   "the signature moves by at most 2 under an algebraic unknotting operation, so "
+                   "u_a >= ceil(|sigma| / 2)", (signature,))]
+    diagram = reduced(knot.pd_code)
+    nakanishi = (seifert.nakanishi_lower_bound(seifert.seifert_matrix_from_pd(diagram))
+                 if diagram else 0)
+    if nakanishi > 0:
+        below.append(Bound(nakanishi,
+                           "the Alexander module needs at most u_a generators, so the Nakanishi "
+                           "index is at most the algebraic unknotting number"))
+    return _bounded(knot, "algebraic unknotting number", below, [],
+                    _integer(_column(knot, "unknotting_number_algebraic")))
 
 
 def _double_branched_cover_forbids_unknotting_one(pd_code) -> bool:
