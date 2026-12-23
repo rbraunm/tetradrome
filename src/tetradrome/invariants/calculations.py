@@ -83,6 +83,9 @@ _CUBE = {
     "khovanov_cube_f2": (khovanov.khovanov_homology, 2048),
     "khovanov_cube_q": (khovanov.khovanov_homology_q, 40 * 1024),
     "khovanov_cube_z": (khovanov.khovanov_homology_z, 40 * 1024),
+    "reduced_khovanov_cube_f2": (khovanov.reduced_khovanov_homology, 2048),
+    "reduced_khovanov_cube_q": (khovanov.reduced_khovanov_homology_q, 40 * 1024),
+    "reduced_khovanov_cube_z": (khovanov.reduced_khovanov_homology_z, 40 * 1024),
     "lee_quantum_filtration": (khovanov.rasmussen_s, 40 * 1024),
     "odd_khovanov_cube_z": (odd.reduced_odd_khovanov, 16 * 1024),
 }
@@ -156,11 +159,14 @@ _ENGINES = {
                                    "cube": ("khovanov_cube_z", "khovanov_cube_z", _itself)},
     "khovanov_width": {"scan": ("khovanov_scan_z", "khovanov_scan_z_width", _width)},
     "reduced_khovanov_homology": {
-        "scan": ("reduced_khovanov_scan_f2", "reduced_khovanov_scan_f2", _itself)},
+        "scan": ("reduced_khovanov_scan_f2", "reduced_khovanov_scan_f2", _itself),
+        "cube": ("reduced_khovanov_cube_f2", "reduced_khovanov_cube_f2", _itself)},
     "reduced_rational_khovanov_homology": {
-        "scan": ("reduced_khovanov_scan_q", "reduced_khovanov_scan_q", _itself)},
+        "scan": ("reduced_khovanov_scan_q", "reduced_khovanov_scan_q", _itself),
+        "cube": ("reduced_khovanov_cube_q", "reduced_khovanov_cube_q", _itself)},
     "reduced_integral_khovanov_homology": {
-        "scan": ("reduced_khovanov_scan_z", "reduced_khovanov_scan_z", _itself)},
+        "scan": ("reduced_khovanov_scan_z", "reduced_khovanov_scan_z", _itself),
+        "cube": ("reduced_khovanov_cube_z", "reduced_khovanov_cube_z", _itself)},
     "reduced_integral_odd_khovanov_homology": {
         "cube": ("odd_khovanov_cube_z", "odd_khovanov_cube_z", _itself)},
     "rasmussen_s": {"scan": ("bar_natan_scan_q", "bar_natan_scan_q", _itself),
@@ -181,7 +187,8 @@ ENGINES = ("auto", *dict.fromkeys(engine for engines in _ENGINES.values() for en
 # auto would otherwise pick the knot-only scan engine. Knot-only invariants (rasmussen_s and the
 # Floer family) are absent: on a link they refuse rather than return a meaningless value.
 _LINK_CAPABLE_CUBE = {"khovanov_homology", "rational_khovanov_homology", "jones_polynomial",
-                      "integral_khovanov_homology"}
+                      "integral_khovanov_homology", "reduced_khovanov_homology",
+                      "reduced_rational_khovanov_homology", "reduced_integral_khovanov_homology"}
 
 # What a pre-warmed worker holds before the calculation, as measured.
 _WORKER_BASE_BYTES = 26 * 2**20

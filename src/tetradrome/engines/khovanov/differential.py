@@ -84,9 +84,36 @@ def _enumerate_generators(pd: PDCode):
     return resolved, gens
 
 
-def _raw_differential(pd: PDCode):
+def _basepoint_arc(pd: PDCode) -> int:
+    """A fixed arc to base the reduced theory at; a knot's reduced homology is basepoint-free, and
+    for a link this is the arc of least label (one chosen component)."""
+    return min(arc for crossing in pd for arc in crossing)
+
+
+def _reduced_generators(pd: PDCode):
+    """Reduced generators: the basepoint circle labelled x, with q shifted up by one so the unknot
+    sits at q = 0. The differential preserves this subcomplex (x stays x under merge and split)."""
+    base = _basepoint_arc(pd)
+    n_plus, n_minus = crossing_counts(pd)
+    resolved = {state: resolve(pd, state) for state in states(len(pd))}
+    gens = []
+    for state, circles in resolved.items():
+        s = sum(state)
+        i = s - n_minus
+        on_base = next(index for index, circle in enumerate(circles) if base in circle)
+        for bits in itertools.product((1, -1), repeat=len(circles)):
+            if bits[on_base] != -1:
+                continue
+            labeling = dict(zip(circles, bits))
+            j = sum(bits) + s + n_plus - 2 * n_minus + 1
+            key = (state, frozenset(labeling.items()))
+            gens.append((i, j, state, labeling, key))
+    return resolved, gens
+
+
+def _raw_differential(pd: PDCode, generators=_enumerate_generators):
     """Generators by (i, j), and each one's targets as (target_index, crossing) pairs."""
-    resolved, gens = _enumerate_generators(pd)
+    resolved, gens = generators(pd)
     by_grading: dict[tuple[int, int], list] = {}
     index: dict[tuple, tuple[int, int, int]] = {}
     labeling_of: dict[tuple, dict] = {}
@@ -116,9 +143,9 @@ def _quantum_gradings(by_grading) -> list[int]:
     return sorted({j for (_i, j) in by_grading})
 
 
-def khovanov_complexes(pd: PDCode) -> dict[int, GradedComplex]:
+def khovanov_complexes(pd: PDCode, generators=_enumerate_generators) -> dict[int, GradedComplex]:
     """The Khovanov complex over F2, by quantum grading."""
-    by_grading, raw = _raw_differential(pd)
+    by_grading, raw = _raw_differential(pd, generators)
     complexes: dict[int, GradedComplex] = {}
     for j in _quantum_gradings(by_grading):
         i_values = sorted(i for (i, jj) in by_grading if jj == j)
@@ -136,9 +163,9 @@ def khovanov_complexes(pd: PDCode) -> dict[int, GradedComplex]:
     return complexes
 
 
-def khovanov_complexes_q(pd: PDCode) -> dict[int, RationalComplex]:
+def khovanov_complexes_q(pd: PDCode, generators=_enumerate_generators) -> dict[int, RationalComplex]:
     """The Khovanov complex over Q, by quantum grading."""
-    by_grading, raw = _raw_differential(pd)
+    by_grading, raw = _raw_differential(pd, generators)
     complexes: dict[int, RationalComplex] = {}
     for j in _quantum_gradings(by_grading):
         i_values = sorted(i for (i, jj) in by_grading if jj == j)
@@ -157,11 +184,11 @@ def khovanov_complexes_q(pd: PDCode) -> dict[int, RationalComplex]:
     return complexes
 
 
-def khovanov_integral_complexes(pd: PDCode) -> dict[int, tuple[dict, dict]]:
+def khovanov_integral_complexes(pd: PDCode, generators=_enumerate_generators) -> dict[int, tuple[dict, dict]]:
     """Per quantum grading j, the integral Khovanov complex as ``(degrees, differential)`` for
     ``algebra.integral_complex.homology``: ``degrees`` maps each generator to its homological
     grading i, and ``differential`` maps a generator to ``{target: signed coefficient}``."""
-    by_grading, raw = _raw_differential(pd)
+    by_grading, raw = _raw_differential(pd, generators)
     complexes: dict[int, tuple[dict, dict]] = {}
     for j in _quantum_gradings(by_grading):
         i_values = sorted(i for (i, jj) in by_grading if jj == j)
