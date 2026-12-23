@@ -57,9 +57,10 @@ def test_a_bound_past_the_tabulated_value_raises():
 
 
 @pytest.mark.parametrize("name,least", [
-    ("3_1", 1), ("5_1", 2), ("7_1", 3), ("8_19", 3), ("10_124", 4), ("4_1", 0)])
+    ("3_1", 1), ("5_1", 2), ("7_1", 3), ("8_19", 3), ("10_124", 4), ("4_1", 1)])
 def test_unknotting_number_lower_bound(name, least):
-    # u >= ceil(|sigma|/2), refined by |s|/2; all <= KnotInfo's unknotting number.
+    # u >= ceil(|sigma|/2), refined by |s|/2 and by the Nakanishi index (which gives 4_1 the exact
+    # bound 1 where its zero signature and s give nothing); all <= KnotInfo's unknotting number.
     found = bounds.unknotting_number(knots.from_name(name), validate="off")
     assert found.least == least
 
