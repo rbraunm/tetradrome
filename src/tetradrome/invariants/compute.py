@@ -255,7 +255,9 @@ def _run_verdicts(validators, knot, invariant: str, value, precomputed: dict) ->
     for validator in validators:
         if validator.name in precomputed:
             known, version = precomputed[validator.name]
-            verdict = "not_run" if known is None else ("pass" if value == known else "fail")
+            verdict = ("not_run" if known is None
+                       else ("pass" if registry.values_agree(knot, invariant, value, known)
+                             else "fail"))
             out[validator.name] = (verdict, known, version)
         else:
             pending.append(validator)

@@ -64,6 +64,47 @@ def verdict_and_version(name: str, knot, invariant: str, value) -> tuple[str, An
     return verdict_value, known, flat_version(validator)
 
 
+# A link's orientation is a free choice, and an oracle may make it differently from the native
+# diagram. The Jones polynomial then differs only by the power of t the orientation fixes (the
+# coefficients are unchanged), and the Khovanov homology only by a single shift of both gradings; so
+# for a link these are compared up to that freedom rather than exactly. The signature, which shifts
+# by a linking number, has no such shift-free form and is not validated for a link here.
+_LINK_UP_TO_POWER = {"jones_polynomial"}
+_LINK_UP_TO_GRADING_SHIFT = {
+    "khovanov_homology", "rational_khovanov_homology", "integral_khovanov_homology",
+    "reduced_khovanov_homology", "reduced_rational_khovanov_homology",
+    "reduced_integral_khovanov_homology",
+}
+
+
+def _agree_up_to_a_power(value, known) -> bool:
+    """Two ``(low, coefficients)`` Jones polynomials with the same coefficients, any lowest power."""
+    return bool(value) and bool(known) and tuple(value[1]) == tuple(known[1])
+
+
+def _agree_up_to_a_grading_shift(value, known) -> bool:
+    """Two ``{(h, q): group}`` homologies that are one uniform ``(h, q)`` translation apart."""
+    if not value or not known or len(value) != len(known):
+        return value == known
+    low_value, low_known = min(value), min(known)
+    shift = (low_known[0] - low_value[0], low_known[1] - low_value[1])
+    return {(h + shift[0], q + shift[1]): group for (h, q), group in value.items()} == known
+
+
+def values_agree(knot, invariant: str, value, known) -> bool:
+    """Whether a native value and an oracle's agree, allowing a link's orientation freedom."""
+    if value is None or known is None:
+        return value == known
+    from ..diagrams.links import component_count
+
+    if component_count(knot.pd_code) > 1:
+        if invariant in _LINK_UP_TO_POWER:
+            return _agree_up_to_a_power(value, known)
+        if invariant in _LINK_UP_TO_GRADING_SHIFT:
+            return _agree_up_to_a_grading_shift(value, known)
+    return value == known
+
+
 def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any]:
     """``("pass" | "fail" | "not_run", what the validator says)``.
 
@@ -76,7 +117,7 @@ def verdict(validator: Validator, knot, invariant: str, value) -> tuple[str, Any
     known = validator.known_value(knot, invariant)
     if known is None:
         return "not_run", None
-    return ("pass" if value == known else "fail"), known
+    return ("pass" if values_agree(knot, invariant, value, known) else "fail"), known
 
 
 _WIRED: tuple[Validator, ...] = (

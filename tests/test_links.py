@@ -212,18 +212,33 @@ def test_convention_mismatched_oracles_decline_link_khovanov(name):
     assert validator.known_value(hopf, "khovanov_homology") is None
 
 
-@pytest.mark.parametrize("invariant", ["jones_polynomial", "homfly_polynomial", "determinant"])
+@pytest.mark.parametrize("invariant", ["homfly_polynomial", "determinant"])
 def test_regina_declines_a_link_for_its_knot_only_invariants(invariant):
-    # Regina orients a link's components its own way, so its Jones and HOMFLY of a link differ from
-    # the native ones by the power of t that orientation fixes (coefficients agree, degrees do not),
-    # and it computes the Alexander polynomial -- the determinant's source -- only for one component.
-    # It declines a link rather than raise a false disagreement (or crash on the precondition).
+    # Regina's HOMFLY of a link is for its own orientation, and it computes the Alexander polynomial
+    # -- the determinant's source -- only for one component, so it declines both for a link rather
+    # than raise a false disagreement or crash on the precondition. (Its Jones it does give: the
+    # registry compares a link's up to the power of t orientation fixes -- the next test.)
     from tetradrome.backends import registry
     validator = registry.validator_named("regina")
     if not validator.is_available():
         pytest.skip("regina is not installed on this host")
     hopf = knots.link_from_braid([1, 1])
     assert validator.known_value(hopf, invariant) is None
+
+
+def test_regina_gives_a_links_jones_polynomial_with_its_own_orientation():
+    # Regina computes a link's Jones (with half-integer powers); it is the native coefficients up to
+    # the power of t the orientation fixes, which the registry comparison allows.
+    from tetradrome.backends import registry
+    from tetradrome.invariants import compute
+    validator = registry.validator_named("regina")
+    if not validator.is_available():
+        pytest.skip("regina is not installed on this host")
+    hopf = knots.link_from_braid([1, 1])
+    regina_jones = validator.known_value(hopf, "jones_polynomial")
+    native_jones = compute(hopf, "jones_polynomial", validate="off").value
+    assert regina_jones is not None
+    assert tuple(regina_jones[1]) == tuple(native_jones[1])   # same coefficients, up to the power
 
 
 def test_regina_still_validates_a_knot_jones_polynomial():
@@ -236,6 +251,20 @@ def test_regina_still_validates_a_knot_jones_polynomial():
     trefoil = knots.from_name("3_1")
     assert validator.known_value(trefoil, "jones_polynomial") == compute(
         trefoil, "jones_polynomial", validate="off").value
+
+
+def test_a_links_jones_and_khovanov_validate_up_to_orientation():
+    from tetradrome.invariants import compute
+    # L4a1{0}: the native diagram orients it opposite to the oracles, so its Jones and Khovanov
+    # homology differ from theirs by the power of t and the grading shift that orientation fixes.
+    # The registry compares a link up to exactly that freedom, so strict validates rather than
+    # raising a false disagreement; the returned values are the native diagram's own, unchanged.
+    row = next(r for r in ROWS if r["name"] == "L4a1{0}")
+    link = knots.from_pd(_pd(row["pd_notation_vector"]))
+    jones = compute(link, "jones_polynomial", validate="strict")
+    assert jones.validation.is_validated
+    khovanov = compute(link, "integral_khovanov_homology", validate="strict")
+    assert khovanov.validation.is_validated
 
 
 @pytest.mark.parametrize("name", ["ykh", "knotjob", "sage"])

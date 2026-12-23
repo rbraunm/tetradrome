@@ -73,6 +73,29 @@ def _ascending_coefficients(poly: dict[int, int]) -> tuple[int, list[int]]:
     return low, [poly.get(exponent, 0) for exponent in range(low, high + 1)]
 
 
+def _jones_over_t(x_poly: dict[int, int]) -> tuple:
+    """A Jones polynomial in Regina's ``x = t^(1/2)`` as ``(lowest t-exponent, dense coefficients)``.
+
+    A knot's x-exponents are even (whole powers of t); an even-component link's are odd (the
+    half-integer powers Jones genuinely has there). Either way the terms are spaced by whole powers
+    of t, with a ``Fraction`` low when they are half-integers and an ``int`` when whole -- the form
+    the native Jones polynomial uses.
+    """
+    from fractions import Fraction
+
+    by_t: dict = {}
+    for exponent, coefficient in x_poly.items():
+        t_exponent = Fraction(exponent, 2)
+        by_t[t_exponent] = by_t.get(t_exponent, 0) + coefficient
+    by_t = {exponent: c for exponent, c in by_t.items() if c}
+    low, high = min(by_t), max(by_t)
+    span = high - low
+    if span.denominator != 1:
+        raise ValueError(f"regina Jones terms are not spaced by whole powers of t (span {span}).")
+    coefficients = [by_t.get(low + step, 0) for step in range(int(span) + 1)]
+    return (int(low) if low.denominator == 1 else low, coefficients)
+
+
 class ReginaValidator:
     name = "regina"
     covered_invariants = _COVERED
@@ -98,13 +121,7 @@ class ReginaValidator:
             return None
         from ..diagrams.links import component_count
 
-        if component_count(knot.pd_code) > 1:
-            # Regina is a knot-only validator here. It orients a link's components by its own
-            # convention, so its Jones and HOMFLY polynomials of a link differ from the native ones
-            # by the power of t that orientation fixes (the coefficients agree; the degrees do not),
-            # and it computes the Alexander polynomial only for a one-component link at all. Rather
-            # than raise a false disagreement, it declines every link.
-            return None
+        is_link = component_count(knot.pd_code) > 1
         import regina
 
         link = regina.Link.fromPD([list(crossing) for crossing in knot.pd_code])
@@ -112,13 +129,18 @@ class ReginaValidator:
             from ..invariants import jones
 
             x_poly = _parse_laurent(str(link.jones()), "x")
-            if any(exponent % 2 for exponent in x_poly):
+            if not is_link and any(exponent % 2 for exponent in x_poly):
                 raise ValueError(
-                    f"unexpected regina Jones (x = t^1/2 must have even exponents): "
+                    f"unexpected regina Jones (x = t^1/2 must have even exponents for a knot): "
                     f"{str(link.jones())!r}"
                 )
-            t_poly = {exponent // 2: c for exponent, c in x_poly.items()}
-            return jones.canonical_laurent(*_ascending_coefficients(t_poly))
+            # A link's Jones differs from the native one only by the power of t its orientation
+            # fixes; the registry's link comparison checks the coefficients up to that power.
+            return jones.canonical_laurent(*_jones_over_t(x_poly))
+        if is_link:
+            # Regina's HOMFLY of a link is for its own orientation (the native value, if any, is of
+            # another), and it computes the Alexander polynomial only for a one-component link.
+            return None
         if invariant == "homfly_polynomial":
             # Regina's alpha is 1 / v.
             return dict(sorted(((-alpha, z), c) for (alpha, z), c in
