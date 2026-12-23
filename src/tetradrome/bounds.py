@@ -12,6 +12,7 @@ from . import invariants
 from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram, OrientedDiagram
 from .diagrams.reduction import reduced
+from .engines import cube
 from .errors import TetradromeError
 from .fourmanifolds.forms import IntegralForm
 from .invariants import seifert
@@ -103,6 +104,31 @@ def thurston_bennequin(knot: NormalizedDiagram, validate: str = "strict") -> Bou
          Bound(min(j - i for i, j in khovanov.value),
                "tb is at most the least j - i that carries Khovanov homology (Ng)", (khovanov,))],
         int(listed.group(1)) if listed else None)
+
+
+def turaev_genus(knot: NormalizedDiagram) -> Bounded:
+    """The Turaev genus: the genus of the knot's Turaev surface, between 0 and this diagram's value.
+
+    A connected diagram D has Turaev-surface genus (c - s_A - s_B + 2) / 2, with s_A and s_B the
+    numbers of circles in its all-A and all-B Kauffman states; the knot's Turaev genus is the least
+    such over all diagrams, so this diagram gives an upper bound (tight for an adequate diagram, and
+    zero exactly for an alternating knot). It needs no oracle, only the diagram.
+    """
+    diagram = reduced(knot.pd_code)
+    crossings = len(diagram)
+    if crossings == 0:
+        above = [Bound(0, "the unknot bounds a disk, so its Turaev surface is a sphere")]
+    else:
+        circles_a = cube.circle_count(diagram, (0,) * crossings)
+        circles_b = cube.circle_count(diagram, (1,) * crossings)
+        above = [Bound((crossings - circles_a - circles_b + 2) // 2,
+                       "g_T(K) is at most a diagram's Turaev-surface genus (c - s_A - s_B + 2) / 2 "
+                       "(Turaev)")]
+    return _bounded(
+        knot, "Turaev genus",
+        [Bound(0, "the Turaev genus is non-negative")],
+        above,
+        _integer(_column(knot, "turaev_genus")))
 
 
 def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:

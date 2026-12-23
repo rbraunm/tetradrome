@@ -18,6 +18,26 @@ def test_the_bounds_hold_knotinfo_s_values(name):
         assert quantity(knot, validate="off").tabulated is not None
 
 
+@pytest.mark.parametrize("name", NAMES)
+def test_turaev_genus_bound_holds_knotinfo_s_values(name):
+    """The diagram's Turaev-surface genus is an upper bound on KnotInfo's Turaev genus."""
+    found = bounds.turaev_genus(knots.from_name(name))
+    assert found.tabulated is not None
+    assert found.least <= found.tabulated <= found.greatest
+
+
+def test_turaev_genus_is_zero_exactly_for_alternating_knots():
+    for name in ("3_1", "4_1", "5_2", "7_4"):
+        found = bounds.turaev_genus(knots.from_name(name))
+        assert found.settled and found.least == found.greatest == found.tabulated == 0
+
+
+def test_turaev_genus_bounds_a_non_alternating_knot():
+    found = bounds.turaev_genus(knots.from_name("8_19"))
+    assert (found.least, found.greatest, found.tabulated) == (0, 1, 1)
+    assert not found.settled
+
+
 @pytest.mark.parametrize("name,found,tabulated", [
     ("3_1", (2, 5, 1), (2, 5, 1)), ("4_1", (3, 6, -3), (3, 6, -3)),
     ("8_19", (3, 6, 5), (3, 7, 5)), ("10_139", (3, 9, 7), (3, 9, 7))])
