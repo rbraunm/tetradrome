@@ -197,6 +197,13 @@ def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Boun
                            "make it half-integer surgery on a knot, whose first homology is cyclic "
                            "of order det with a generator of self-linking +-2/det (Montesinos, "
                            "Lickorish)"))
+    diagram = reduced(knot.pd_code)
+    nakanishi = (seifert.nakanishi_lower_bound(seifert.seifert_matrix_from_pd(diagram))
+                 if diagram else 0)
+    if nakanishi > 0:
+        below.append(Bound(nakanishi,
+                           "the Alexander module needs at most u generators, so the Nakanishi index "
+                           "is at most the unknotting number; bounded below here over Q[t, 1/t]"))
     return _bounded(knot, "unknotting number", below, [],
                     _integer(_column(knot, "unknotting_number")))
 

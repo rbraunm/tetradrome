@@ -193,3 +193,12 @@ def test_the_jones_span_never_exceeds_the_crossing_number(name):
     if found.tabulated is not None:
         assert found.least <= found.tabulated
         assert found.greatest >= found.tabulated
+
+
+def test_the_nakanishi_index_bounds_the_unknotting_number_of_a_zero_signature_knot():
+    # 8_18 is amphichiral (signature and s are 0), so only the Nakanishi index gives a bound:
+    # its Alexander module needs two generators, so u >= 2, which is exact (KnotInfo u = 2).
+    found = bounds.unknotting_number(knots.from_name("8_18"), validate="off")
+    assert found.least >= 2
+    assert any("Nakanishi" in bound.theorem for bound in found.below)
+    assert found.least <= found.tabulated
