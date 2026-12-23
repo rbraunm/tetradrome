@@ -158,6 +158,19 @@ def test_a_knot_only_invariant_refuses_a_link():
             compute(hopf, invariant, validate="off")
 
 
+@pytest.mark.parametrize("invariant", ["determinant", "signature", "alexander_polynomial",
+                                       "conway_polynomial", "arf_invariant"])
+def test_a_seifert_form_invariant_refuses_a_link_clearly(invariant):
+    # The Seifert-form engine builds the knot Seifert matrix from the one-component labelling and
+    # reduces V - V^T as unimodular; neither holds for a link, so it would otherwise crash deep in
+    # the diagram code. Compute refuses with a clear message naming the link alternatives instead.
+    from tetradrome.errors import TetradromeError
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([1, 1])
+    with pytest.raises(TetradromeError, match="link"):
+        compute(hopf, invariant, validate="off")
+
+
 @pytest.mark.parametrize("name", ["khoca", "javakh", "khoho"])
 def test_convention_mismatched_oracles_decline_link_khovanov(name):
     # these oracles orient a link's Khovanov homology unlike the native convention, so they return

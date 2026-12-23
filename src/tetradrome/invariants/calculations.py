@@ -17,6 +17,7 @@ from ..diagrams.braiding import braid_from_pd
 from ..diagrams.links import component_count
 from ..diagrams.morse import MorseSource, morse_diagram
 from ..diagrams.reduction import reduced
+from ..errors import TetradromeError
 from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
 from ..engines.khovanov import odd, scan
@@ -308,6 +309,16 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if invariant not in supported():
         raise ValueError(f"compute does not support {invariant!r}; supported: {supported()}")
     chosen = _engine_for(invariant, engine)
+    if invariant in _SEIFERT and component_count(knot.pd_code) > 1:
+        # The Seifert-form invariants are read from the knot Seifert matrix, which the engine builds
+        # from the one-component labelling and whose V - V^T it reduces as unimodular; neither holds
+        # for a link. A link's Seifert-form invariants (determinant, signature, the one-variable
+        # Alexander polynomial) are computed from a braid in invariants.link_form, not yet on the
+        # compute surface; its multivariable Alexander polynomial is multivariable_alexander.
+        raise TetradromeError(
+            f"{invariant} of a link is not computed on the compute surface: the Seifert-form engine "
+            f"is knot-only. Use multivariable_alexander for a link's Alexander polynomial, or "
+            f"invariants.link_form for a link's determinant, signature and nullity from a braid.")
     if (engine == "auto" and chosen == "scan" and invariant in _LINK_CAPABLE_CUBE
             and component_count(knot.pd_code) > 1):
         chosen = "cube"   # the scan engine orients one component; a link goes through the cube
