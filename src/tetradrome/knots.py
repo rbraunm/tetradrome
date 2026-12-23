@@ -28,7 +28,7 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "almost_alternating", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "normalize", "phi", "positive_braid", "positivity", "quasi_alternating", "quasipositive", "strongly_quasipositive", "turaev_genus_bound", "upsilon", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "almost_alternating", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "multivariable_knot_floer_homology", "nakanishi_lower_bound", "normalize", "phi", "positive_braid", "positivity", "quasi_alternating", "quasipositive", "strongly_quasipositive", "turaev_genus_bound", "upsilon", "whitehead_double",
 ]
 
 
@@ -69,6 +69,18 @@ def multivariable_alexander(knot: NormalizedDiagram) -> dict:
     from .invariants.multivariable_alexander import multivariable_alexander as _mva
 
     return _mva(knot.pd_code)
+
+
+def multivariable_knot_floer_homology(knot: NormalizedDiagram) -> dict:
+    """Link knot Floer homology HFK-hat with one Alexander grading per component, from the grid.
+
+    ``{(Maslov, A_1, ..., A_l): rank}``; summing the Alexander gradings gives the collapsed
+    ``knot_floer_homology``, and it is the one-variable HFK-hat for a knot.
+    """
+    from .engines.floer.grid_store import knot_grid
+    from .engines.floer.multigraded import multigraded_hfk
+
+    return multigraded_hfk(knot_grid(knot.pd_code).grid)
 
 
 def nakanishi_lower_bound(knot: NormalizedDiagram) -> int:

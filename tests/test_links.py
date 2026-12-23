@@ -498,6 +498,21 @@ def test_link_knot_floer_homology_is_marked_externally_unchecked():
     assert any(v.oracle == "(no external oracle)" for v in result.validation.validators)
 
 
+@pytest.mark.parametrize("braid", [[1, 1], [1, 1, 1, 1], [1, 1, 2, 2]])
+def test_multivariable_link_knot_floer_collapses_to_the_public_value(braid):
+    # The per-component link HFK sums its Alexander gradings back to the collapsed knot_floer_homology
+    # compute returns, on the same grid.
+    from collections import defaultdict
+    from tetradrome.invariants import compute
+    link = knots.link_from_braid(braid)
+    multi = knots.multivariable_knot_floer_homology(link)
+    collapsed: dict = defaultdict(int)
+    for key, rank in multi.items():
+        collapsed[(key[0], sum(key[1:]))] += rank
+    assert {key: value for key, value in collapsed.items() if value} == compute(
+        link, "knot_floer_homology", validate="off").value
+
+
 @pytest.mark.parametrize("braid", [[1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [1, 1, 2, 2]])
 def test_alternating_link_knot_floer_is_thin_and_matches_the_alexander(braid):
     # Ozsvath-Szabo: a non-split alternating link has thin knot Floer homology, determined by the
