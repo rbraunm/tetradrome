@@ -17,6 +17,7 @@ from .diagrams.oriented import OrientedDiagram
 from .diagrams.reduction import reduced
 from .engines.cube import resolve
 from .errors import TetradromeError
+from .fourmanifolds.branched_double_covers import is_alternating
 
 
 @dataclass(frozen=True)
@@ -123,3 +124,14 @@ def adequate(knot: NormalizedDiagram) -> Certificate:
         else "a crossing joins a state circle to itself in this diagram, so it is not certified "
              "adequate",
         "adequate")
+
+
+def quasi_alternating(knot: NormalizedDiagram) -> Certificate:
+    """Certified when this diagram is alternating, since alternating links are quasi-alternating."""
+    diagram = reduced(knot.pd_code)
+    certified = bool(diagram) and is_alternating(diagram)
+    return _certificate(
+        knot, "quasi-alternating", certified,
+        "this diagram is alternating, and an alternating link is quasi-alternating" if certified
+        else "this diagram is not alternating, so it does not certify quasi-alternating",
+        "quasi_alternating")

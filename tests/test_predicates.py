@@ -14,9 +14,16 @@ def test_a_positivity_certificate_never_contradicts_knotinfo(name):
     knot = knots.from_name(name)
     for certificate in (predicates.positive(knot), predicates.positive_braid(knot),
                         predicates.strongly_quasipositive(knot), predicates.quasipositive(knot),
-                        predicates.adequate(knot)):
+                        predicates.adequate(knot), predicates.quasi_alternating(knot)):
         if certificate.certified:
             assert certificate.tabulated is True
+
+
+def test_quasi_alternating_is_certified_for_an_alternating_knot():
+    assert predicates.quasi_alternating(knots.from_name("6_2")).certified
+    assert predicates.quasi_alternating(knots.from_name("6_2")).tabulated is True
+    # 8_19 is not alternating, so this diagram does not certify quasi-alternating.
+    assert not predicates.quasi_alternating(knots.from_name("8_19")).certified
 
 
 def test_adequate_certifies_alternating_knots_and_not_a_torus_knot():
