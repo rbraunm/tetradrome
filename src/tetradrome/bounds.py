@@ -113,10 +113,15 @@ def _is_two_bridge_torus(alexander) -> bool:
             and all(alexander[i] == -alexander[i + 1] for i in range(len(alexander) - 1)))
 
 
-def _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated, sources=()) -> Bounded:
+def _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated, alternating,
+                     sources=()) -> Bounded:
     """The crosscap bounds from already-computed invariants. ``jones_value`` is the ``(low, coeffs)``
-    Jones polynomial for an alternating non-torus knot, else None (its bounds are then omitted)."""
-    if _is_two_bridge_torus(alexander):
+    Jones polynomial for an alternating non-torus knot, else None (its bounds are then omitted).
+
+    A (2,p) torus knot is alternating, so the crosscap-one special case requires it; some
+    non-alternating knots share its all-pm-1 Alexander polynomial without being torus (e.g. 10_132).
+    """
+    if alternating and _is_two_bridge_torus(alexander):
         witness = "the (2,p) torus knots are the only knots of crosscap number one (a Mobius band)"
         return _bounded(knot, "crosscap number", [Bound(1, witness)], [Bound(1, witness)], tabulated)
     below = [Bound(1, "a nontrivial knot bounds no disk, so its crosscap number is at least one")]
@@ -149,10 +154,11 @@ def crosscap_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounde
     tabulated = _integer(_column(knot, "crosscap_number"))
     computed = invariants.compute_all(knot, ["alexander_polynomial", "jones_polynomial"], validate)
     alexander = computed["alexander_polynomial"].value
+    alternating = is_alternating(diagram)
     jones_value = (computed["jones_polynomial"].value
-                   if not _is_two_bridge_torus(alexander) and is_alternating(diagram) else None)
+                   if alternating and not _is_two_bridge_torus(alexander) else None)
     diagram_genus = OrientedDiagram.from_pd(diagram).genus if diagram else 0
-    return _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated,
+    return _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated, alternating,
                             (computed["jones_polynomial"],))
 
 

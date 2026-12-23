@@ -140,10 +140,11 @@ def _crosscap_direct(name):
     knot = knots.from_name(name)
     pd = reduced(knot.pd_code)
     alexander = _seifert.alexander_polynomial(_seifert.nonsingular(_seifert.seifert_matrix_from_pd(pd)))
+    alternating = _is_alternating(pd)
     jones_value = (_jones_polynomial(pd)
-                   if not _is_two_bridge_torus(alexander) and _is_alternating(pd) else None)
+                   if alternating and not _is_two_bridge_torus(alexander) else None)
     genus = _OrientedDiagram.from_pd(pd).genus if pd else 0
-    return _crosscap_bounds(knot, alexander, jones_value, genus, _crosscap_tabulated(name))
+    return _crosscap_bounds(knot, alexander, jones_value, genus, _crosscap_tabulated(name), alternating)
 
 
 @pytest.mark.parametrize("name", [n for n in _CROSSCAP_NAMES if _crosscap_tabulated(n) is not None])
