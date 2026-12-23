@@ -116,3 +116,24 @@ def test_large_surgery_on_a_thin_non_l_space_knot():
     d = surgery.large_surgery_d_invariants(knots.from_name("6_2"), 5, validate="off")
     assert d == {0: Fraction(-1), 1: Fraction(1, 5), 2: Fraction(-1, 5),
                  3: Fraction(-1, 5), 4: Fraction(1, 5)}
+
+
+def test_surgery_d_invariants_cover_small_positive_surgeries():
+    # Ni-Wu extends the correction-term formula below the large-surgery range; these small-surgery
+    # values were checked against yui-hfk.
+    assert surgery.surgery_d_invariants(knots.from_name("5_1"), 1) == {0: Fraction(-2)}
+    assert surgery.surgery_d_invariants(knots.from_name("5_1"), 2) == {
+        0: Fraction(-7, 4), 1: Fraction(-9, 4)}
+    assert surgery.surgery_d_invariants(knots.from_name("8_19"), 3) == {
+        0: Fraction(-3, 2), 1: Fraction(-13, 6), 2: Fraction(-13, 6)}
+
+
+def test_surgery_d_invariants_agree_with_large_surgery_in_range():
+    trefoil = knots.from_name("3_1")
+    assert surgery.surgery_d_invariants(trefoil, 7) == surgery.large_surgery_d_invariants(
+        trefoil, 7, validate="off")
+
+
+def test_surgery_d_invariants_refuse_a_nonpositive_surgery():
+    with pytest.raises(TetradromeError, match="positive integer surgery"):
+        surgery.surgery_d_invariants(knots.from_name("3_1"), 0)

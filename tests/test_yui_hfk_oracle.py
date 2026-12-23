@@ -51,3 +51,15 @@ def test_native_hfk_ranks_match_yui_hfk(name):
     native = compute(knot, "knot_floer_homology", validate="off").value
     oracle = yui_hfk_adapter.hfk_ranks(knot_grid(knot.pd_code).grid)
     assert {key: rank for key, rank in native.items() if rank} == oracle
+
+
+@pytest.mark.parametrize("name,slope", [
+    ("5_1", 1), ("5_1", 2), ("8_19", 1), ("8_19", 3), ("10_124", 2),   # below the large-surgery range
+])
+def test_small_surgery_d_invariants_match_yui_hfk(name, slope):
+    from tetradrome.fourmanifolds.surgery import surgery_d_invariants
+    knot = knots.from_name(name)
+    native = surgery_d_invariants(knot, slope)
+    grid = knot_grid(knot.pd_code).grid
+    oracle = yui_hfk_adapter.d_invariants(grid, slope)
+    assert {i: Fraction(v) for i, v in native.items()} == oracle

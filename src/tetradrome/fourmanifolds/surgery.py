@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""d-invariants of large surgeries on a knot (Ozsvath-Szabo).
+"""d-invariants of surgeries on a knot (Ozsvath-Szabo; Ni-Wu for all positive surgeries).
 
-For N >= 2 g(K) - 1 the correction terms of N-surgery are
+The correction terms of positive integer N-surgery are
 ``d(S^3_N(K), i) = d(L(N, 1), i) - 2 V_{min(|i|, N - |i|)}`` where the V_i are the knot's local
 h-invariants, certified from the bordered knot Floer complex (``KnotComplex.local_h_invariants``):
 each V_s is the even-degree candidate of H(A-hat_s) pinned by exact constraints, and a knot whose
@@ -90,11 +90,30 @@ def nu_plus(v: list) -> int:
     return 0 if v == [0] else len(v)
 
 
-def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
-    """``{i: d(S^3_n(K), i)}`` for any knot and ``n`` a large positive surgery.
+def surgery_d_invariants(knot, n: int) -> dict:
+    """``{i: d(S^3_n(K), i)}`` for every positive integer surgery ``n`` (Ni-Wu).
 
-    ``n`` must be at least ``2 g(K) - 1`` (the large-surgery range). The V_i are certified from the
-    bordered knot Floer complex; it raises for a knot whose V_i the UV=0 complex cannot determine.
+    ``d(S^3_n(K), i) = d(L(n, 1), i) - 2 max(V_i, V_{n-i})``; the V_i are non-increasing, so this is
+    ``lens_space_d(n, i) - 2 V_{min(i, n-i)}`` -- the expression the Ozsvath-Szabo large-surgery
+    theorem gives for ``n >= 2g - 1``, which Ni-Wu extends to all positive integer surgeries. The
+    V_i are certified from the bordered knot Floer complex; it raises for a knot whose V_i the UV=0
+    complex cannot determine.
+    """
+    if n <= 0:
+        raise TetradromeError(f"n = {n} is not a positive integer surgery.")
+    v = local_h_invariants(knot)
+
+    def value_at(i: int) -> int:
+        return v[i] if i < len(v) else 0
+
+    return {i: lens_space_d(n, i) - 2 * value_at(min(i, n - i)) for i in range(n)}
+
+
+def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
+    """``{i: d(S^3_n(K), i)}`` for ``n`` in the large-surgery range ``n >= 2 g(K) - 1``.
+
+    The Ozsvath-Szabo large-surgery theorem: a named special case of ``surgery_d_invariants``, which
+    gives the same correction terms for every positive surgery.
     """
     from ..invariants import compute
 
@@ -102,13 +121,4 @@ def large_surgery_d_invariants(knot, n: int, validate: str = "strict") -> dict:
     if n < 2 * genus - 1 or n <= 0:
         raise TetradromeError(f"n = {n} is not a large surgery; it must be at least 2g - 1 = "
                               f"{2 * genus - 1} and positive.")
-    v = local_h_invariants(knot)
-
-    def value_at(i: int) -> int:
-        return v[i] if i < len(v) else 0
-
-    result = {}
-    for i in range(n):
-        reduced = min(i, n - i)
-        result[i] = lens_space_d(n, i) - 2 * value_at(reduced)
-    return result
+    return surgery_d_invariants(knot, n)
