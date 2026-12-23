@@ -181,11 +181,13 @@ def test_a_links_determinant_and_signature_compute_through_link_form():
     # validates it; where none is wired it is returned marked. Either way it is never refused.
     marked = any(v.oracle == "(no external oracle)" for v in determinant.validation.validators)
     assert determinant.validation.is_validated or marked
-    # The signature depends on orientation, so no oracle cross-checks it here: strict returns the
-    # native value (of this braid closure's orientation) marked, rather than refusing or disagreeing.
+    # The signature depends on orientation, but reversing components moves it only by +-2 times a
+    # cut linking number, so an oracle that computes a link's (Sage) validates it through that
+    # correction; where none is wired it is returned marked. Either way it is never refused.
     signature = compute(hopf, "signature", validate="strict")
     assert signature.value == 1
-    assert any(v.oracle == "(no external oracle)" for v in signature.validation.validators)
+    marked_signature = any(v.oracle == "(no external oracle)" for v in signature.validation.validators)
+    assert signature.validation.is_validated or marked_signature
 
 
 _DETERMINANT_SAMPLE = [r for r in ROWS[::250] if r.get("determinant") not in (None, "")]
@@ -251,6 +253,28 @@ def test_regina_still_validates_a_knot_jones_polynomial():
     trefoil = knots.from_name("3_1")
     assert validator.known_value(trefoil, "jones_polynomial") == compute(
         trefoil, "jones_polynomial", validate="off").value
+
+
+def test_the_link_comparison_only_accepts_linking_permitted_shifts():
+    # The Hopf link has linking number +-1, so a reversal can only shift its Jones by t^(-3*(+-1)).
+    from fractions import Fraction
+    from tetradrome.backends import registry
+    hopf = knots.link_from_braid([1, 1])
+    coefficients = (-1, 0, -1)
+    # Same coefficients, shifted by a power a reversal permits (3 = 3*1): accepted.
+    assert registry.values_agree(hopf, "jones_polynomial",
+                                 (Fraction(1, 2), coefficients), (Fraction(7, 2), coefficients))
+    # Same coefficients, shifted by a power no reversal gives (1 is not 3 times a cut): rejected.
+    assert not registry.values_agree(hopf, "jones_polynomial",
+                                     (Fraction(1, 2), coefficients), (Fraction(3, 2), coefficients))
+    # Different coefficients are never excused by orientation.
+    assert not registry.values_agree(hopf, "jones_polynomial",
+                                     (Fraction(1, 2), coefficients), (Fraction(1, 2), (-1, 0, -2)))
+    # Khovanov: the (-2s, -6s) ratio must hold; (-4, -12) is s=2 (absent for the Hopf) -- but a
+    # non-ratio shift like (-2, -2) is rejected outright.
+    native = {(0, 0): 1, (2, 4): 1}
+    assert not registry.values_agree(hopf, "integral_khovanov_homology",
+                                     native, {(-2, -2): 1, (0, 2): 1})
 
 
 def test_a_links_jones_and_khovanov_validate_up_to_orientation():

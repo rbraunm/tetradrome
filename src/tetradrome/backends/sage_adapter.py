@@ -196,13 +196,13 @@ class SageValidator:
         """Sage's value, or None when it cannot check this input."""
         if invariant not in _COVERED - _TESTED or not knot.pd_code:
             return None
-        if invariant == "signature":
+        if invariant == "jones_polynomial":
             from ..diagrams.links import component_count
 
             if component_count(knot.pd_code) > 1:
-                # A link's signature depends on the orientation of each component, which Sage reads
-                # from the diagram while the native value is of the braid closure's own orientation;
-                # the two need not agree, so Sage does not cross-check a link's signature.
+                # A link's Jones polynomial has half-integer powers of t; this adapter records
+                # exponents as integers, so it cannot represent a link's. Regina validates a link's
+                # Jones in the native convention instead.
                 return None
         label = _VERIFIED_VERDICTS[invariant]
         fields = sage_fields(knot, _NEEDED_TAGS[invariant])
