@@ -159,3 +159,11 @@ def test_rational_surgery_d_invariants_of_the_trefoil():
     d = surgery.surgery_d_invariants(knots.from_name("3_1"), Fraction(5, 2))
     assert d == {0: Fraction(-8, 5), 1: Fraction(-8, 5), 2: Fraction(-2, 5),
                  3: Fraction(0), 4: Fraction(-2, 5)}
+
+
+@pytest.mark.parametrize("name", ["11n_24", "11n_39", "11n_74"])
+def test_local_h_invariants_refuse_knots_the_uv0_complex_cannot_determine(name):
+    # For these thick knots the UV=0 complex leaves more than one V_i candidate (it needs the full
+    # F2[U, V] tower), so local_h_invariants refuses rather than return an unproven value.
+    with pytest.raises(TetradromeError, match="not determined by the UV=0 complex"):
+        surgery.local_h_invariants(knots.from_name(name))

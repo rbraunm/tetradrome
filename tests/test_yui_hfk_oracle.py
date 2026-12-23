@@ -84,3 +84,16 @@ def test_rational_surgery_d_invariants_match_yui_hfk(name, slope):
     grid = knot_grid(knot.pd_code).grid
     oracle = yui_hfk_adapter.d_invariants(grid, slope)
     assert {i: Fraction(v) for i, v in native.items()} == oracle
+
+
+@pytest.mark.parametrize("name", ["10_132", "10_145", "10_154", "10_161", "11n_19", "11n_38"])
+def test_thick_knot_v_invariants_match_yui_hfk(name):
+    # Thick (non-thin) knots whose V_i the UV=0 complex still pins; confirmed against the full
+    # complex, so the UV=0 computation is not just right for thin and L-space knots.
+    from tetradrome.fourmanifolds.surgery import local_h_invariants, surgery_d_invariants
+    knot = knots.from_name(name)
+    slope = 2 * len(local_h_invariants(knot)) + 3
+    native = surgery_d_invariants(knot, slope)
+    grid = knot_grid(knot.pd_code).grid
+    oracle = yui_hfk_adapter.d_invariants(grid, slope)
+    assert {i: Fraction(value) for i, value in native.items()} == oracle
