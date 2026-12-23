@@ -47,7 +47,9 @@ def _divide_by_V_once(p: dict) -> dict:
     if not p:
         return {}
     maslov_range = range(min(m for m, _ in p), max(m for m, _ in p) + 1)
-    alex_range = range(min(a for _, a in p), max(a for _, a in p) + 1)
+    low_a, high_a = min(a for _, a in p), max(a for _, a in p)
+    # Alexander gradings step by one but can be half-integers for an even-component link.
+    alex_range = [low_a + step for step in range(int(high_a - low_a) + 1)]
     quotient: dict = {}
     cells = [(m, a) for m in maslov_range for a in alex_range]
     for cell in sorted(cells, key=lambda c: c[0] + c[1], reverse=True):
@@ -76,13 +78,16 @@ def hfk_hat(grid, *, backend: str = "bitint",
 
 
 def _hfk_from_poincare(grid, grid_homology: dict) -> dict:
+    # The fully blocked grid homology is HFK-hat tensor V^{n-l} (one V per extra basepoint, l the
+    # number of link components; n-1 for a knot). Dividing the V factors out recovers HFK-hat.
+    power = grid.n - grid.components
     quotient = grid_homology
-    for _ in range(grid.n - 1):
+    for _ in range(power):
         quotient = _divide_by_V_once(quotient)
     quotient = {key: value for key, value in quotient.items() if value}
-    if any(value < 0 for value in quotient.values()) or _tensor_V(quotient, grid.n - 1) != grid_homology:
+    if any(value < 0 for value in quotient.values()) or _tensor_V(quotient, power) != grid_homology:
         raise UnvalidatedResult(
-            "grid homology did not factor as HFK-hat (x) V^{n-1}; the V-factor division failed."
+            "grid homology did not factor as HFK-hat (x) V^{n-l}; the V-factor division failed."
         )
     return quotient
 
