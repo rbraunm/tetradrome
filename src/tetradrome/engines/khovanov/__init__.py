@@ -10,7 +10,7 @@ from .gradings import (
     grading,
     unreduced_size,
 )
-from .homology import khovanov_homology, khovanov_homology_q
+from .homology import khovanov_homology, khovanov_homology_q, khovanov_homology_z
 from .lee import lee_complex, lee_complex_graded, lee_homology
 from .rasmussen import rasmussen_s
 
@@ -23,6 +23,7 @@ __all__ = [
     "khovanov_complexes_q",
     "khovanov_homology",
     "khovanov_homology_q",
+    "khovanov_homology_z",
     "lee_complex",
     "lee_complex_graded",
     "lee_homology",

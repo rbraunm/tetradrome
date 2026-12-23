@@ -155,3 +155,28 @@ def khovanov_complexes_q(pd: PDCode) -> dict[int, RationalComplex]:
             maps[i] = columns
         complexes[j] = RationalComplex(dims, maps)
     return complexes
+
+
+def khovanov_integral_complexes(pd: PDCode) -> dict[int, tuple[dict, dict]]:
+    """Per quantum grading j, the integral Khovanov complex as ``(degrees, differential)`` for
+    ``algebra.integral_complex.homology``: ``degrees`` maps each generator to its homological
+    grading i, and ``differential`` maps a generator to ``{target: signed coefficient}``."""
+    by_grading, raw = _raw_differential(pd)
+    complexes: dict[int, tuple[dict, dict]] = {}
+    for j in _quantum_gradings(by_grading):
+        i_values = sorted(i for (i, jj) in by_grading if jj == j)
+        degrees = {key: i for i in i_values for key in by_grading[(i, j)]}
+        differential: dict = {}
+        for i in i_values:
+            targets = by_grading.get((i + 1, j), [])
+            for key in by_grading[(i, j)]:
+                state, _ = key
+                column: dict = {}
+                for idx2, c in raw[key]:
+                    target = targets[idx2]
+                    column[target] = column.get(target, 0) + _edge_sign(state, c)
+                row = {target: value for target, value in column.items() if value}
+                if row:
+                    differential[key] = row
+        complexes[j] = (degrees, differential)
+    return complexes
