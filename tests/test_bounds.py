@@ -116,3 +116,52 @@ def test_the_montesinos_obstruction_bounds_the_unknotting_number_below():
     found = bounds.unknotting_number(knots.from_name("5_1"), validate="off")
     assert found.least >= 2
     assert any("double branched cover" in bound.theorem for bound in found.below)
+
+
+from math import ceil as _ceil   # noqa: F401  (crosscap test helpers below)
+
+from tetradrome.bounds import _crosscap_bounds, _is_two_bridge_torus, crosscap_number
+from tetradrome.diagrams.reduction import reduced
+from tetradrome.diagrams.oriented import OrientedDiagram as _OrientedDiagram
+from tetradrome.fourmanifolds.branched_double_covers import is_alternating as _is_alternating
+from tetradrome.invariants import seifert as _seifert
+from tetradrome.invariants.jones import jones_polynomial as _jones_polynomial
+
+_CROSSCAP_NAMES = [row["name"] for row in ki.rows()[1:2977:25]]
+
+
+def _crosscap_tabulated(name):
+    value = str(ki.lookup(knots.from_name(name).identity).get("crosscap_number", "")).strip()
+    return int(value) if value.isdigit() else None
+
+
+def _crosscap_direct(name):
+    """The crosscap bounds computed straight from the Seifert form (no scheduler), for speed."""
+    knot = knots.from_name(name)
+    pd = reduced(knot.pd_code)
+    alexander = _seifert.alexander_polynomial(_seifert.nonsingular(_seifert.seifert_matrix_from_pd(pd)))
+    jones_value = (_jones_polynomial(pd)
+                   if not _is_two_bridge_torus(alexander) and _is_alternating(pd) else None)
+    genus = _OrientedDiagram.from_pd(pd).genus if pd else 0
+    return _crosscap_bounds(knot, alexander, jones_value, genus, _crosscap_tabulated(name))
+
+
+@pytest.mark.parametrize("name", [n for n in _CROSSCAP_NAMES if _crosscap_tabulated(n) is not None])
+def test_crosscap_bounds_hold_knotinfo_s_values(name):
+    """A bound on the wrong side of KnotInfo's crosscap number raises inside _bounded."""
+    found = _crosscap_direct(name)
+    assert found.least <= found.tabulated <= found.greatest
+
+
+def test_crosscap_number_values_via_the_public_function():
+    torus = crosscap_number(knots.from_name("3_1"), validate="off")   # (2,3) torus -> 1
+    assert torus.settled and torus.least == 1
+    figure_eight = crosscap_number(knots.from_name("4_1"), validate="off")
+    assert figure_eight.settled and figure_eight.least == 2   # Kalfagianni-Lee settles it
+
+
+def test_two_bridge_torus_detection():
+    assert _is_two_bridge_torus([1, -1, 1])           # 3_1 = T(2,3)
+    assert _is_two_bridge_torus([1, -1, 1, -1, 1])    # 5_1 = T(2,5)
+    assert not _is_two_bridge_torus([1, -3, 1])       # 4_1
+    assert not _is_two_bridge_torus([2, -5, 2])       # 6_1

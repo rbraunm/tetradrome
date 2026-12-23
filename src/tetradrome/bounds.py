@@ -7,12 +7,14 @@ import ast
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
+from math import ceil
 
 from . import invariants
 from .backends import knotinfo_backend
 from .diagrams import NormalizedDiagram, OrientedDiagram
 from .diagrams.reduction import reduced
 from .errors import TetradromeError
+from .fourmanifolds.branched_double_covers import is_alternating
 from .fourmanifolds.forms import IntegralForm
 from .invariants import seifert
 
@@ -103,6 +105,55 @@ def thurston_bennequin(knot: NormalizedDiagram, validate: str = "strict") -> Bou
          Bound(min(j - i for i, j in khovanov.value),
                "tb is at most the least j - i that carries Khovanov homology (Ng)", (khovanov,))],
         int(listed.group(1)) if listed else None)
+
+
+def _is_two_bridge_torus(alexander) -> bool:
+    """A (2,p) torus knot's Alexander polynomial is (1, -1, 1, -1, ..., 1): all pm 1, alternating."""
+    return (len(alexander) >= 3 and all(abs(c) == 1 for c in alexander)
+            and all(alexander[i] == -alexander[i + 1] for i in range(len(alexander) - 1)))
+
+
+def _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated, sources=()) -> Bounded:
+    """The crosscap bounds from already-computed invariants. ``jones_value`` is the ``(low, coeffs)``
+    Jones polynomial for an alternating non-torus knot, else None (its bounds are then omitted)."""
+    if _is_two_bridge_torus(alexander):
+        witness = "the (2,p) torus knots are the only knots of crosscap number one (a Mobius band)"
+        return _bounded(knot, "crosscap number", [Bound(1, witness)], [Bound(1, witness)], tabulated)
+    below = [Bound(1, "a nontrivial knot bounds no disk, so its crosscap number is at least one")]
+    above = [Bound(2 * diagram_genus + 1,
+                   "a genus-g Seifert surface gives a non-orientable spanning surface of first "
+                   "Betti number 2g + 1 (Clark)")]
+    if jones_value is not None:
+        _, coefficients = jones_value
+        twist = abs(coefficients[1]) + abs(coefficients[-2])
+        span = len(coefficients) - 1
+        below.append(Bound(ceil(twist / 3) + 1,
+                           "the second and penultimate Jones coefficients bound the crosscap number "
+                           "below (Kalfagianni-Lee)", sources))
+        above.append(Bound(min(twist + 1, span // 2),
+                           "the second and penultimate Jones coefficients bound it above "
+                           "(Kalfagianni-Lee)", sources))
+    return _bounded(knot, "crosscap number", below, above, tabulated)
+
+
+def crosscap_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
+    """The crosscap number (non-orientable genus), held between the bounds a diagram and the Jones
+    polynomial give.
+
+    The (2,p) torus knots are the only knots of crosscap number one (they bound a Mobius band). For
+    an alternating non-torus knot, Kalfagianni and Lee (arXiv:1408.4493) bound it two-sidedly by the
+    second and penultimate coefficients of the Jones polynomial, often exactly. Every knot has
+    Clark's upper bound 2g + 1 from a Seifert surface, taken here from the diagram's genus.
+    """
+    diagram = reduced(knot.pd_code)
+    tabulated = _integer(_column(knot, "crosscap_number"))
+    computed = invariants.compute_all(knot, ["alexander_polynomial", "jones_polynomial"], validate)
+    alexander = computed["alexander_polynomial"].value
+    jones_value = (computed["jones_polynomial"].value
+                   if not _is_two_bridge_torus(alexander) and is_alternating(diagram) else None)
+    diagram_genus = OrientedDiagram.from_pd(diagram).genus if diagram else 0
+    return _crosscap_bounds(knot, alexander, jones_value, diagram_genus, tabulated,
+                            (computed["jones_polynomial"],))
 
 
 def unknotting_number(knot: NormalizedDiagram, validate: str = "strict") -> Bounded:
