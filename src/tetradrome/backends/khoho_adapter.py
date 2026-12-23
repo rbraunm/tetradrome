@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 
+from ..diagrams.links import component_count
 from . import khovanov_groups
 
 _COVERED = {
@@ -101,6 +102,8 @@ class KhoHoValidator:
         """KhoHo's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
+        if component_count(knot.pd_code) > 1:
+            return None   # KhoHo orients a link's Khovanov homology unlike the native convention
         text = raw_khoho(knot)
         if invariant == "rational_khovanov_homology":
             return _free(_rows(text, "KHFREE"))

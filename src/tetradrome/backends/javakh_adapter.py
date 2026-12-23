@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from ..algebra.integral_complex import prime_powers
+from ..diagrams.links import component_count
 from . import khovanov_groups
 
 _FROM_INTEGRAL = {
@@ -64,6 +65,8 @@ class JavaKhValidator:
         """JavaKh's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
+        if component_count(knot.pd_code) > 1:
+            return None   # JavaKh orients a link's Khovanov homology unlike the native convention
         if invariant in _FROM_INTEGRAL:
             return _FROM_INTEGRAL[invariant](parse_groups(raw_javakh(knot, "-Z")))
         return khovanov_groups.over_q(parse_groups(raw_javakh(knot, "-Q")))

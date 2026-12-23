@@ -4,6 +4,8 @@
 """Khoca as a validator: Khovanov, reduced and unreduced, over Z, Q and F2."""
 from __future__ import annotations
 
+from ..diagrams.links import component_count
+
 # invariant: (coefficient ring, whether reduced)
 _COVERED = {
     "integral_khovanov_homology": (0, False),
@@ -71,5 +73,7 @@ class KhocaValidator:
         """Khoca's value, or None when it cannot check this input."""
         if invariant not in _COVERED or not knot.pd_code:
             return None
+        if component_count(knot.pd_code) > 1:
+            return None   # khoca 1.5 orients a link's Khovanov homology unlike the native convention
         ring, reduced = _COVERED[invariant]
         return _groups(raw_khoca(knot, ring)[0 if reduced else 1], ring)
