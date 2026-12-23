@@ -9,6 +9,7 @@ import pytest
 
 from tetradrome.backends import knotinfo_backend as ki
 from tetradrome.diagrams.reduction import reduced, relabellings
+from tetradrome.errors import TetradromeError
 from tetradrome.engines.floer import alexander_euler_characteristic, hfk_hat
 from tetradrome.engines.floer.grid import GridDiagram
 from tetradrome.engines.floer.grid_construction import built, drawing, grid_from_pd
@@ -116,8 +117,11 @@ def test_a_diagram_of_the_unknot_with_only_kinks_reduces_to_nothing():
 
 
 def test_a_link_is_refused():
-    with pytest.raises(ValueError, match="2-component link"):
-        reduced([[1, 3, 2, 4], [3, 1, 4, 2]])
+    """reduced() component-reduces a link now, but the knot-only grid still refuses one."""
+    hopf = [[1, 3, 2, 4], [3, 1, 4, 2]]
+    assert len(reduced(hopf)) == 2  # link-reduced, not raised (link support since 175ab1d)
+    with pytest.raises(TetradromeError, match="more than one closed curve"):
+        grid_from_pd(hopf)
 
 
 def test_every_horizontal_segment_crosses_exactly_the_column_it_names():
