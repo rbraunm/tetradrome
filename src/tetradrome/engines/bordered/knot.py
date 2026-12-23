@@ -25,7 +25,6 @@ def _step(bimodule, typed: TypeD, cancel: bool) -> TypeD:
     typed = box(bimodule, typed)
     if cancel:
         typed = cancelled(typed)
-    typed.check()
     return typed
 
 
@@ -74,6 +73,9 @@ def _descend(morse: MorseDiagram, upward: list, cancel: bool, top: Algebra, cup)
         if typed.algebra.upward != expected:
             raise TetradromeError(f"below piece {level} the strands pointing up are "
                                   f"{sorted(typed.algebra.upward)}, not {sorted(expected)}.")
+    # The type D relation holds step by step, so it is verified once on the finished structure
+    # rather than after every bimodule -- the same guarantee on the output, without the per-step cost.
+    typed.check()
     return typed
 
 
