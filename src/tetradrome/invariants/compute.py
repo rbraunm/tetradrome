@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Literal
 
 from .._version import __version__
@@ -335,6 +336,19 @@ def _finalize(knot, planned: Plan, value, computation, validate, oracles,
 
     if any(v.verdict == "pass" and v.oracle != "knotinfo" for v in records):
         return result
+
+    from ..diagrams.links import component_count
+    if invariant == "knot_floer_homology" and component_count(knot.pd_code) > 1:
+        # No program computes a link's knot Floer homology (every oracle is knot-only and declined).
+        # The grid result is self-checked -- its homology factors as HFK-hat (x) V^{n-l}, which the
+        # engine verifies -- so it is returned, marked plainly as not externally checked.
+        note = ValidatorRecord(
+            "(no external oracle)",
+            "a link's knot Floer homology is computed and checked natively only",
+            "not_run")
+        return replace(result, validation=ValidationStatus(
+            validators=result.validation.validators + (note,),
+            d_squared_check=result.validation.d_squared_check))
 
     knotinfo_passed = result.validation.verdict("knotinfo") == "pass"
     if not registry.computed_oracle_exists(invariant):
