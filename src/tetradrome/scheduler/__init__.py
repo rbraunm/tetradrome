@@ -19,7 +19,7 @@ from .placement import (
     plan_placement,
 )
 from .routing import Calibration, Execution, route_execution
-from .session import ComputationRecord, JobRecord, recording, run_many, run_to_result
+from .session import ComputationRecord, JobRecord, recording, run_many, run_to_result, run_to_results
 
 __all__ = [
     "GPU",
@@ -52,5 +52,6 @@ __all__ = [
     "route_execution",
     "run_many",
     "run_to_result",
+    "run_to_results",
     "scoped",
 ]

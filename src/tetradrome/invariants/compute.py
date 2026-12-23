@@ -11,7 +11,7 @@ from .._version import __version__
 from ..backends import knotinfo_backend, registry
 from ..diagrams import NormalizedDiagram
 from ..errors import TetradromeError, UnvalidatedResult
-from ..scheduler import JobGraph, recording, run_many, run_to_result
+from ..scheduler import JobGraph, recording, run_many, run_to_result, run_to_results
 from ..scheduler.job import ComputePath, Job, Placement
 from . import jones, seifert
 from .calculations import ENGINES, Plan, plan, supported
@@ -55,11 +55,21 @@ def compute(
     _check_oracles(oracles)
     with recording() as recorder:
         planned = plan(knot, invariant, engine)
+        precomputed: dict = {}
         if planned.job is None:
-            result = planned.run()
+            result = planned.run()   # the grid engine schedules its own graphs
         else:
-            result = run_to_result(JobGraph([planned.job]), planned.job.key)
-    return _finalize(knot, planned, planned.read(result), recorder.record(), validate, oracles)
+            beside = ([v for v in _available_validators(invariant, oracles)[0]
+                       if registry.runs_before_the_value(v, invariant)]
+                      if validate != "off" else [])
+            jobs = [planned.job] + [_known_value_job(v.name, knot, invariant) for v in beside]
+            results = run_to_results(JobGraph(jobs),
+                                     [planned.job.key] + [("known", v.name) for v in beside])
+            result = results[planned.job.key]
+            precomputed = {v.name: results[("known", v.name)] for v in beside}
+        computation = recorder.record(_not_oracle_key)
+    return _finalize(knot, planned, planned.read(result), computation, validate, oracles,
+                     precomputed)
 
 
 def compute_all(
@@ -170,6 +180,40 @@ def _computed_oracle_gap(invariant, not_installed, could_not_check, not_asked):
     return "; ".join(parts)
 
 
+def _not_oracle_key(key) -> bool:
+    """Keep a job out of the native computation's provenance when it is an oracle run beside it."""
+    return not (isinstance(key, tuple) and key and key[0] in ("known", "oracle"))
+
+
+def _available_validators(invariant: str, oracles):
+    """The wired validators to ask -- available, and named if ``oracles`` is set -- and the names
+    left out (not asked, not installed), for the provenance gap."""
+    available, not_asked, not_installed = [], [], []
+    for validator in registry.wired_validators(invariant):
+        if oracles is not None and validator.name not in oracles:
+            not_asked.append(validator.name)
+        elif not validator.is_available():
+            not_installed.append(validator.name)
+        else:
+            available.append(validator)
+    return available, not_asked, not_installed
+
+
+def _known_value_run(inputs, deps):
+    name, knot, invariant = inputs
+    return registry.known_value_and_version(name, knot, invariant)
+
+
+def _known_value_job(name: str, knot, invariant: str) -> Job:
+    """An oracle's answer computed beside the calculation, before the native value is known."""
+    return Job(
+        key=("known", name), run=_known_value_run, inputs=(name, knot, invariant),
+        kind=f"oracle.{name}", cost=1.0,
+        paths=(ComputePath(Placement.CPU_UNPINNED, cores=1, ram_bytes=_ORACLE_RAM_BYTES),
+               ComputePath(Placement.INLINE, cores=1, ram_bytes=_ORACLE_RAM_BYTES)),
+    )
+
+
 def _verdict_run(inputs, deps):
     name, knot, invariant, value = inputs
     return registry.verdict_and_version(name, knot, invariant, value)
@@ -184,26 +228,42 @@ def _verdict_job(name: str, knot, invariant: str, value) -> Job:
     )
 
 
-def _run_verdicts(validators, knot, invariant: str, value) -> dict:
-    """``{name: (verdict, known, version)}`` for each validator, run beside each other.
+def _run_verdicts(validators, knot, invariant: str, value, precomputed: dict) -> dict:
+    """``{name: (verdict, known, version)}`` for each validator.
 
-    One validator (or none) runs in this process; several run as scheduler jobs so a slow oracle
-    waits beside the others rather than after them.
+    A validator whose answer was computed beside the calculation (in ``precomputed``) is only
+    compared to the value here; the rest run now -- one in this process, several as scheduler jobs
+    so a slow oracle waits beside the others rather than after them.
     """
-    if len(validators) <= 1:
-        return {v.name: registry.verdict_and_version(v.name, knot, invariant, value)
-                for v in validators}
-    parts = {v.name: ([_verdict_job(v.name, knot, invariant, value)], ("oracle", v.name))
-             for v in validators}
-    values, failures = run_many(parts, what=f"validate {invariant}")
-    if failures:
-        name, reason = next(iter(failures.items()))
-        raise UnvalidatedResult(f"the {name} oracle for {invariant} could not run: {reason}")
-    return values
+    out, pending = {}, []
+    for validator in validators:
+        if validator.name in precomputed:
+            known, version = precomputed[validator.name]
+            verdict = "not_run" if known is None else ("pass" if value == known else "fail")
+            out[validator.name] = (verdict, known, version)
+        else:
+            pending.append(validator)
+    if len(pending) == 1:
+        name = pending[0].name
+        out[name] = registry.verdict_and_version(name, knot, invariant, value)
+    elif pending:
+        parts = {v.name: ([_verdict_job(v.name, knot, invariant, value)], ("oracle", v.name))
+                 for v in pending}
+        values, failures = run_many(parts, what=f"validate {invariant}")
+        if failures:
+            name, reason = next(iter(failures.items()))
+            raise UnvalidatedResult(f"the {name} oracle for {invariant} could not run: {reason}")
+        out.update(values)
+    return out
 
 
-def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> InvariantResult:
-    """Validate a value and attach its verdicts and provenance."""
+def _finalize(knot, planned: Plan, value, computation, validate, oracles,
+              precomputed: dict | None = None) -> InvariantResult:
+    """Validate a value and attach its verdicts and provenance.
+
+    ``precomputed`` is ``{name: (known, version)}`` for oracles already run beside the calculation,
+    so they are only compared here, not run again.
+    """
     invariant = planned.invariant
     records: list[ValidatorRecord] = []
     known_values: dict[str, object] = {}
@@ -212,15 +272,8 @@ def _finalize(knot, planned: Plan, value, computation, validate, oracles) -> Inv
     not_asked: list[str] = []
 
     if validate != "off":
-        available = []
-        for validator in registry.wired_validators(invariant):
-            if oracles is not None and validator.name not in oracles:
-                not_asked.append(validator.name)
-            elif not validator.is_available():
-                not_installed.append(validator.name)
-            else:
-                available.append(validator)
-        verdicts = _run_verdicts(available, knot, invariant, value)
+        available, not_asked, not_installed = _available_validators(invariant, oracles)
+        verdicts = _run_verdicts(available, knot, invariant, value, precomputed or {})
         for validator in available:
             verdict, known, version = verdicts[validator.name]
             records.append(ValidatorRecord(validator.name, version, verdict))

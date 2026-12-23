@@ -109,15 +109,27 @@ def capped_machine(mem_cap_bytes: int | None, vram_cap_bytes: int | None) -> Mac
 def run_to_result(graph, key, *, mem_cap_bytes: int | None = None,
                   vram_cap_bytes: int | None = None):
     """Run ``graph`` and return the result under ``key``; any failure raises."""
+    return run_to_results(graph, (key,), mem_cap_bytes=mem_cap_bytes,
+                          vram_cap_bytes=vram_cap_bytes)[key]
+
+
+def run_to_results(graph, keys, *, mem_cap_bytes: int | None = None,
+                   vram_cap_bytes: int | None = None) -> dict:
+    """Run ``graph`` once and return ``{key: result}`` for each wanted key; any failure raises.
+
+    Lets one graph yield several results -- a calculation beside the job that built its input, or
+    beside the oracle jobs that validate it -- without running it more than once.
+    """
     report = _run(graph, mem_cap_bytes, vram_cap_bytes)
     if report.infeasible:
         raise report.infeasible[0]
     if report.failures:
         _, failed, text = report.failures[0]
         raise TetradromeError(f"computation failed at {failed!r}: {text}")
-    if key not in report.results:
-        raise TetradromeError(f"scheduler returned no result for {key!r}")
-    return report.results[key]
+    missing = [key for key in keys if key not in report.results]
+    if missing:
+        raise TetradromeError(f"scheduler returned no result for {missing[0]!r}")
+    return {key: report.results[key] for key in keys}
 
 
 def _run(graph, mem_cap_bytes, vram_cap_bytes, on_complete=None):

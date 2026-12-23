@@ -35,6 +35,22 @@ def validator_named(name: str) -> Validator:
     raise KeyError(f"no wired validator is called {name!r}")
 
 
+def runs_before_the_value(validator: Validator, invariant: str) -> bool:
+    """Whether a validator computes its answer without the native value in hand, so its oracle can
+    run beside the calculation rather than after it. A value-testing validator cannot."""
+    return invariant not in getattr(validator, "tested_invariants", ())
+
+
+def known_value_and_version(name: str, knot, invariant: str) -> tuple[Any, str]:
+    """``(what the named validator computes for this invariant, its version)``, run on its own.
+
+    For a validator that produces an answer; the comparison to the native value is made later, so
+    this can run as a scheduler job beside the calculation.
+    """
+    validator = validator_named(name)
+    return validator.known_value(knot, invariant), flat_version(validator)
+
+
 def verdict_and_version(name: str, knot, invariant: str, value) -> tuple[str, Any, str]:
     """``(verdict, what the validator says, its version)`` for the named validator.
 
