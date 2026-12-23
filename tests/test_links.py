@@ -158,17 +158,46 @@ def test_a_knot_only_invariant_refuses_a_link():
             compute(hopf, invariant, validate="off")
 
 
-@pytest.mark.parametrize("invariant", ["determinant", "signature", "alexander_polynomial",
-                                       "conway_polynomial", "arf_invariant"])
-def test_a_seifert_form_invariant_refuses_a_link_clearly(invariant):
+@pytest.mark.parametrize("invariant", ["alexander_polynomial", "conway_polynomial",
+                                       "arf_invariant", "signature_function"])
+def test_a_knot_only_seifert_form_invariant_refuses_a_link_clearly(invariant):
     # The Seifert-form engine builds the knot Seifert matrix from the one-component labelling and
     # reduces V - V^T as unimodular; neither holds for a link, so it would otherwise crash deep in
-    # the diagram code. Compute refuses with a clear message naming the link alternatives instead.
+    # the diagram code. Compute refuses with a clear message instead. The determinant and signature,
+    # which link_form reads from the full symmetrized form, are the exceptions -- compute gives them.
     from tetradrome.errors import TetradromeError
     from tetradrome.invariants import compute
     hopf = knots.link_from_braid([1, 1])
     with pytest.raises(TetradromeError, match="link"):
         compute(hopf, invariant, validate="off")
+
+
+def test_a_links_determinant_and_signature_compute_through_link_form():
+    from tetradrome.invariants import compute
+    hopf = knots.link_from_braid([-1, -1])
+    determinant = compute(hopf, "determinant", validate="strict")
+    assert determinant.value == 2
+    # The determinant does not depend on orientation, so an oracle that computes a link's (Sage)
+    # validates it; where none is wired it is returned marked. Either way it is never refused.
+    marked = any(v.oracle == "(no external oracle)" for v in determinant.validation.validators)
+    assert determinant.validation.is_validated or marked
+    # The signature depends on orientation, so no oracle cross-checks it here: strict returns the
+    # native value (of this braid closure's orientation) marked, rather than refusing or disagreeing.
+    signature = compute(hopf, "signature", validate="strict")
+    assert signature.value == 1
+    assert any(v.oracle == "(no external oracle)" for v in signature.validation.validators)
+
+
+_DETERMINANT_SAMPLE = [r for r in ROWS[::250] if r.get("determinant") not in (None, "")]
+
+
+@pytest.mark.parametrize("row", _DETERMINANT_SAMPLE, ids=[r["name"] for r in _DETERMINANT_SAMPLE])
+def test_a_links_determinant_matches_linkinfo_through_compute(row):
+    # The determinant does not depend on orientation, so the value Vogel's braid of the diagram
+    # gives, through link_form, equals the tabulated one exactly.
+    from tetradrome.invariants import compute
+    link = knots.from_pd(_pd(row["pd_notation_vector"]))
+    assert compute(link, "determinant", validate="off").value == int(row["determinant"])
 
 
 @pytest.mark.parametrize("name", ["khoca", "javakh", "khoho"])

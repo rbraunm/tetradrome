@@ -22,7 +22,7 @@ from ..engines import bordered, floer, khovanov
 from ..engines.floer import grid_store
 from ..engines.khovanov import odd, scan
 from ..scheduler import ComputePath, Job, JobGraph, Placement, run_to_result
-from . import jones, seifert, skein_polynomials
+from . import jones, link_form, seifert, skein_polynomials
 from .branched_covers import torsion_numbers
 from .signature_function import signature_function
 
@@ -135,6 +135,9 @@ _MORSE = {
 # The polynomials: no chain complex, so no d^2 to check.
 _POLYNOMIAL = {"kauffman_bracket", "bracket_scan", "homfly_scan", "kauffman_scan"}
 _GRID = {"grid_hfk_hat": floer.hfk_hat, "grid_filtered_tau": floer.tau}
+# A link's determinant and signature from the braid-closure Seifert matrix (its V - V^T is not
+# unimodular, so the knot path's reduction does not apply).
+_LINK_FORM = {"determinant": link_form.determinant, "signature": link_form.signature}
 
 # invariant: {engine: (calculation, method, reading)}, the default engine first.
 _ENGINES = {
@@ -203,6 +206,18 @@ def _seifert_run(inputs, deps):
     else:
         matrix = seifert.seifert_matrix_from_pd(reduced(pd_code))
     return _SEIFERT[invariant](seifert.nonsingular(matrix))
+
+
+def _link_form_run(inputs, deps):
+    invariant, pd_code, braid = inputs
+    word = braid if braid is not None else braid_from_pd(pd_code)
+    return _LINK_FORM[invariant](word)
+
+
+def _link_form_job(invariant: str, pd_code, braid) -> Job:
+    size = max(len(pd_code), 1)
+    return _job(f"{invariant}_link", _link_form_run, (invariant, pd_code, braid),
+                cost=float(size ** 3), working_bytes=size * size * _SEIFERT_ENTRY_BYTES)
 
 
 def _cube_run(inputs, deps):
@@ -309,16 +324,23 @@ def plan(knot: NormalizedDiagram, invariant: str, engine: str = "auto") -> Plan:
     if invariant not in supported():
         raise ValueError(f"compute does not support {invariant!r}; supported: {supported()}")
     chosen = _engine_for(invariant, engine)
+    if invariant in _LINK_FORM and component_count(knot.pd_code) > 1:
+        # A link's determinant and signature come from the braid-closure Seifert matrix; link_form
+        # reads them from the full symmetrized form, since the knot path's unimodular reduction of
+        # V - V^T does not hold for a link. The braid is the one the link was given as, or one
+        # Vogel's algorithm builds from its diagram. The signature is of the diagram's own
+        # orientation, which need not be the one a table names.
+        return Plan(invariant, "link_seifert_form",
+                    "braid_word" if knot.braid is not None else "pd_code",
+                    job=_link_form_job(invariant, reduced(knot.pd_code), knot.braid), read=_itself)
     if invariant in _SEIFERT and component_count(knot.pd_code) > 1:
-        # The Seifert-form invariants are read from the knot Seifert matrix, which the engine builds
-        # from the one-component labelling and whose V - V^T it reduces as unimodular; neither holds
-        # for a link. A link's Seifert-form invariants (determinant, signature, the one-variable
-        # Alexander polynomial) are computed from a braid in invariants.link_form, not yet on the
-        # compute surface; its multivariable Alexander polynomial is multivariable_alexander.
+        # The remaining Seifert-form invariants are read from the knot Seifert matrix, built from the
+        # one-component labelling; they are not defined here for a link. Its multivariable Alexander
+        # polynomial is multivariable_alexander, and its determinant and signature compute does give.
         raise TetradromeError(
             f"{invariant} of a link is not computed on the compute surface: the Seifert-form engine "
-            f"is knot-only. Use multivariable_alexander for a link's Alexander polynomial, or "
-            f"invariants.link_form for a link's determinant, signature and nullity from a braid.")
+            f"is knot-only. Use multivariable_alexander for a link's Alexander polynomial; its "
+            f"determinant and signature compute does give a link.")
     if (engine == "auto" and chosen == "scan" and invariant in _LINK_CAPABLE_CUBE
             and component_count(knot.pd_code) > 1):
         chosen = "cube"   # the scan engine orients one component; a link goes through the cube

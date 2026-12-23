@@ -196,6 +196,14 @@ class SageValidator:
         """Sage's value, or None when it cannot check this input."""
         if invariant not in _COVERED - _TESTED or not knot.pd_code:
             return None
+        if invariant == "signature":
+            from ..diagrams.links import component_count
+
+            if component_count(knot.pd_code) > 1:
+                # A link's signature depends on the orientation of each component, which Sage reads
+                # from the diagram while the native value is of the braid closure's own orientation;
+                # the two need not agree, so Sage does not cross-check a link's signature.
+                return None
         label = _VERIFIED_VERDICTS[invariant]
         fields = sage_fields(knot, _NEEDED_TAGS[invariant])
         return _TRANSFORMS[(invariant, label)](fields)

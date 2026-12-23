@@ -33,6 +33,16 @@ logger = logging.getLogger(__name__)
 
 _VALIDATE_MODES = ("strict", "soft", "off")
 
+# Invariants a link has but no wired oracle checks for one: the native value is returned with a
+# plain mark that no external oracle saw it, rather than refused under strict.
+_LINK_NATIVE_ONLY = {
+    "knot_floer_homology": "a link's knot Floer homology is computed and checked natively only",
+    "determinant": "a link's determinant is computed from its braid-closure Seifert matrix; no "
+                   "external oracle for a link is wired here",
+    "signature": "a link's signature is computed from its braid-closure Seifert matrix, for the "
+                 "diagram's own orientation; no external oracle for a link is wired here",
+}
+
 ValidateMode = Literal["strict", "soft", "off"]
 Engine = Literal["auto", "bordered", "grid", "scan", "cube", "diagram", "braid"]
 
@@ -338,14 +348,10 @@ def _finalize(knot, planned: Plan, value, computation, validate, oracles,
         return result
 
     from ..diagrams.links import component_count
-    if invariant == "knot_floer_homology" and component_count(knot.pd_code) > 1:
-        # No program computes a link's knot Floer homology (every oracle is knot-only and declined).
-        # The grid result is self-checked -- its homology factors as HFK-hat (x) V^{n-l}, which the
-        # engine verifies -- so it is returned, marked plainly as not externally checked.
-        note = ValidatorRecord(
-            "(no external oracle)",
-            "a link's knot Floer homology is computed and checked natively only",
-            "not_run")
+    if invariant in _LINK_NATIVE_ONLY and component_count(knot.pd_code) > 1:
+        # Every wired oracle is knot-only for these and declined the link, so the native value is
+        # returned marked plainly as not externally cross-checked rather than refused.
+        note = ValidatorRecord("(no external oracle)", _LINK_NATIVE_ONLY[invariant], "not_run")
         return replace(result, validation=ValidationStatus(
             validators=result.validation.validators + (note,),
             d_squared_check=result.validation.d_squared_check))

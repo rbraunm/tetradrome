@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from .links import component_count
 from .model import PDCode
 from .oriented import OrientedDiagram
 from .reduction import reduced
@@ -33,7 +34,20 @@ def _pushed_over(diagram: OrientedDiagram, over, under, on_left: bool) -> Orient
         crossings[index][position] = last
     added = ([[u2, o2, u3, o1], [u1, o2, u2, o3]] if on_left
              else [[u1, o3, u2, o2], [u2, o1, u3, o2]])
-    return OrientedDiagram(crossings + added, diagram.signs + (1, -1))
+    # The move keeps the orientation of a link, which the knot-convention default would not recover,
+    # so each new arc's entering corner is recorded explicitly. ``over`` and ``under`` flow through
+    # the bigon as o1 -> o2 -> o3 and u1 -> u2 -> u3, keeping their old entering corners as o3 and u3;
+    # the two added crossings hold the rest. The recorded signs (+1, -1) match this orientation.
+    first_added, second_added = len(crossings), len(crossings) + 1
+    entered = {arc: corner for arc, corner in diagram.head.items() if arc not in (over, under)}
+    entered[o3], entered[u3] = diagram.head[over], diagram.head[under]
+    if on_left:
+        entered[o1], entered[o2] = (first_added, 3), (second_added, 1)
+        entered[u1], entered[u2] = (second_added, 0), (first_added, 0)
+    else:
+        entered[o1], entered[o2] = (second_added, 1), (first_added, 3)
+        entered[u1], entered[u2] = (first_added, 0), (second_added, 0)
+    return OrientedDiagram(crossings + added, diagram.signs + (1, -1), entered=entered)
 
 
 def _nested(diagram: OrientedDiagram) -> list:
@@ -76,7 +90,10 @@ def braid_from_pd(pd: PDCode) -> tuple[int, ...]:
     pd = reduced(pd)
     if not pd:
         return ()
-    diagram = OrientedDiagram.from_pd(pd)
+    # A link is oriented by walking each component; the knot convention orients only one strand, so
+    # a link read that way leaves Vogel's algorithm with Seifert circles it can never make coherent.
+    diagram = (OrientedDiagram.from_link(pd) if component_count(pd) > 1
+               else OrientedDiagram.from_pd(pd))
     while (pair := _incoherent_pair(diagram)) is not None:
         diagram = _pushed_over(diagram, *pair)
 
