@@ -1,12 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""A result as a JSON-serializable record, so a computation can be archived and audited."""
+"""A result as a JSON-serializable record, so a computation can be archived and audited.
+
+``build`` and ``save`` gather such records for many knots into a roster -- the reproducible run.
+"""
 from __future__ import annotations
 
 import json
+import platform
+from dataclasses import dataclass
 from fractions import Fraction
 
 from .schema import InvariantResult
+
+_ROSTER_INVARIANTS = ("determinant", "signature", "arf_invariant", "alexander_polynomial",
+                      "jones_polynomial", "rasmussen_s")
 
 
 def _plain(value):
@@ -68,3 +76,42 @@ def result_to_dict(result: InvariantResult) -> dict:
 def result_to_json(result: InvariantResult, *, indent: int | None = 2) -> str:
     """The record of ``result_to_dict`` as a JSON string."""
     return json.dumps(result_to_dict(result), indent=indent, sort_keys=True)
+
+
+@dataclass(frozen=True)
+class RosterExport:
+    """Every chosen invariant of every chosen knot, each as a ``result_to_dict`` record."""
+
+    validate: str
+    invariants: tuple[str, ...]
+    knots: tuple  # each a {"name": str, "invariants": {name: result_to_dict record}}
+
+
+def build(names=None, invariants=None, validate: str = "strict") -> RosterExport:
+    """The roster of ``invariants`` for each knot in ``names`` (the curated catalog if None)."""
+    from .. import catalog, knots
+    from .compute import compute_all
+
+    chosen = tuple(invariants) if invariants is not None else _ROSTER_INVARIANTS
+    wanted = list(catalog.names() if names is None else names)
+    rows = []
+    for name in wanted:
+        knot = catalog.get(name) if name in catalog.names() else knots.from_name(name)
+        results = compute_all(knot, list(chosen), validate)
+        rows.append({"name": name,
+                     "invariants": {invariant: result_to_dict(results[invariant])
+                                    for invariant in chosen}})
+    return RosterExport(validate, chosen, tuple(rows))
+
+
+def save(roster: RosterExport, path) -> None:
+    """Write the roster to ``path`` as JSON."""
+    document = {
+        "validate": roster.validate,
+        "environment": {"python": platform.python_version()},
+        "invariants": list(roster.invariants),
+        "knots": list(roster.knots),
+    }
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(document, handle, indent=2)
+        handle.write("\n")

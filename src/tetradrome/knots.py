@@ -28,8 +28,13 @@ from .diagrams.predicates import turaev_genus_bound as _turaev_genus_bound
 from .diagrams.reduction import reduced as _reduced
 
 __all__ = [
-    "NormalizedDiagram", "Witness", "adequacy", "almost_alternating", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "phi", "positive_braid", "positivity", "quasi_alternating", "quasipositive", "strongly_quasipositive", "turaev_genus_bound", "upsilon", "whitehead_double",
+    "NormalizedDiagram", "Witness", "adequacy", "almost_alternating", "braid_word", "cable", "components", "connected_sum", "dt_code", "from_braid", "from_dt", "from_gauss", "from_name", "from_pd", "gauss_code", "lee_homology", "link_from_braid", "linking_matrix", "linking_numbers", "mirror", "multivariable_alexander", "nakanishi_lower_bound", "normalize", "phi", "positive_braid", "positivity", "quasi_alternating", "quasipositive", "strongly_quasipositive", "turaev_genus_bound", "upsilon", "whitehead_double",
 ]
+
+
+def normalize(knot: NormalizedDiagram) -> NormalizedDiagram:
+    """The knot's canonical reduced diagram, rebuilt from its reduced PD code."""
+    return from_pd(_reduced(knot.pd_code))
 
 
 def braid_word(knot: NormalizedDiagram) -> tuple[int, ...]:

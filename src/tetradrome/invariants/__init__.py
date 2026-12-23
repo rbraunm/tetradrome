@@ -3,8 +3,11 @@
 
 from .calculations import supported
 from .compute import compute, compute_all, compute_many, list_supported
-from .export import result_to_dict, result_to_json
+from .export import RosterExport, build, result_to_dict, result_to_json, save
 from .schema import InvariantResult, Provenance, ValidationStatus, ValidatorRecord
 
 __all__ = ["compute", "compute_all", "compute_many", "supported", "list_supported", "InvariantResult", "Provenance",
-           "ValidationStatus", "ValidatorRecord", "result_to_dict", "result_to_json"]
+           "ValidationStatus", "ValidatorRecord", "result_to_dict", "result_to_json", "RosterExport", "build", "save"]
+
+# The SPEC's invariants.list(); kept out of __all__ so `import *` does not shadow the builtin list.
+list = list_supported
