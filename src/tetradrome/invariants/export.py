@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import platform
@@ -93,9 +94,29 @@ class RosterExport:
     content_hash: str
 
 
+def _canonical_knots(knots):
+    """The knot records with per-run telemetry (timing, placement, host) dropped.
+
+    The content hash identifies the mathematics -- values, backends and versions, methods and
+    validation verdicts -- not where or how fast a given run computed it, so two runs of the same
+    math agree and only a change to the math moves the hash.
+    """
+    rows = []
+    for row in knots:
+        invariants = {}
+        for name, record in row["invariants"].items():
+            record = copy.deepcopy(record)
+            provenance = record.get("provenance")
+            if isinstance(provenance, dict):
+                provenance["computation"] = None
+            invariants[name] = record
+        rows.append({"name": row["name"], "invariants": invariants})
+    return rows
+
+
 def _content_hash(validate: str, invariants, knots) -> str:
     payload = json.dumps({"validate": validate, "invariants": list(invariants),
-                          "knots": list(knots)}, sort_keys=True, separators=(",", ":"))
+                          "knots": _canonical_knots(knots)}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
