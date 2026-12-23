@@ -238,3 +238,41 @@ def test_the_algebraic_unknotting_bound_never_exceeds_knotinfo(name):
     found = bounds.algebraic_unknotting_number(knots.from_name(name), validate="off")
     if found.tabulated is not None:
         assert found.least <= found.tabulated
+
+
+def test_the_smooth_4d_crosscap_of_the_trefoil_is_settled_at_one():
+    # 3_1 = T(2,3): not slice gives gamma_4 >= 1, its 3d crosscap number 1 gives <= 1, so settled
+    found = bounds.smooth_4d_crosscap_number(knots.from_name("3_1"), validate="off")
+    assert found.least == 1 and found.greatest == 1 and found.settled
+    assert found.tabulated == 1
+
+
+def test_the_golla_marengon_bound_fires_for_the_3_4_torus_knot():
+    # 8_19 = T(3,4): the correction-term bound gives gamma_4 >= 1 from sigma and the V_i
+    found = bounds.smooth_4d_crosscap_number(knots.from_name("8_19"), validate="off")
+    assert found.least >= 1
+    assert any("Golla-Marengon" in bound.theorem for bound in found.below)
+
+
+@pytest.mark.parametrize("name", ["3_1", "4_1", "5_1", "8_19", "10_124", "7_4", "9_42"])
+def test_smooth_4d_crosscap_brackets_knotinfo(name):
+    found = bounds.smooth_4d_crosscap_number(knots.from_name(name), validate="off")
+    if found.tabulated is not None:
+        if found.least is not None:
+            assert found.least <= found.tabulated
+        if found.greatest is not None:
+            assert found.greatest >= found.tabulated
+
+
+_FOUR_D_CROSSCAP_NAMES = [row["name"] for row in ki.rows()[1:1500:160]]
+
+
+@pytest.mark.parametrize("name", _FOUR_D_CROSSCAP_NAMES)
+def test_the_4d_crosscap_bounds_never_cross_knotinfo(name):
+    for quantity in (bounds.smooth_4d_crosscap_number, bounds.topological_4d_crosscap_number):
+        found = quantity(knots.from_name(name), validate="off")
+        if found.tabulated is not None:
+            if found.least is not None:
+                assert found.least <= found.tabulated
+            if found.greatest is not None:
+                assert found.greatest >= found.tabulated
